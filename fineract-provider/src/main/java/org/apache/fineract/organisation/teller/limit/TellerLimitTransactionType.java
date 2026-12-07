@@ -70,10 +70,11 @@ public enum TellerLimitTransactionType {
     }
 
     /**
-     * @return the type by its API code, or null when the code names none
+     * @return the type by its API code, whatever its letter case (the request validation accepts any), or null when the
+     *         code names none
      */
     public static TellerLimitTransactionType fromCode(final String code) {
-        return Arrays.stream(values()).filter(type -> type.code.equals(code)).findFirst().orElse(null);
+        return Arrays.stream(values()).filter(type -> type.code.equalsIgnoreCase(code)).findFirst().orElse(null);
     }
 
     public static TellerLimitTransactionType fromInt(final int value) {
