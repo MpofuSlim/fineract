@@ -158,9 +158,10 @@ public class AppUserReadPlatformServiceImpl implements AppUserReadPlatformServic
             } else {
                 linkedStaff = null;
             }
-            return AppUserData.instance(id, username, email, officeId, officeName, firstname, lastname, null, selectedRoles, linkedStaff,
-                    passwordNeverExpire).withLoginSecurity(rs.getBoolean("loginRetriesEnabled"), !rs.getBoolean("nonLocked"),
-                            rs.getInt("failedLoginAttempts"));
+            return AppUserData
+                    .instance(id, username, email, officeId, officeName, firstname, lastname, null, selectedRoles, linkedStaff,
+                            passwordNeverExpire)
+                    .withLoginSecurity(rs.getBoolean("loginRetriesEnabled"), !rs.getBoolean("nonLocked"), rs.getInt("failedLoginAttempts"));
         }
 
         public String schema() {

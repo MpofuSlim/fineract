@@ -59,8 +59,8 @@ public final class AppUserData {
     @SuppressWarnings("unused")
     private Set<ClientData> clients;
 
-    // Login lockout state, set only where a user is read for an administrator (see withLoginSecurity). Left null, and so
-    // absent from the JSON, on templates, dropdowns and imports.
+    // Login lockout state, set only where a user is read for an administrator (see withLoginSecurity).
+    // Left null, and so absent from the JSON, on templates, dropdowns and imports.
     private Boolean isLoginRetriesEnabled;
     private Boolean locked;
     private Integer failedLoginAttempts;
