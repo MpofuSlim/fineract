@@ -304,15 +304,14 @@ class TellerLimitWritePlatformServiceImplTest {
     // ---- stand-ins -------------------------------------------------------------------------------------------------
 
     private void assertStateRefusal(final String code) {
-        assertThatThrownBy(() -> this.underTest.requestApproval(TELLER, CASHIER, this.command))
-                .isInstanceOfSatisfying(TellerLimitApprovalStateException.class,
-                        e -> assertThat(e.getGlobalisationMessageCode()).isEqualTo(code));
+        assertThatThrownBy(() -> this.underTest.requestApproval(TELLER, CASHIER, this.command)).isInstanceOfSatisfying(
+                TellerLimitApprovalStateException.class, e -> assertThat(e.getGlobalisationMessageCode()).isEqualTo(code));
     }
 
     private static TellerCashLimitData limit(final String currency, final String cashLimit, final String transactionLimit) {
         return new TellerCashLimitData(currency, cashLimit == null ? null : new BigDecimal(cashLimit),
-                transactionLimit == null ? null : new BigDecimal(transactionLimit), OffsetDateTime.of(2026, 12, 1, 8, 0, 0, 0, ZoneOffset.UTC),
-                "chief.teller");
+                transactionLimit == null ? null : new BigDecimal(transactionLimit),
+                OffsetDateTime.of(2026, 12, 1, 8, 0, 0, 0, ZoneOffset.UTC), "chief.teller");
     }
 
     private static TellerLimitApprovalData approval(final TellerLimitApprovalStatus status) {

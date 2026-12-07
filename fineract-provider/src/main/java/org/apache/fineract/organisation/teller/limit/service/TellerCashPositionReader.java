@@ -37,9 +37,8 @@ public class TellerCashPositionReader {
 
     public BigDecimal netCash(final Long cashierId, final String currencyCode) {
         // the summary is computed over every transaction whatever the page asked for; one row keeps the page small
-        final BigDecimal netCash = this.tellerManagementReadPlatformService
-                .retrieveCashierTransactionsWithSummary(cashierId, false, null, null, currencyCode, SearchParameters.builder().limit(1).build())
-                .getNetCash();
+        final BigDecimal netCash = this.tellerManagementReadPlatformService.retrieveCashierTransactionsWithSummary(cashierId, false, null,
+                null, currencyCode, SearchParameters.builder().limit(1).build()).getNetCash();
         return netCash == null ? BigDecimal.ZERO : netCash;
     }
 }

@@ -116,8 +116,8 @@ class TellerLimitCommandValidatorTest {
         assertInvalid(() -> this.underTest.validateRequest("{\"accountId\":12,\"amount\":5000,\"note\":\"n\",\"locale\":\"en\"}"));
         assertInvalid(() -> this.underTest
                 .validateRequest("{\"transactionType\":\"loanRepayment\",\"amount\":5000,\"note\":\"n\",\"locale\":\"en\"}"));
-        assertInvalid(() -> this.underTest
-                .validateRequest("{\"transactionType\":\"loanRepayment\",\"accountId\":0,\"amount\":5000,\"note\":\"n\",\"locale\":\"en\"}"));
+        assertInvalid(() -> this.underTest.validateRequest(
+                "{\"transactionType\":\"loanRepayment\",\"accountId\":0,\"amount\":5000,\"note\":\"n\",\"locale\":\"en\"}"));
         assertInvalid(() -> this.underTest
                 .validateRequest("{\"transactionType\":\"loanRepayment\",\"accountId\":12,\"note\":\"n\",\"locale\":\"en\"}"));
         assertInvalid(() -> this.underTest

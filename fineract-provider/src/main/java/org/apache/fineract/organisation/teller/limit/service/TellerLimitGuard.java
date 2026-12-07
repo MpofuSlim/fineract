@@ -55,9 +55,9 @@ import org.springframework.stereotype.Component;
  * passes through, inside its own transaction, so a refusal here rolls the whole transaction back and nothing is posted.
  * Listening there needs no change to the savings or loan modules.
  *
- * What counts as cash is what the till summary counts: a transaction paid with a cash payment type. A transaction
- * that names no payment type counts too when it is one of the four plain teller actions, so leaving the payment type
- * out is not a way round the limit; a transfer between accounts, which also names none, does not.
+ * What counts as cash is what the till summary counts: a transaction paid with a cash payment type. A transaction that
+ * names no payment type counts too when it is one of the four plain teller actions, so leaving the payment type out is
+ * not a way round the limit; a transfer between accounts, which also names none, does not.
  *
  * The cash limit: cash allocated to a till from the vault is refused when it would take the till past its cash limit.
  * Cash customers hand in is never refused on that account; the position shows the excess, to be settled to the vault.
@@ -142,8 +142,8 @@ public class TellerLimitGuard {
     }
 
     /**
-     * Refuses cash allocated to a till that would take it past its cash limit. Takes the allocation's row lock first, so
-     * two allocations to one till are checked one after the other.
+     * Refuses cash allocated to a till that would take it past its cash limit. Takes the allocation's row lock first,
+     * so two allocations to one till are checked one after the other.
      */
     public void checkCashLimitOnAllocation(final Long cashierId, final String currencyCode, final BigDecimal amount) {
         if (cashierId == null || currencyCode == null || amount == null) {
@@ -190,6 +190,7 @@ public class TellerLimitGuard {
         }
         final String entity = command.get().entityName();
         final String action = command.get().actionName();
-        return (SAVINGS_ENTITIES.contains(entity) && SAVINGS_ACTIONS.contains(action)) || ("LOAN".equals(entity) && LOAN_ACTIONS.contains(action));
+        return (SAVINGS_ENTITIES.contains(entity) && SAVINGS_ACTIONS.contains(action))
+                || ("LOAN".equals(entity) && LOAN_ACTIONS.contains(action));
     }
 }

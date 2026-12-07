@@ -79,8 +79,8 @@ public class TellerLimitReadPlatformServiceImpl implements TellerLimitReadPlatfo
                     .orElse(null);
             final BigDecimal cashLimit = limit == null ? null : limit.getCashLimit();
             final BigDecimal over = cashLimit != null && netCash.compareTo(cashLimit) > 0 ? netCash.subtract(cashLimit) : BigDecimal.ZERO;
-            position.add(new TellerCashPositionData(currencyCode, netCash, cashLimit, over,
-                    limit == null ? null : limit.getTransactionLimit()));
+            position.add(
+                    new TellerCashPositionData(currencyCode, netCash, cashLimit, over, limit == null ? null : limit.getTransactionLimit()));
         }
         return position;
     }

@@ -39,8 +39,7 @@ public class TellerLimitApprovalStateException extends AbstractPlatformDomainRul
 
     public static TellerLimitApprovalStateException notNeeded(final Long tellerId, final String currencyCode) {
         return new TellerLimitApprovalStateException("error.msg.teller.limit.approval.not.needed",
-                "This amount is within the till's transaction limit in " + currencyCode + " and needs no approval", tellerId,
-                currencyCode);
+                "This amount is within the till's transaction limit in " + currencyCode + " and needs no approval", tellerId, currencyCode);
     }
 
     public static TellerLimitApprovalStateException ownRequest(final Long approvalId) {

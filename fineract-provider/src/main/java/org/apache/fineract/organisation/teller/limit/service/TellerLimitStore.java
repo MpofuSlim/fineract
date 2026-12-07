@@ -170,8 +170,7 @@ public class TellerLimitStore {
     public Optional<Limits> limitsOf(final Long tellerId, final String currencyCode) {
         final List<Limits> found = this.jdbcTemplate.query(
                 "select cash_limit, transaction_limit from m_teller_cash_limit where teller_id = ? and currency_code = ?",
-                (rs, rowNum) -> new Limits(rs.getBigDecimal("cash_limit"), rs.getBigDecimal("transaction_limit")), tellerId,
-                currencyCode);
+                (rs, rowNum) -> new Limits(rs.getBigDecimal("cash_limit"), rs.getBigDecimal("transaction_limit")), tellerId, currencyCode);
         return found.stream().findFirst();
     }
 
@@ -189,10 +188,9 @@ public class TellerLimitStore {
             return;
         }
         try {
-            this.jdbcTemplate.update(
-                    "insert into m_teller_cash_limit (teller_id, currency_code, cash_limit, transaction_limit, updated_on_utc, "
-                            + "updated_by) values (?, ?, ?, ?, ?, ?)",
-                    tellerId, currencyCode, cashLimit, transactionLimit, at, userId);
+            this.jdbcTemplate
+                    .update("insert into m_teller_cash_limit (teller_id, currency_code, cash_limit, transaction_limit, updated_on_utc, "
+                            + "updated_by) values (?, ?, ?, ?, ?, ?)", tellerId, currencyCode, cashLimit, transactionLimit, at, userId);
         } catch (final DuplicateKeyException e) {
             // another request wrote this currency's row between our update and our insert; ours is the later word
             updateLimits(tellerId, currencyCode, cashLimit, transactionLimit, at, userId);
@@ -201,9 +199,10 @@ public class TellerLimitStore {
 
     private int updateLimits(final Long tellerId, final String currencyCode, final BigDecimal cashLimit, final BigDecimal transactionLimit,
             final OffsetDateTime at, final Long userId) {
-        return this.jdbcTemplate.update("update m_teller_cash_limit set cash_limit = ?, transaction_limit = ?, updated_on_utc = ?, "
-                + "updated_by = ? where teller_id = ? and currency_code = ?", cashLimit, transactionLimit, at, userId, tellerId,
-                currencyCode);
+        return this.jdbcTemplate.update(
+                "update m_teller_cash_limit set cash_limit = ?, transaction_limit = ?, updated_on_utc = ?, "
+                        + "updated_by = ? where teller_id = ? and currency_code = ?",
+                cashLimit, transactionLimit, at, userId, tellerId, currencyCode);
     }
 
     /**
@@ -220,14 +219,14 @@ public class TellerLimitStore {
         arguments.addAll(currencyCodes);
         final String placeholders = String.join(", ", currencyCodes.stream().map(code -> "?").toList());
         return this.jdbcTemplate.update(
-                "delete from m_teller_cash_limit where teller_id = ? and currency_code not in (" + placeholders + ")",
-                arguments.toArray());
+                "delete from m_teller_cash_limit where teller_id = ? and currency_code not in (" + placeholders + ")", arguments.toArray());
     }
 
     // ---- accounts and commands -----------------------------------------------------------------------------------
 
     public Optional<AccountFacts> findAccount(final TellerLimitTransactionType type, final Long accountId) {
-        final String sql = type.isLoan() ? "select l.id as accountId, l.account_no as accountNo, l.currency_code as currencyCode from m_loan l where l.id = ?"
+        final String sql = type.isLoan()
+                ? "select l.id as accountId, l.account_no as accountNo, l.currency_code as currencyCode from m_loan l where l.id = ?"
                 : "select s.id as accountId, s.account_no as accountNo, s.currency_code as currencyCode from m_savings_account s "
                         + "where s.id = ?";
         final List<AccountFacts> found = this.jdbcTemplate.query(sql,
@@ -301,7 +300,8 @@ public class TellerLimitStore {
                 Long.class, cashierId, type.getValue(), accountId, amount, TellerLimitApprovalStatus.APPROVED.getValue(),
                 approvedNotBefore);
         for (final Long id : candidates) {
-            final int used = this.jdbcTemplate.update("update m_teller_limit_approval set status = ?, used_on_utc = ? where id = ? and status = ?",
+            final int used = this.jdbcTemplate.update(
+                    "update m_teller_limit_approval set status = ?, used_on_utc = ? where id = ? and status = ?",
                     TellerLimitApprovalStatus.USED.getValue(), at, id, TellerLimitApprovalStatus.APPROVED.getValue());
             if (used > 0) {
                 return Optional.of(id);

@@ -107,8 +107,8 @@ public class TellerLimitCommandValidator {
             validator.reset().parameter(LIMITS).parameterAtIndexArray(CURRENCY_CODE, i + 1).value(currencyCode).notBlank();
             if (currencyCode != null) {
                 if (!allowedCurrencies.contains(currencyCode)) {
-                    validator.reset().parameter(LIMITS).parameterAtIndexArray(CURRENCY_CODE, i + 1)
-                            .failWithCode("is.not.a.currency.in.use", currencyCode);
+                    validator.reset().parameter(LIMITS).parameterAtIndexArray(CURRENCY_CODE, i + 1).failWithCode("is.not.a.currency.in.use",
+                            currencyCode);
                 } else if (!seen.add(currencyCode)) {
                     validator.reset().parameter(LIMITS).parameterAtIndexArray(CURRENCY_CODE, i + 1).failWithCode("is.repeated",
                             currencyCode);
@@ -116,7 +116,8 @@ public class TellerLimitCommandValidator {
             }
             if (cashLimit == null && transactionLimit == null) {
                 // a row with neither limit says nothing; leaving the currency out is how its limits are removed
-                validator.reset().parameter(LIMITS).parameterAtIndexArray(CASH_LIMIT, i + 1).failWithCode("or.transactionLimit.is.required");
+                validator.reset().parameter(LIMITS).parameterAtIndexArray(CASH_LIMIT, i + 1)
+                        .failWithCode("or.transactionLimit.is.required");
             }
             validator.reset().parameter(LIMITS).parameterAtIndexArray(CASH_LIMIT, i + 1).value(cashLimit).ignoreIfNull().positiveAmount();
             validator.reset().parameter(LIMITS).parameterAtIndexArray(TRANSACTION_LIMIT, i + 1).value(transactionLimit).ignoreIfNull()
