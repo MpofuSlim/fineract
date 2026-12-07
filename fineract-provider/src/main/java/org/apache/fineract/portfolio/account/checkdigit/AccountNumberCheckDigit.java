@@ -35,9 +35,9 @@ import org.springframework.stereotype.Component;
  * can each check a number with a few lines or an existing library before sending it. It catches every single wrong
  * digit and every swap of two neighbours except 09 with 90.
  *
- * A number can carry a prefix (an office name, a product short name). Letters count as on an IBAN: A is 10, B is 11,
- * up to Z as 35, whatever their case, each written as its two digits. Any other character (a space, a dash) is left
- * out of the sum. A number that is all digits is therefore checked by plain Luhn.
+ * A number can carry a prefix (an office name, a product short name). Letters count as on an IBAN: A is 10, B is 11, up
+ * to Z as 35, whatever their case, each written as its two digits. Any other character (a space, a dash) is left out of
+ * the sum. A number that is all digits is therefore checked by plain Luhn.
  *
  * Numbers issued before the setting was switched on keep the number they have; an account number is printed on
  * statements and known to its customer, and is never changed. They are one character shorter than a new number of the
@@ -106,12 +106,12 @@ public class AccountNumberCheckDigit {
     }
 
     /**
-     * Luhn's sum over the digits of the text, letters expanded to two digits each. Walking from the right, every
-     * second digit is doubled (and 9 taken off a result above 9).
+     * Luhn's sum over the digits of the text, letters expanded to two digits each. Walking from the right, every second
+     * digit is doubled (and 9 taken off a result above 9).
      *
      * @param doubleFirst
-     *            whether the rightmost digit is one of the doubled ones: true when the check digit is still to come
-     *            and will sit to its right, false when the text already ends in it
+     *            whether the rightmost digit is one of the doubled ones: true when the check digit is still to come and
+     *            will sit to its right, false when the text already ends in it
      */
     private static int luhnSum(final String text, final boolean doubleFirst) {
         int sum = 0;

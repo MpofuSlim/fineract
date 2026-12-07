@@ -23,8 +23,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Whether an account number, as typed, ends in the right check digit. It says nothing about whether the account
- * exists.
+ * Whether an account number, as typed, ends in the right check digit. It says nothing about whether the account exists.
  */
 @Getter
 @RequiredArgsConstructor
