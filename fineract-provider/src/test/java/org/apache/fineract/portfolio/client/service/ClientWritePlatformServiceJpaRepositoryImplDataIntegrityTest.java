@@ -112,7 +112,7 @@ class ClientWritePlatformServiceJpaRepositoryImplDataIntegrityTest {
 
     private final JsonCommand command = JsonCommand.fromJsonElement(null, JsonParser.parseString("{\"officeId\": " + OFFICE_ID
             + ", \"legalFormId\": 1, \"firstname\": \"Tendai\", \"lastname\": \"Moyo\", \"accountNo\": \"" + ACCOUNT_NO
-            + "\", \"externalId\": \"" + EXTERNAL_ID + "\", \"mobileNo\": \"" + MOBILE_NO + "\", \"active\": false}"),
+            + "\", \"externalId\": \"" + EXTERNAL_ID + "\", \"mobileNo\": \"" + MOBILE_NO + "\", \"active\": false, \"locale\": \"en\"}"),
             new FromJsonHelper());
 
     @BeforeEach
