@@ -1,0 +1,375 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Till cash limits (BR comparison rows 35, 137, 146, 147). A till
+         (m_tellers) had no limit of any kind. One row is the limits of one
+         till in one currency:
+
+         cash_limit         the most cash the till may hold. Cash allocated
+                            to it from the vault that would take it past the
+                            limit is refused; cash taken in from customers is
+                            never refused, and shows as an excess to be
+                            settled back to the vault.
+         transaction_limit  the largest single cash transaction the till's
+                            cashier may post alone. A larger one needs an
+                            approval (m_teller_limit_approval) from someone
+                            else first.
+
+         Either may be NULL: no such limit in that currency. -->
+    <changeSet author="innbucks" id="innbucks-teller-cash-limit-table-postgresql" context="postgresql">
+        <createTable tableName="m_teller_cash_limit">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_teller_cash_limit"/>
+            </column>
+            <column name="teller_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cash_limit" type="DECIMAL(19, 6)"/>
+            <column name="transaction_limit" type="DECIMAL(19, 6)"/>
+            <column name="updated_on_utc" type="timestamp with time zone">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-cash-limit-table-mysql" context="mysql">
+        <createTable tableName="m_teller_cash_limit">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_teller_cash_limit"/>
+            </column>
+            <column name="teller_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cash_limit" type="DECIMAL(19, 6)"/>
+            <column name="transaction_limit" type="DECIMAL(19, 6)"/>
+            <column name="updated_on_utc" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-cash-limit-constraints">
+        <addUniqueConstraint tableName="m_teller_cash_limit" columnNames="teller_id, currency_code"
+                             constraintName="uk_m_teller_cash_limit_teller_currency"/>
+        <addForeignKeyConstraint baseColumnNames="teller_id" baseTableName="m_teller_cash_limit"
+                                 constraintName="fk_m_teller_cash_limit_teller" deferrable="false" initiallyDeferred="false"
+                                 onDelete="CASCADE" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_tellers" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="updated_by" baseTableName="m_teller_cash_limit"
+                                 constraintName="fk_m_teller_cash_limit_updated_by" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_appuser" validate="true"/>
+    </changeSet>
+
+    <!-- An approval of one cash transaction above a till's transaction limit
+         (row 137: "exceeding that limit it should go for the approval to
+         respective chief teller"). The cashier asks for it, naming the
+         account, what is to be done and the amount; someone else approves or
+         rejects it; the cashier's transaction, posted exactly as asked for,
+         then uses it up. One approval, one transaction.
+
+         transaction_type: 1 savings deposit, 2 savings withdrawal, 3 loan
+         repayment, 4 loan disbursement. account_id is a savings account
+         (1, 2) or a loan (3, 4), so it has no foreign key.
+         status: 100 pending, 200 approved, 300 rejected, 400 used. An
+         approved one that was not used within the configured time can no
+         longer be used; that is worked out from decided_on_utc, not stored.
+
+         pending_key is 1 while the request waits for a decision and NULL
+         from then on. The unique key on (cashier_id, transaction_type,
+         account_id, amount, pending_key) allows any number of decided rows
+         and at most ONE waiting request for the same transaction, on
+         PostgreSQL and MySQL alike (a unique key never compares NULLs as
+         equal).
+
+         cashier_id, teller_id and staff_id carry no foreign key: an approval
+         is a record of a decision and outlives the till allocation it was
+         made for. -->
+    <changeSet author="innbucks" id="innbucks-teller-limit-approval-table-postgresql" context="postgresql">
+        <createTable tableName="m_teller_limit_approval">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_teller_limit_approval"/>
+            </column>
+            <column name="cashier_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="teller_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="staff_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="transaction_type" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19, 6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="pending_key" type="SMALLINT"/>
+            <column name="note" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="requested_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="requested_on_utc" type="timestamp with time zone">
+                <constraints nullable="false"/>
+            </column>
+            <column name="decided_by" type="BIGINT"/>
+            <column name="decided_on_utc" type="timestamp with time zone"/>
+            <column name="decision_note" type="VARCHAR(500)"/>
+            <column name="used_on_utc" type="timestamp with time zone"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-limit-approval-table-mysql" context="mysql">
+        <createTable tableName="m_teller_limit_approval">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_teller_limit_approval"/>
+            </column>
+            <column name="cashier_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="teller_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="staff_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="transaction_type" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19, 6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="pending_key" type="SMALLINT"/>
+            <column name="note" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="requested_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="requested_on_utc" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="decided_by" type="BIGINT"/>
+            <column name="decided_on_utc" type="DATETIME(6)"/>
+            <column name="decision_note" type="VARCHAR(500)"/>
+            <column name="used_on_utc" type="DATETIME(6)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-limit-approval-constraints">
+        <addUniqueConstraint tableName="m_teller_limit_approval"
+                             columnNames="cashier_id, transaction_type, account_id, amount, pending_key"
+                             constraintName="uk_m_teller_limit_approval_one_pending"/>
+        <addForeignKeyConstraint baseColumnNames="requested_by" baseTableName="m_teller_limit_approval"
+                                 constraintName="fk_m_teller_limit_approval_requested_by" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_appuser" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="decided_by" baseTableName="m_teller_limit_approval"
+                                 constraintName="fk_m_teller_limit_approval_decided_by" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_appuser" validate="true"/>
+        <createIndex tableName="m_teller_limit_approval" indexName="idx_m_teller_limit_approval_cashier_status">
+            <column name="cashier_id"/>
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="m_teller_limit_approval" indexName="idx_m_teller_limit_approval_status">
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- How long an approval stays usable after it is given. -->
+    <changeSet author="innbucks" id="innbucks-teller-limit-approval-config-sequence" context="postgresql">
+        <sql>
+            SELECT SETVAL('c_configuration_id_seq', COALESCE(MAX(id), 0)+1, false ) FROM c_configuration;
+        </sql>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-limit-approval-config">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'teller-limit-approval-valid-minutes'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="teller-limit-approval-valid-minutes"/>
+            <column name="value" valueNumeric="30"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="The number of minutes an approval of a cash transaction above a till's transaction limit stays usable after it is given. An approval not used in that time lapses and has to be asked for again."/>
+        </insert>
+    </changeSet>
+
+    <!-- One permission per command. No role holds any of them until an
+         operator grants it (ALL_FUNCTIONS holders already can). Reading
+         limits and approvals needs READ_TELLER. -->
+    <changeSet author="innbucks" id="innbucks-teller-limit-permission-UPDATECASHLIMITS_TELLER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'UPDATECASHLIMITS_TELLER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="UPDATECASHLIMITS_TELLER"/>
+            <column name="entity_name" value="TELLER"/>
+            <column name="action_name" value="UPDATECASHLIMITS"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-limit-permission-UPDATECASHLIMITS_TELLER_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'UPDATECASHLIMITS_TELLER_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="UPDATECASHLIMITS_TELLER_CHECKER"/>
+            <column name="entity_name" value="TELLER"/>
+            <column name="action_name" value="UPDATECASHLIMITS_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-limit-permission-REQUESTLIMITAPPROVAL_TELLER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'REQUESTLIMITAPPROVAL_TELLER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="REQUESTLIMITAPPROVAL_TELLER"/>
+            <column name="entity_name" value="TELLER"/>
+            <column name="action_name" value="REQUESTLIMITAPPROVAL"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-limit-permission-REQUESTLIMITAPPROVAL_TELLER_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'REQUESTLIMITAPPROVAL_TELLER_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="REQUESTLIMITAPPROVAL_TELLER_CHECKER"/>
+            <column name="entity_name" value="TELLER"/>
+            <column name="action_name" value="REQUESTLIMITAPPROVAL_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-limit-permission-APPROVELIMITAPPROVAL_TELLER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'APPROVELIMITAPPROVAL_TELLER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="APPROVELIMITAPPROVAL_TELLER"/>
+            <column name="entity_name" value="TELLER"/>
+            <column name="action_name" value="APPROVELIMITAPPROVAL"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-limit-permission-APPROVELIMITAPPROVAL_TELLER_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'APPROVELIMITAPPROVAL_TELLER_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="APPROVELIMITAPPROVAL_TELLER_CHECKER"/>
+            <column name="entity_name" value="TELLER"/>
+            <column name="action_name" value="APPROVELIMITAPPROVAL_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-limit-permission-REJECTLIMITAPPROVAL_TELLER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'REJECTLIMITAPPROVAL_TELLER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="REJECTLIMITAPPROVAL_TELLER"/>
+            <column name="entity_name" value="TELLER"/>
+            <column name="action_name" value="REJECTLIMITAPPROVAL"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-teller-limit-permission-REJECTLIMITAPPROVAL_TELLER_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'REJECTLIMITAPPROVAL_TELLER_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="REJECTLIMITAPPROVAL_TELLER_CHECKER"/>
+            <column name="entity_name" value="TELLER"/>
+            <column name="action_name" value="REJECTLIMITAPPROVAL_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

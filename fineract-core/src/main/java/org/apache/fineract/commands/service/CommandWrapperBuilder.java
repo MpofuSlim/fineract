@@ -3081,6 +3081,42 @@ public class CommandWrapperBuilder {
         return this;
     }
 
+    /**
+     * Replaces the cash limits of a till. Permission UPDATECASHLIMITS_TELLER.
+     */
+    public CommandWrapperBuilder updateTellerCashLimits(final Long tellerId) {
+        this.actionName = "UPDATECASHLIMITS";
+        this.entityName = ENTITY_TELLER;
+        this.entityId = tellerId;
+        this.href = "/tellers/" + tellerId + "/limits";
+        return this;
+    }
+
+    /**
+     * A cashier's request for approval of a cash transaction above the till's transaction limit. Permission
+     * REQUESTLIMITAPPROVAL_TELLER.
+     */
+    public CommandWrapperBuilder requestTellerLimitApproval(final Long tellerId, final Long cashierId) {
+        this.actionName = "REQUESTLIMITAPPROVAL";
+        this.entityName = ENTITY_TELLER;
+        this.entityId = tellerId;
+        this.subentityId = cashierId;
+        this.href = "/tellers/" + tellerId + "/cashiers/" + cashierId + "/limitapprovals";
+        return this;
+    }
+
+    /**
+     * A decision on such a request: approve or reject. Each is its own permission on TELLER
+     * (APPROVELIMITAPPROVAL_TELLER, REJECTLIMITAPPROVAL_TELLER).
+     */
+    public CommandWrapperBuilder tellerLimitApprovalCommand(final Long approvalId, final String action, final String commandParam) {
+        this.actionName = action;
+        this.entityName = ENTITY_TELLER;
+        this.entityId = approvalId;
+        this.href = "/tellerlimitapprovals/" + approvalId + "?command=" + commandParam;
+        return this;
+    }
+
     public CommandWrapperBuilder deleteRole(Long roleId) {
         this.actionName = ACTION_DELETE;
         this.entityName = ENTITY_ROLE;
