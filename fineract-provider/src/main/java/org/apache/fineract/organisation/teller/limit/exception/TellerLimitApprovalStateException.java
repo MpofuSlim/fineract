@@ -52,13 +52,18 @@ public class TellerLimitApprovalStateException extends AbstractPlatformDomainRul
                 "Approval request " + approvalId + " is already " + status, approvalId, status);
     }
 
-    /**
-     * The same request is already waiting. The database's refusal is kept as the cause: a platform exception takes its
-     * cause from among its message arguments.
-     */
-    public static TellerLimitApprovalStateException alreadyRequested(final Long approvalId, final Throwable cause) {
+    /** The same request is already waiting. */
+    public static TellerLimitApprovalStateException alreadyRequested(final Long approvalId) {
         return new TellerLimitApprovalStateException("error.msg.teller.limit.approval.already.requested",
-                "The same approval has already been asked for and is waiting for a decision (request " + approvalId + ")", approvalId,
-                cause);
+                "The same approval has already been asked for and is waiting for a decision (request " + approvalId + ")", approvalId);
+    }
+
+    /**
+     * The same request is already waiting, found out from the database's unique key. Its refusal is kept as the cause:
+     * a platform exception takes its cause from among its message arguments.
+     */
+    public static TellerLimitApprovalStateException alreadyRequested(final Throwable cause) {
+        return new TellerLimitApprovalStateException("error.msg.teller.limit.approval.already.requested",
+                "The same approval has already been asked for and is waiting for a decision", cause);
     }
 }

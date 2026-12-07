@@ -23,8 +23,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -59,6 +61,7 @@ import org.apache.fineract.useradministration.domain.AppUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.dao.DuplicateKeyException;
 
 /**
@@ -222,8 +225,6 @@ class TellerLimitWritePlatformServiceImplTest {
     @Test
     void theSameRequestIsNotMadeTwiceWhileOneWaits() {
         when(this.command.json()).thenReturn(REQUEST);
-        when(this.store.insertApproval(any(), any(), any(), any(), any(), anyLong(), any()))
-                .thenThrow(new DuplicateKeyException("uk_m_teller_limit_approval_one_pending"));
         when(this.store.waitingApprovalId(CASHIER, TellerLimitTransactionType.SAVINGS_WITHDRAWAL, ACCOUNT, new BigDecimal("5000")))
                 .thenReturn(Optional.of(6L));
 
@@ -231,8 +232,31 @@ class TellerLimitWritePlatformServiceImplTest {
                 .isInstanceOfSatisfying(TellerLimitApprovalStateException.class, e -> {
                     assertThat(e.getGlobalisationMessageCode()).isEqualTo("error.msg.teller.limit.approval.already.requested");
                     assertThat(e.getMessage()).contains("request 6");
+                });
+
+        // found by looking, under the till's lock, before anything is written: the unique key is never met
+        final InOrder inOrder = inOrder(this.store);
+        inOrder.verify(this.store).lockCashier(CASHIER);
+        inOrder.verify(this.store).waitingApprovalId(CASHIER, TellerLimitTransactionType.SAVINGS_WITHDRAWAL, ACCOUNT, new BigDecimal("5000"));
+        verify(this.store, never()).insertApproval(any(), any(), any(), any(), any(), anyLong(), any());
+    }
+
+    @Test
+    void theUniqueKeyIsTheBackstopAndNothingIsReadAfterIt() {
+        when(this.command.json()).thenReturn(REQUEST);
+        when(this.store.waitingApprovalId(CASHIER, TellerLimitTransactionType.SAVINGS_WITHDRAWAL, ACCOUNT, new BigDecimal("5000")))
+                .thenReturn(Optional.empty());
+        when(this.store.insertApproval(any(), any(), any(), any(), any(), anyLong(), any()))
+                .thenThrow(new DuplicateKeyException("uk_m_teller_limit_approval_one_pending"));
+
+        assertThatThrownBy(() -> this.underTest.requestApproval(TELLER, CASHIER, this.command))
+                .isInstanceOfSatisfying(TellerLimitApprovalStateException.class, e -> {
+                    assertThat(e.getGlobalisationMessageCode()).isEqualTo("error.msg.teller.limit.approval.already.requested");
                     assertThat(e.getCause()).isInstanceOf(DuplicateKeyException.class);
                 });
+
+        // PostgreSQL has ended the transaction by then: a read after the refusal would fail with another error
+        verify(this.store, times(1)).waitingApprovalId(any(), any(), any(), any());
     }
 
     // ---- deciding --------------------------------------------------------------------------------------------------

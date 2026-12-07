@@ -116,14 +116,21 @@ public class TellerLimitWritePlatformServiceImpl implements TellerLimitWritePlat
             throw TellerLimitApprovalStateException.notNeeded(tellerId, account.currencyCode());
         }
 
+        // One request at a time for this till, and the one already waiting is looked for before anything is written.
+        // Meeting the unique key instead would end the transaction on PostgreSQL, and nothing more could be read in it
+        // to say which request is waiting.
+        this.store.lockCashier(cashierId);
+        final Optional<Long> waiting = this.store.waitingApprovalId(cashierId, request.type(), request.accountId(), request.amount());
+        if (waiting.isPresent()) {
+            throw TellerLimitApprovalStateException.alreadyRequested(waiting.get());
+        }
         final Long approvalId;
         try {
             approvalId = this.store.insertApproval(cashier, request.type(), account, request.amount(), request.note(), user.getId(),
                     DateUtils.getAuditOffsetDateTime());
         } catch (final DuplicateKeyException e) {
-            final Long waiting = this.store.waitingApprovalId(cashierId, request.type(), request.accountId(), request.amount())
-                    .orElse(null);
-            throw TellerLimitApprovalStateException.alreadyRequested(waiting, e);
+            // the unique key is the backstop; nothing more is read after it
+            throw TellerLimitApprovalStateException.alreadyRequested(e);
         }
 
         final Map<String, Object> changes = new LinkedHashMap<>(4);
