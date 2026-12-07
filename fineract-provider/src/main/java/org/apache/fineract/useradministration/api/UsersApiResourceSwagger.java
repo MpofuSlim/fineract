@@ -57,6 +57,12 @@ final class UsersApiResourceSwagger {
         public String email;
         @Schema(example = "false")
         public Boolean passwordNeverExpires;
+        @Schema(example = "true", description = "Whether failed logins are counted for this account, and lock it at the configured maximum")
+        public Boolean isLoginRetriesEnabled;
+        @Schema(example = "false", description = "Whether the account is locked now. A locked account is refused with 401 until it is unlocked (POST /users/{userId}/unlock)")
+        public Boolean locked;
+        @Schema(example = "0", description = "Wrong passwords since the last successful login")
+        public Integer failedLoginAttempts;
         public StaffData staff;
         public Collection<RoleData> selectedRoles;
 
@@ -85,6 +91,12 @@ final class UsersApiResourceSwagger {
         public String email;
         @Schema(example = "false")
         public Boolean passwordNeverExpires;
+        @Schema(example = "true", description = "Whether failed logins are counted for this account, and lock it at the configured maximum")
+        public Boolean isLoginRetriesEnabled;
+        @Schema(example = "false", description = "Whether the account is locked now. A locked account is refused with 401 until it is unlocked (POST /users/{userId}/unlock)")
+        public Boolean locked;
+        @Schema(example = "0", description = "Wrong passwords since the last successful login")
+        public Integer failedLoginAttempts;
         public StaffData staff;
         public Collection<RoleData> availableRoles;
         public Collection<RoleData> selectedRoles;
@@ -265,4 +277,27 @@ final class UsersApiResourceSwagger {
         public DeleteUsersUserIdResponseChanges changes;
     }
 
+    @Schema(description = "PostUsersUserIdUnlockResponse")
+    public static final class PostUsersUserIdUnlockResponse {
+
+        private PostUsersUserIdUnlockResponse() {
+
+        }
+
+        static final class PostUsersUserIdUnlockResponseChanges {
+
+            private PostUsersUserIdUnlockResponseChanges() {}
+
+            @Schema(example = "false", description = "Present when the account was locked")
+            public Boolean locked;
+            @Schema(example = "0", description = "Present when the account had failed logins counted")
+            public Integer failedLoginAttempts;
+        }
+
+        @Schema(example = "1")
+        public Long officeId;
+        @Schema(example = "11")
+        public Long resourceId;
+        public PostUsersUserIdUnlockResponseChanges changes;
+    }
 }

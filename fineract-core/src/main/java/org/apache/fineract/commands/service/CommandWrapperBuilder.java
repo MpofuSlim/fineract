@@ -135,6 +135,7 @@ import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_UNDOWRITEOFF;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_UNDO_REAGE;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_UNDO_REAMORTIZE;
+import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_UNLOCK;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_UPDATE;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_UPDATECASHIERALLOCATION;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_UPDATEDELINQUENCY;
@@ -509,6 +510,14 @@ public class CommandWrapperBuilder {
         this.entityName = ENTITY_USER;
         this.entityId = userId;
         this.href = "/users/" + userId;
+        return this;
+    }
+
+    public CommandWrapperBuilder unlockUser(final Long userId) {
+        this.actionName = ACTION_UNLOCK;
+        this.entityName = ENTITY_USER;
+        this.entityId = userId;
+        this.href = "/users/" + userId + "/unlock";
         return this;
     }
 

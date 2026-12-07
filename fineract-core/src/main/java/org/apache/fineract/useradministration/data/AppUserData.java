@@ -59,6 +59,12 @@ public final class AppUserData {
     @SuppressWarnings("unused")
     private Set<ClientData> clients;
 
+    // Login lockout state, set only where a user is read for an administrator (see withLoginSecurity).
+    // Left null, and so absent from the JSON, on templates, dropdowns and imports.
+    private Boolean isLoginRetriesEnabled;
+    private Boolean locked;
+    private Integer failedLoginAttempts;
+
     public static AppUserData importInstance(Long officeId, Long staffId, String username, String firstname, String lastname, String email,
             Boolean sendPasswordToEmail, Boolean passwordNeverExpires, List<Long> roleIds, Integer rowIndex) {
         return new AppUserData(officeId, staffId, username, firstname, lastname, email, sendPasswordToEmail, passwordNeverExpires, roleIds,
@@ -88,7 +94,33 @@ public final class AppUserData {
 
     public static AppUserData template(final AppUserData user, final Collection<OfficeData> officesForDropdown) {
         return new AppUserData(user.id, user.username, user.email, user.officeId, user.officeName, user.firstname, user.lastname,
-                user.availableRoles, user.selectedRoles, officesForDropdown, user.staff, user.passwordNeverExpires);
+                user.availableRoles, user.selectedRoles, officesForDropdown, user.staff, user.passwordNeverExpires)
+                .withLoginSecurity(user.isLoginRetriesEnabled, user.locked, user.failedLoginAttempts);
+    }
+
+    /**
+     * Adds the account's login lockout state: whether failed logins are counted for it, whether it is locked now, and
+     * how many wrong passwords it has had since its last successful login. Without these a console cannot show which
+     * accounts are locked, or that one is about to be.
+     */
+    public AppUserData withLoginSecurity(final Boolean loginRetriesEnabled, final Boolean accountLocked,
+            final Integer failedLoginAttemptCount) {
+        this.isLoginRetriesEnabled = loginRetriesEnabled;
+        this.locked = accountLocked;
+        this.failedLoginAttempts = failedLoginAttemptCount;
+        return this;
+    }
+
+    public Boolean getIsLoginRetriesEnabled() {
+        return this.isLoginRetriesEnabled;
+    }
+
+    public Boolean getLocked() {
+        return this.locked;
+    }
+
+    public Integer getFailedLoginAttempts() {
+        return this.failedLoginAttempts;
     }
 
     public static AppUserData template(final Collection<OfficeData> offices, final Collection<RoleData> availableRoles) {
