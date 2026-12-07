@@ -172,8 +172,8 @@ class ClientDeceasedSqlPostgreSQLTest {
         }
         // what each held before is on record, for the day the flag is removed
         assertThat(this.jdbc.queryForList("select account_id || '|' || prior_sub_status || '|' || coalesce(prior_reason_for_block, '-') "
-                + "from m_client_deceased_flag_account where account_type = 1 order by account_id", String.class)).containsExactly("31|0|-",
-                        "32|600|Court order 44/26", "33|0|-", "34|0|-", "35|0|-", "36|200|-");
+                + "from m_client_deceased_flag_account where account_type = 1 order by account_id", String.class))
+                .containsExactly("31|0|-", "32|600|Court order 44/26", "33|0|-", "34|0|-", "35|0|-", "36|200|-");
     }
 
     @Test
@@ -280,8 +280,8 @@ class ClientDeceasedSqlPostgreSQLTest {
         savings(31, CLIENT, 300, 0, null, 100);
         this.writeService.flag(CLIENT, command("{\"note\":\"Reported by phone\"}"));
 
-        final CommandProcessingResult result = this.writeService.update(CLIENT,
-                command("{\"note\":\"Certificate 44/26 seen\",\"dateOfDeath\":\"2026-11-30\",\"dateFormat\":\"yyyy-MM-dd\",\"locale\":\"en\"}"));
+        final CommandProcessingResult result = this.writeService.update(CLIENT, command(
+                "{\"note\":\"Certificate 44/26 seen\",\"dateOfDeath\":\"2026-11-30\",\"dateFormat\":\"yyyy-MM-dd\",\"locale\":\"en\"}"));
 
         assertThat(result.getChanges()).containsOnlyKeys("dateOfDeath", "note");
         final ClientDeceasedSummaryData summary = this.readService.retrieveForClient(CLIENT);
@@ -313,8 +313,9 @@ class ClientDeceasedSqlPostgreSQLTest {
         assertThat(flag.getFlaggedOnDate()).isEqualTo(TODAY);
         assertThat(flag.getFlaggedByUserId()).isEqualTo(USER);
         assertThat(flag.getFlaggedByUsername()).isEqualTo("branch.supervisor");
-        assertThat(flag.getAccounts()).extracting(account -> account.getAccountType().getValue() + " " + account.getAccountNo() + " "
-                + (account.getDepositType() == null ? "-" : account.getDepositType().getId()) + " " + account.isBlockStanding())
+        assertThat(flag.getAccounts())
+                .extracting(account -> account.getAccountType().getValue() + " " + account.getAccountNo() + " "
+                        + (account.getDepositType() == null ? "-" : account.getDepositType().getId()) + " " + account.isBlockStanding())
                 .containsExactly("Savings 000000031 100 true", "Savings 000000034 200 false", "Loan 000000041 - true",
                         "Loan 000000042 - false");
         assertThat(flag.getAccounts()).extracting(ClientDeceasedAccountData::getAccountId).containsExactly(31L, 34L, 41L, 42L);
@@ -345,8 +346,9 @@ class ClientDeceasedSqlPostgreSQLTest {
         signInAt(".");
         final Page<ClientDeceasedFlagData> all = this.readService.retrieveStandingFlags(null, null);
         assertThat(all.getTotalFilteredRecords()).isEqualTo(2);
-        assertThat(all.getPageItems()).extracting(flag -> flag.getClientId() + " " + flag.getClientAccountNo() + " " + flag.getClientName()
-                + " " + flag.getOfficeName()).containsExactly("13 000000013 Client 13 Other Branch", "12 000000012 Client 12 Branch");
+        assertThat(all.getPageItems()).extracting(
+                flag -> flag.getClientId() + " " + flag.getClientAccountNo() + " " + flag.getClientName() + " " + flag.getOfficeName())
+                .containsExactly("13 000000013 Client 13 Other Branch", "12 000000012 Client 12 Branch");
     }
 
     @Test
@@ -494,9 +496,10 @@ class ClientDeceasedSqlPostgreSQLTest {
 
     private void savings(final long id, final long clientId, final int status, final int subStatus, final String reasonForBlock,
             final int depositType) {
-        this.jdbc.update("insert into m_savings_account (id, account_no, client_id, status_enum, sub_status_enum, reason_for_block, "
-                + "deposit_type_enum) values (?, ?, ?, ?, ?, ?, ?)", id, String.format("%09d", id), clientId, status, subStatus,
-                reasonForBlock, depositType);
+        this.jdbc.update(
+                "insert into m_savings_account (id, account_no, client_id, status_enum, sub_status_enum, reason_for_block, "
+                        + "deposit_type_enum) values (?, ?, ?, ?, ?, ?, ?)",
+                id, String.format("%09d", id), clientId, status, subStatus, reasonForBlock, depositType);
     }
 
     private void loan(final long id, final long clientId, final int status) {

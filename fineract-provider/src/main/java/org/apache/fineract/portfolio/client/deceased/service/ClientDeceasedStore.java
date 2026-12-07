@@ -36,8 +36,8 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 
 /**
- * Every statement the deceased flag runs. Plain SQL with bound parameters; the one dialect-specific piece is the
- * shared row lock a new-business check takes on the client.
+ * Every statement the deceased flag runs. Plain SQL with bound parameters; the one dialect-specific piece is the shared
+ * row lock a new-business check takes on the client.
  *
  * A standing flag is a row whose active_key is 1; removing it sets active_key to NULL. The unique key on (client_id,
  * active_key) is what guarantees one standing flag per client.
@@ -114,8 +114,8 @@ public class ClientDeceasedStore {
     }
 
     /**
-     * The lock a new-business step holds until it commits. Shared: any number of steps for one client run side by
-     * side, and only a flag command waits for them (and they for it).
+     * The lock a new-business step holds until it commits. Shared: any number of steps for one client run side by side,
+     * and only a flag command waits for them (and they for it).
      */
     public void lockClientForNewBusiness(final Long clientId) {
         final String shared = this.sqlGenerator.getDialect().isPostgres() ? "for key share" : "lock in share mode";
@@ -145,8 +145,8 @@ public class ClientDeceasedStore {
         this.jdbcTemplate.update("insert into m_client_deceased_flag (client_id, active_key, date_of_death, note, flagged_on_date, "
                 + "flagged_on_utc, flagged_by) values (?, 1, ?, ?, ?, ?, ?)", clientId, dateOfDeath, note, onDate, at, userId);
         // the unique key makes this the row just written
-        return this.jdbcTemplate.queryForObject("select id from m_client_deceased_flag where client_id = ? and active_key = 1",
-                Long.class, clientId);
+        return this.jdbcTemplate.queryForObject("select id from m_client_deceased_flag where client_id = ? and active_key = 1", Long.class,
+                clientId);
     }
 
     public void updateFlag(final Long flagId, final LocalDate dateOfDeath, final String note) {
@@ -158,9 +158,10 @@ public class ClientDeceasedStore {
      * @return 1 when this call removed the flag, 0 when it was no longer standing
      */
     public int removeFlag(final Long flagId, final String reason, final LocalDate onDate, final OffsetDateTime at, final Long userId) {
-        return this.jdbcTemplate.update("update m_client_deceased_flag set active_key = null, reason_for_unflag = ?, "
-                + "unflagged_on_date = ?, unflagged_on_utc = ?, unflagged_by = ? where id = ? and active_key = 1", reason, onDate, at,
-                userId, flagId);
+        return this.jdbcTemplate.update(
+                "update m_client_deceased_flag set active_key = null, reason_for_unflag = ?, "
+                        + "unflagged_on_date = ?, unflagged_on_utc = ?, unflagged_by = ? where id = ? and active_key = 1",
+                reason, onDate, at, userId, flagId);
     }
 
     /**
@@ -215,8 +216,8 @@ public class ClientDeceasedStore {
 
     public void recordLoan(final Long flagId, final Long loanId, final Long loanBlockId) {
         this.jdbcTemplate.update(
-                "insert into m_client_deceased_flag_account (flag_id, account_type, account_id, loan_block_id) values (?, ?, ?, ?)",
-                flagId, ClientDeceasedAccountType.LOAN.getValue(), loanId, loanBlockId);
+                "insert into m_client_deceased_flag_account (flag_id, account_type, account_id, loan_block_id) values (?, ?, ?, ?)", flagId,
+                ClientDeceasedAccountType.LOAN.getValue(), loanId, loanBlockId);
     }
 
     public List<FlaggedAccount> flaggedAccounts(final Long flagId) {

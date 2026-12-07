@@ -222,11 +222,12 @@ class ClientDeceasedWritePlatformServiceImplTest {
         final DuplicateKeyException duplicate = new DuplicateKeyException("uk_m_client_deceased_flag_one_active");
         when(this.store.insertFlag(eq(CLIENT), any(), any(), any(), any(), any())).thenThrow(duplicate);
 
-        assertThatThrownBy(() -> this.underTest.flag(CLIENT, this.command)).isInstanceOfSatisfying(ClientDeceasedStateException.class, e -> {
-            assertThat(e.getGlobalisationMessageCode()).isEqualTo("error.msg.client.deceased.already.flagged");
-            assertThat(e.getCause()).isSameAs(duplicate);
-            assertThat(e.getDefaultUserMessageArgs()).containsExactly(CLIENT);
-        });
+        assertThatThrownBy(() -> this.underTest.flag(CLIENT, this.command)).isInstanceOfSatisfying(ClientDeceasedStateException.class,
+                e -> {
+                    assertThat(e.getGlobalisationMessageCode()).isEqualTo("error.msg.client.deceased.already.flagged");
+                    assertThat(e.getCause()).isSameAs(duplicate);
+                    assertThat(e.getDefaultUserMessageArgs()).containsExactly(CLIENT);
+                });
     }
 
     @Test

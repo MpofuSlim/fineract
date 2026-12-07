@@ -26,7 +26,8 @@ import org.apache.fineract.infrastructure.core.exception.AbstractPlatformDomainR
 public class ClientDeceasedException extends AbstractPlatformDomainRuleException {
 
     public ClientDeceasedException(final Long clientId) {
-        super("error.msg.client.deceased", "Client " + clientId
-                + " is flagged as deceased: no account can be opened, approved, activated or disbursed for them", clientId);
+        super("error.msg.client.deceased",
+                "Client " + clientId + " is flagged as deceased: no account can be opened, approved, activated or disbursed for them",
+                clientId);
     }
 }

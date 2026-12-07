@@ -71,8 +71,7 @@ public class ClientDeceasedApiResource {
     @Operation(summary = "Retrieve a client's deceased flag and its history", operationId = "retrieveClientDeceasedFlag", description = "Says "
             + "whether the client is flagged as deceased now, and lists every flag they have had: the standing one first, then "
             + "newest first. Each flag lists the accounts it blocked and whether its block is still on each (blockStanding is "
-            + "false once a person has unblocked the account, which is how one is released to pay out an estate). Needs "
-            + "READ_CLIENT.")
+            + "false once a person has unblocked the account, which is how one is released to pay out an estate). Needs " + "READ_CLIENT.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = ClientDeceasedApiResourceSwagger.GetClientDeceasedResponse.class))) })
     public String retrieve(@PathParam("clientId") @Parameter(description = "clientId") final Long clientId) {

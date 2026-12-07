@@ -63,7 +63,8 @@ public class ClientDeceasedGuard {
                 event -> refuseIfDeceased(event.get().getClientId()));
         this.businessEventNotifierService.addPostBusinessEventListener(LoanApprovedBusinessEvent.class,
                 event -> refuseIfDeceased(event.get().getClientId()));
-        // announced before the money moves; a loan the flag saw is already blocked for debits, this covers one it did not
+        // announced before the money moves; a loan the flag saw is already blocked for debits, this covers one it did
+        // not
         this.businessEventNotifierService.addPreBusinessEventListener(LoanDisbursalBusinessEvent.class,
                 event -> refuseIfDeceased(event.get().getClientId()));
 

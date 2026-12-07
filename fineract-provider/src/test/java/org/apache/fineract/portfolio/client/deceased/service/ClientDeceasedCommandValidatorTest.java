@@ -68,20 +68,18 @@ class ClientDeceasedCommandValidatorTest {
 
     @Test
     void theDateOfDeathIsNeverInTheFuture() {
-        assertInvalid(
-                () -> this.underTest.validateFlag("{\"note\":\"n\",\"dateOfDeath\":\"2026-12-08\"," + DATED + "}", TODAY, BORN));
+        assertInvalid(() -> this.underTest.validateFlag("{\"note\":\"n\",\"dateOfDeath\":\"2026-12-08\"," + DATED + "}", TODAY, BORN));
         // today itself is allowed
-        assertThat(this.underTest.validateFlag("{\"note\":\"n\",\"dateOfDeath\":\"2026-12-07\"," + DATED + "}", TODAY, BORN)
-                .dateOfDeath()).isEqualTo(TODAY);
+        assertThat(this.underTest.validateFlag("{\"note\":\"n\",\"dateOfDeath\":\"2026-12-07\"," + DATED + "}", TODAY, BORN).dateOfDeath())
+                .isEqualTo(TODAY);
     }
 
     @Test
     void theDateOfDeathIsNeverBeforeTheDateOfBirth() {
-        assertInvalid(
-                () -> this.underTest.validateFlag("{\"note\":\"n\",\"dateOfDeath\":\"1950-03-13\"," + DATED + "}", TODAY, BORN));
+        assertInvalid(() -> this.underTest.validateFlag("{\"note\":\"n\",\"dateOfDeath\":\"1950-03-13\"," + DATED + "}", TODAY, BORN));
         // a client the bank holds no date of birth for is checked against today only
-        assertThat(this.underTest.validateFlag("{\"note\":\"n\",\"dateOfDeath\":\"1950-03-13\"," + DATED + "}", TODAY, null)
-                .dateOfDeath()).isEqualTo(LocalDate.of(1950, 3, 13));
+        assertThat(this.underTest.validateFlag("{\"note\":\"n\",\"dateOfDeath\":\"1950-03-13\"," + DATED + "}", TODAY, null).dateOfDeath())
+                .isEqualTo(LocalDate.of(1950, 3, 13));
     }
 
     @Test

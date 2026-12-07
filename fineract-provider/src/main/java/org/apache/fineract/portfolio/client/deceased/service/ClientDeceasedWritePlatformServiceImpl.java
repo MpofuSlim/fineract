@@ -122,8 +122,7 @@ public class ClientDeceasedWritePlatformServiceImpl implements ClientDeceasedWri
     public CommandProcessingResult update(final Long clientId, final JsonCommand command) {
         final AppUser user = this.context.authenticatedUser();
         final ClientFacts client = findClient(clientId, user);
-        final UpdateRequest request = this.validator.validateUpdate(command.json(), DateUtils.getBusinessLocalDate(),
-                client.dateOfBirth());
+        final UpdateRequest request = this.validator.validateUpdate(command.json(), DateUtils.getBusinessLocalDate(), client.dateOfBirth());
 
         this.store.lockClientForFlagChange(clientId);
         final StandingFlag flag = this.store.standingFlag(clientId).orElseThrow(() -> ClientDeceasedStateException.notFlagged(clientId));
@@ -222,8 +221,7 @@ public class ClientDeceasedWritePlatformServiceImpl implements ClientDeceasedWri
                 .orElse(null);
     }
 
-    private static CommandProcessingResult result(final JsonCommand command, final ClientFacts client,
-            final Map<String, Object> changes) {
+    private static CommandProcessingResult result(final JsonCommand command, final ClientFacts client, final Map<String, Object> changes) {
         return new CommandProcessingResultBuilder() //
                 .withCommandId(command.commandId()) //
                 .withEntityId(client.clientId()) //
