@@ -80,7 +80,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long>, JpaSpec
     /**
      * Unlocks an account and clears its failed login count, as one targeted statement: it touches no other column,
      * unlike saving an AppUser (a merge, which writes every column of a possibly stale instance over the row). A
-     * deleted account is never matched: deleting one also marks it not-unlocked, and it must stay unable to sign in.
+     * deleted account is never matched: deleting one disables it for good, and nothing about it changes afterwards.
      *
      * @return the number of rows changed (0 when the account was neither locked nor carrying failed attempts)
      */

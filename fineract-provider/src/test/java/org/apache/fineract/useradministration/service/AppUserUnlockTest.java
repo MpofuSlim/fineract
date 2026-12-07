@@ -130,7 +130,7 @@ class AppUserUnlockTest {
 
     @Test
     void aDeletedAccountIsNeverUnlocked() {
-        // deleting an account also marks it not-unlocked, and it must stay unable to sign in
+        // a deleted account is disabled for good: unlock answers "no such user" and writes nothing
         final AppUser user = mock(AppUser.class);
         when(user.isDeleted()).thenReturn(true);
         when(appUserRepository.findById(USER_ID)).thenReturn(Optional.of(user));
