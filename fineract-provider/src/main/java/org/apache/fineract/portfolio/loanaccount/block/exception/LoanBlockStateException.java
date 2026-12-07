@@ -35,6 +35,13 @@ public class LoanBlockStateException extends AbstractPlatformDomainRuleException
                 loanId, what);
     }
 
+    /** As {@link #alreadyBlocked(Long, String)}, keeping the database's refusal as the cause. */
+    public static LoanBlockStateException alreadyBlocked(final Long loanId, final String what, final Throwable cause) {
+        final LoanBlockStateException refused = alreadyBlocked(loanId, what);
+        refused.initCause(cause);
+        return refused;
+    }
+
     public static LoanBlockStateException notBlocked(final Long loanId, final String what) {
         return new LoanBlockStateException("error.msg.loan.block.not.blocked", "Loan " + loanId + " is not blocked for " + what, loanId,
                 what);

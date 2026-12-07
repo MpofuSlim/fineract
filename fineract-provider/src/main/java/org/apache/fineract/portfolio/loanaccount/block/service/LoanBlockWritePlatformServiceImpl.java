@@ -106,7 +106,7 @@ public class LoanBlockWritePlatformServiceImpl implements LoanBlockWritePlatform
                 this.store.insert(loan.loanId(), side, false, reason, today, now, userId);
             } catch (final DuplicateKeyException e) {
                 // another request blocked this side between our read and our insert
-                throw LoanBlockStateException.alreadyBlocked(loan.loanId(), describe(List.of(side)));
+                throw LoanBlockStateException.alreadyBlocked(loan.loanId(), describe(List.of(side)), e);
             }
             changed = true;
         }
