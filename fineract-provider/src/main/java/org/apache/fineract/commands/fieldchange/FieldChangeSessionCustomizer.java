@@ -23,8 +23,8 @@ import org.eclipse.persistence.sessions.Session;
 import org.eclipse.persistence.sessions.SessionCustomizer;
 
 /**
- * Puts the field-change listener on every kind of record the rules do not leave out. The persistence layer creates
- * this itself, by class name, when it starts (see {@link FieldChangeCustomizer}).
+ * Puts the field-change listener on every kind of record the rules do not leave out. The persistence layer creates this
+ * itself, by class name, when it starts (see {@link FieldChangeCustomizer}).
  */
 public class FieldChangeSessionCustomizer implements SessionCustomizer {
 

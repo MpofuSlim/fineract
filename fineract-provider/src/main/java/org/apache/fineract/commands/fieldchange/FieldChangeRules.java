@@ -50,18 +50,22 @@ public final class FieldChangeRules {
      */
     private static final Set<String> EXCLUDED_ENTITIES = Set.of("CommandSource", "LoanTransaction", "LoanRepaymentScheduleInstallment",
             "LoanTransactionToRepaymentScheduleMapping", "LoanChargePaidBy", "LoanInstallmentCharge", "LoanTransactionRelation",
-            "LoanRepaymentScheduleHistory", "LoanInterestRecalcualtionAdditionalDetails", "LoanAccountLock",
-            "SavingsAccountTransaction", "SavingsAccountChargePaidBy", "SavingsAccountTransactionTaxDetails",
-            "DepositAccountOnHoldTransaction", "JournalEntry", "AccountTransferTransaction", "ScheduledJobDetail",
-            "ScheduledJobRunHistory", "SchedulerDetail", "ExternalEvent", "Notification", "NotificationMapper", "BusinessDate");
+            "LoanRepaymentScheduleHistory", "LoanInterestRecalcualtionAdditionalDetails", "LoanAccountLock", "SavingsAccountTransaction",
+            "SavingsAccountChargePaidBy", "SavingsAccountTransactionTaxDetails", "DepositAccountOnHoldTransaction", "JournalEntry",
+            "AccountTransferTransaction", "ScheduledJobDetail", "ScheduledJobRunHistory", "SchedulerDetail", "ExternalEvent",
+            "Notification", "NotificationMapper", "BusinessDate");
 
-    /** Records whose values are secrets whatever the field is called: stored settings of outside services, reset tokens. */
+    /**
+     * Records whose values are secrets whatever the field is called: stored settings of outside services, reset tokens.
+     */
     private static final Set<String> HIDDEN_ENTITIES = Set.of("ExternalServicesProperties", "PlatformPasswordHistory", "TFAccessToken",
             "OTPRequest");
 
-    /** Fields the platform maintains on every write; they say nothing an auditor does not already have on the command. */
-    private static final Set<String> EXCLUDED_FIELDS = Set.of("version", "lastModifiedDate", "lastModifiedBy", "createdDate",
-            "createdBy", "lastTimePasswordUpdated");
+    /**
+     * Fields the platform maintains on every write; they say nothing an auditor does not already have on the command.
+     */
+    private static final Set<String> EXCLUDED_FIELDS = Set.of("version", "lastModifiedDate", "lastModifiedBy", "createdDate", "createdBy",
+            "lastTimePasswordUpdated");
 
     private FieldChangeRules() {}
 

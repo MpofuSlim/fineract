@@ -105,7 +105,8 @@ class FieldChangeExtractorTest {
 
     @Test
     void anEmbeddedPartIsOpenedAndItsFieldsNamedPartDotField() {
-        final ObjectChangeSet terms = changeSet(null, direct("principal", "principal_amount", new BigDecimal("1000"), new BigDecimal("1500")),
+        final ObjectChangeSet terms = changeSet(null,
+                direct("principal", "principal_amount", new BigDecimal("1000"), new BigDecimal("1500")),
                 direct("totalOutstanding", "total_outstanding_derived", new BigDecimal("900"), new BigDecimal("1400")));
         final AggregateChangeRecord embedded = mock(AggregateChangeRecord.class);
         when(embedded.getAttribute()).thenReturn("loanRepaymentScheduleDetail");

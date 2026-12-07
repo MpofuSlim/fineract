@@ -124,6 +124,7 @@ public final class FieldChangeExtractor {
         if (members == null || members.isEmpty()) {
             return null;
         }
-        return FieldChangeRules.render(members.stream().map(member -> String.valueOf(member.getId())).sorted().collect(Collectors.joining(", ")));
+        return FieldChangeRules
+                .render(members.stream().map(member -> String.valueOf(member.getId())).sorted().collect(Collectors.joining(", ")));
     }
 }

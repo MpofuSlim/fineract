@@ -42,15 +42,15 @@ import org.eclipse.persistence.sessions.changesets.ObjectChangeSet;
  *
  * The audit trail kept what a command was sent. For "set the limit to 500" that is the new value only: what the limit
  * was before is gone the moment the update is written. The persistence layer knows both when it writes an update, and
- * tells its listeners; this one writes them down, in the same transaction as the update, so a change and its record
- * are saved together or not at all.
+ * tells its listeners; this one writes them down, in the same transaction as the update, so a change and its record are
+ * saved together or not at all.
  *
  * Only updates made while a command is being processed are recorded, against that command's audit row. Scheduled jobs
  * run no command and record nothing: they touch records in their thousands, and what they do is their own log.
  *
- * A fault in working out what changed never fails the command: it is logged and the update goes on unrecorded. A
- * failed write of a row is different. The database has already given the transaction up by then, so the command fails
- * with it, which is also the right outcome: the change is not saved without its record.
+ * A fault in working out what changed never fails the command: it is logged and the update goes on unrecorded. A failed
+ * write of a row is different. The database has already given the transaction up by then, so the command fails with it,
+ * which is also the right outcome: the change is not saved without its record.
  *
  * It cannot see an update the application makes with plain SQL instead of through the persistence layer.
  */
@@ -99,7 +99,8 @@ public class FieldChangeListener extends DescriptorEventAdapter {
         if (!isEnabled(session)) {
             return;
         }
-        final List<FieldChange> changes = FieldChangeExtractor.extract(entityName, changeSetOf(event), referenced -> idOf(session, referenced));
+        final List<FieldChange> changes = FieldChangeExtractor.extract(entityName, changeSetOf(event),
+                referenced -> idOf(session, referenced));
         if (changes.isEmpty()) {
             return;
         }
@@ -129,7 +130,9 @@ public class FieldChangeListener extends DescriptorEventAdapter {
         return id instanceof Long value ? value : null;
     }
 
-    /** The rows already written for this command. One request can carry several commands (a batch); each counts afresh. */
+    /**
+     * The rows already written for this command. One request can carry several commands (a batch); each counts afresh.
+     */
     private int recordedSoFar(final Long commandId) {
         if (!commandId.equals(this.requestContext.getAttribute(COUNT_COMMAND_ATTRIBUTE))) {
             return 0;
@@ -180,8 +183,8 @@ public class FieldChangeListener extends DescriptorEventAdapter {
     }
 
     /**
-     * One row, on the connection and in the transaction that is writing the update. A null value is written as the
-     * word null in the statement, never bound, so the driver is not asked to guess a type for it.
+     * One row, on the connection and in the transaction that is writing the update. A null value is written as the word
+     * null in the statement, never bound, so the driver is not asked to guess a type for it.
      */
     private static void insert(final AbstractSession session, final Long commandId, final FieldChange change) {
         final List<Object> arguments = new ArrayList<>(6);
