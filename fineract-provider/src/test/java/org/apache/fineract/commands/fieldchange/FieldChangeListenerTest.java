@@ -60,7 +60,7 @@ class FieldChangeListenerTest {
     private static final Long COMMAND = 77L;
 
     private final List<String> statements = new ArrayList<>();
-    private final List<List<?>> arguments = new ArrayList<>();
+    private final List<List<Object>> arguments = new ArrayList<>();
     private MockHttpServletRequest request;
     private AbstractSession session;
     private Object settingValue = Boolean.TRUE;
@@ -85,7 +85,7 @@ class FieldChangeListenerTest {
                 return this.settingValue == null ? new ArrayList<>() : new ArrayList<>(List.of(row));
             }
             this.statements.add(query.getSQLString());
-            this.arguments.add(new ArrayList<>((List) invocation.getArgument(1)));
+            this.arguments.add(new ArrayList<Object>((List) invocation.getArgument(1)));
             return 1;
         });
         this.underTest = new FieldChangeListener();
@@ -167,7 +167,7 @@ class FieldChangeListenerTest {
         this.underTest.postUpdate(update("Client", 12L, direct("mobileNo", "mobile_no", "0771", "0772")));
 
         assertThat(this.statements).hasSize(FieldChangeRules.MAX_CHANGES_PER_COMMAND + 1);
-        final List<?> closing = this.arguments.get(FieldChangeRules.MAX_CHANGES_PER_COMMAND);
+        final List<Object> closing = this.arguments.get(FieldChangeRules.MAX_CHANGES_PER_COMMAND);
         assertThat(closing.get(3)).isEqualTo("(more)");
         assertThat((String) closing.get(4)).startsWith("More than " + FieldChangeRules.MAX_CHANGES_PER_COMMAND + " field changes");
     }
