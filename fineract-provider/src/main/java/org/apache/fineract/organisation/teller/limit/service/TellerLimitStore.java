@@ -34,7 +34,6 @@ import org.apache.fineract.organisation.teller.limit.TellerLimitApprovalStatus;
 import org.apache.fineract.organisation.teller.limit.TellerLimitTransactionType;
 import org.apache.fineract.organisation.teller.limit.data.TellerCashLimitData;
 import org.apache.fineract.organisation.teller.limit.data.TellerLimitApprovalData;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
@@ -189,21 +188,24 @@ public class TellerLimitStore {
     }
 
     /**
-     * Writes one currency's limits, whether the till had any in that currency or not.
+     * Takes the till's row lock for the rest of the transaction, so two requests setting one till's limits run one
+     * after the other and neither writes a currency's row the other is about to write.
+     */
+    public void lockTeller(final Long tellerId) {
+        this.jdbcTemplate.queryForList("select t.id from m_tellers t where t.id = ? for update", Long.class, tellerId);
+    }
+
+    /**
+     * Writes one currency's limits, whether the till had any in that currency or not. The caller holds the till's lock
+     * (lockTeller), so the row cannot appear between the update that found none and the insert.
      */
     public void saveLimits(final Long tellerId, final String currencyCode, final BigDecimal cashLimit, final BigDecimal transactionLimit,
             final OffsetDateTime at, final Long userId) {
         if (updateLimits(tellerId, currencyCode, cashLimit, transactionLimit, at, userId) > 0) {
             return;
         }
-        try {
-            this.jdbcTemplate
-                    .update("insert into m_teller_cash_limit (teller_id, currency_code, cash_limit, transaction_limit, updated_on_utc, "
-                            + "updated_by) values (?, ?, ?, ?, ?, ?)", tellerId, currencyCode, cashLimit, transactionLimit, at, userId);
-        } catch (final DuplicateKeyException e) {
-            // another request wrote this currency's row between our update and our insert; ours is the later word
-            updateLimits(tellerId, currencyCode, cashLimit, transactionLimit, at, userId);
-        }
+        this.jdbcTemplate.update("insert into m_teller_cash_limit (teller_id, currency_code, cash_limit, transaction_limit, "
+                + "updated_on_utc, updated_by) values (?, ?, ?, ?, ?, ?)", tellerId, currencyCode, cashLimit, transactionLimit, at, userId);
     }
 
     private int updateLimits(final Long tellerId, final String currencyCode, final BigDecimal cashLimit, final BigDecimal transactionLimit,

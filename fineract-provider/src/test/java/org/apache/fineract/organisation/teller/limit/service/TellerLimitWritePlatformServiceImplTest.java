@@ -134,8 +134,13 @@ class TellerLimitWritePlatformServiceImplTest {
 
         final CommandProcessingResult result = this.underTest.updateLimits(TELLER, this.command);
 
-        verify(this.store).deleteLimitsExcept(TELLER, List.of("USD"));
-        verify(this.store).saveLimits(eq(TELLER), eq("USD"), eq(new BigDecimal("60000")), eq(new BigDecimal("2000")), any(), eq(USER));
+        // under the till's lock from before what it had is read: two requests at once run one after the other
+        final InOrder inOrder = inOrder(this.store);
+        inOrder.verify(this.store).lockTeller(TELLER);
+        inOrder.verify(this.store).limits(TELLER);
+        inOrder.verify(this.store).deleteLimitsExcept(TELLER, List.of("USD"));
+        inOrder.verify(this.store).saveLimits(eq(TELLER), eq("USD"), eq(new BigDecimal("60000")), eq(new BigDecimal("2000")), any(),
+                eq(USER));
         assertThat(result.getResourceId()).isEqualTo(TELLER);
         assertThat(result.getOfficeId()).isEqualTo(OFFICE);
         assertThat(result.getChanges()).containsKeys("limitsBefore", "limits");
