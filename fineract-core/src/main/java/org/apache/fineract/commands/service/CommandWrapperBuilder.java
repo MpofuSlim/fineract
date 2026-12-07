@@ -1417,6 +1417,19 @@ public class CommandWrapperBuilder {
         return this;
     }
 
+    /**
+     * A deceased-flag command on a client: flag, update or unflag. Each action is its own permission on CLIENT
+     * (FLAGDECEASED_CLIENT, UPDATEDECEASED_CLIENT, UNFLAGDECEASED_CLIENT).
+     */
+    public CommandWrapperBuilder clientDeceasedCommand(final Long clientId, final String action, final String commandParam) {
+        this.actionName = action;
+        this.entityName = ENTITY_CLIENT;
+        this.entityId = clientId;
+        this.clientId = clientId;
+        this.href = "/clients/" + clientId + "/deceased?command=" + commandParam;
+        return this;
+    }
+
     public CommandWrapperBuilder markAsFraud(final Long loanId) {
         this.actionName = ACTION_SETFRAUD;
         this.entityName = ENTITY_LOAN;
