@@ -61,6 +61,7 @@ public class FieldChangeListener extends DescriptorEventAdapter {
     static final long SETTING_CACHE_MILLIS = 30_000L;
 
     private static final String COUNT_ATTRIBUTE = "fieldChangesRecorded";
+    private static final String COUNT_COMMAND_ATTRIBUTE = "fieldChangesRecordedForCommand";
     private static final String TABLE = "m_command_field_change";
 
     private final FineractRequestContextHolder requestContext = new FineractRequestContextHolder();
@@ -103,7 +104,7 @@ public class FieldChangeListener extends DescriptorEventAdapter {
             return;
         }
 
-        final int already = recordedSoFar();
+        final int already = recordedSoFar(commandId);
         if (already > FieldChangeRules.MAX_CHANGES_PER_COMMAND) {
             // the closing row is written; nothing more for this command
             return;
@@ -119,6 +120,7 @@ public class FieldChangeListener extends DescriptorEventAdapter {
             insert(session, commandId, change);
             written++;
         }
+        this.requestContext.setAttribute(COUNT_COMMAND_ATTRIBUTE, commandId);
         this.requestContext.setAttribute(COUNT_ATTRIBUTE, already + written);
     }
 
@@ -127,7 +129,11 @@ public class FieldChangeListener extends DescriptorEventAdapter {
         return id instanceof Long value ? value : null;
     }
 
-    private int recordedSoFar() {
+    /** The rows already written for this command. One request can carry several commands (a batch); each counts afresh. */
+    private int recordedSoFar(final Long commandId) {
+        if (!commandId.equals(this.requestContext.getAttribute(COUNT_COMMAND_ATTRIBUTE))) {
+            return 0;
+        }
         final Object count = this.requestContext.getAttribute(COUNT_ATTRIBUTE);
         return count instanceof Integer value ? value : 0;
     }
