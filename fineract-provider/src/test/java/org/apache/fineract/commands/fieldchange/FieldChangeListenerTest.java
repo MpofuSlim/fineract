@@ -228,8 +228,11 @@ class FieldChangeListenerTest {
         // the same command, tried again: a new transaction, so a new session
         final AbstractSession firstAttempt = this.session;
         this.session = mock(AbstractSession.class);
-        when(this.session.executeQuery(any(DatabaseQuery.class), anyList()))
-                .thenAnswer(invocation -> firstAttempt.executeQuery(invocation.<DatabaseQuery>getArgument(0), invocation.getArgument(1)));
+        when(this.session.executeQuery(any(DatabaseQuery.class), anyList())).thenAnswer(invocation -> {
+            final DatabaseQuery query = invocation.getArgument(0);
+            final List<?> queryArguments = invocation.getArgument(1);
+            return firstAttempt.executeQuery(query, queryArguments);
+        });
         this.underTest.postUpdate(update("Client", 12L, direct("mobileNo", "mobile_no", "0771", "0772")));
 
         // neither the failed attempt's count nor what it created is held against the new one
