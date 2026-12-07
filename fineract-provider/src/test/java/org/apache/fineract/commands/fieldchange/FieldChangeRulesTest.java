@@ -81,7 +81,11 @@ class FieldChangeRulesTest {
         assertThat(FieldChangeRules.render(null)).isNull();
         assertThat(FieldChangeRules.render("Harare")).isEqualTo("Harare");
         assertThat(FieldChangeRules.render(new BigDecimal("1E+3"))).isEqualTo("1000");
-        assertThat(FieldChangeRules.render(new BigDecimal("12.500000"))).isEqualTo("12.500000");
+        // a number is the number, whatever scale the column or the request gave it
+        assertThat(FieldChangeRules.render(new BigDecimal("12.500000"))).isEqualTo("12.5");
+        assertThat(FieldChangeRules.render(new BigDecimal("5.000000"))).isEqualTo(FieldChangeRules.render(new BigDecimal("5")));
+        assertThat(FieldChangeRules.render(new BigDecimal("0.000000"))).isEqualTo("0");
+        assertThat(FieldChangeRules.render(new BigDecimal("1200"))).isEqualTo("1200");
         assertThat(FieldChangeRules.render(300)).isEqualTo("300");
         assertThat(FieldChangeRules.render(true)).isEqualTo("true");
         assertThat(FieldChangeRules.render(LocalDate.of(2026, 12, 7))).isEqualTo("2026-12-07");

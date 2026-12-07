@@ -36,6 +36,7 @@ import lombok.RequiredArgsConstructor;
 import org.apache.fineract.commands.service.AuditReadPlatformService;
 import org.apache.fineract.infrastructure.core.serialization.DefaultToApiJsonSerializer;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -60,15 +61,22 @@ public class FieldChangesApiResource {
             + "field the command changed on a record it updated, with the value before and after, in the order the changes were "
             + "made. A field of an embedded part is named part.field; a reference to another record gives the two ids; a "
             + "collection gives the ids taken out (oldValue) and put in (newValue). A secret reads (hidden) on both sides. "
-            + "Empty for a command that only created or deleted records, for one made before the record was switched on, and "
-            + "while the configuration audit-field-changes is disabled. Needs READ_AUDIT, and answers 404 for an audit entry "
-            + "the caller cannot read.")
+            + "A number is given without trailing zeros (12.5, not 12.500000). A record the command itself created is not "
+            + "listed: it has no before, and what it was created with is the audit entry's own content. So the list is empty "
+            + "for a command that only created or deleted records, for one made before the record was switched on, and while "
+            + "the configuration audit-field-changes is disabled. Needs READ_AUDIT, and answers 404 for an audit entry that "
+            + "does not exist or that the caller cannot read.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "OK", content = @Content(array = @ArraySchema(schema = @Schema(implementation = FieldChangesApiResource.GetAuditFieldChange.class)))) })
+            @ApiResponse(responseCode = "200", description = "OK", content = @Content(array = @ArraySchema(schema = @Schema(implementation = FieldChangesApiResource.GetAuditFieldChange.class)))),
+            @ApiResponse(responseCode = "404", description = "No audit entry by this id that the caller may read") })
     public String retrieve(@PathParam("auditId") @Parameter(description = "auditId") final Long auditId) {
         this.context.authenticatedUser().validateHasReadPermission(RESOURCE_NAME_FOR_PERMISSIONS);
-        // the audit read applies the caller's office scope and answers 404 for an entry outside it
-        this.auditReadPlatformService.retrieveAuditEntry(auditId);
+        // the audit read applies the caller's office scope; an entry outside it, or none at all, is not found
+        try {
+            this.auditReadPlatformService.retrieveAuditEntry(auditId);
+        } catch (final EmptyResultDataAccessException e) {
+            throw new AuditEntryNotFoundException(auditId, e);
+        }
 
         final List<FieldChangeData> changes = this.readService.retrieveForCommand(auditId);
         return this.toApiJsonSerializer.serialize(changes);

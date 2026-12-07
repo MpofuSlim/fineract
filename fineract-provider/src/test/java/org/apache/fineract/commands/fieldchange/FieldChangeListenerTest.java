@@ -115,6 +115,30 @@ class FieldChangeListenerTest {
     }
 
     @Test
+    void aRecordTheCommandCreatedHasNoBeforeAndItsUpdatesAreNotRecorded() {
+        // the platform writes a new client and then gives it its account number in the same command
+        this.underTest.postInsert(insert("Client", 12L));
+        this.underTest.postUpdate(update("Client", 12L, direct("accountNumber", "account_no", "tmp-1", "000000012")));
+        // a record that was already there is recorded as ever
+        this.underTest.postUpdate(update("Client", 13L, direct("mobileNo", "mobile_no", "0771", "0772")));
+
+        assertThat(this.statements).hasSize(1);
+        assertThat(this.arguments.get(0)).containsExactly(COMMAND, "Client", "13", "mobileNo", "0771", "0772");
+    }
+
+    @Test
+    void whatOneCommandCreatedIsNotCarriedIntoTheNext() {
+        this.underTest.postInsert(insert("Client", 12L));
+
+        // the next command of a batch request changes that client: it has a before now
+        this.request.setAttribute(SynchronousCommandProcessingService.COMMAND_SOURCE_ID, COMMAND + 1);
+        this.underTest.postUpdate(update("Client", 12L, direct("mobileNo", "mobile_no", "0771", "0772")));
+
+        assertThat(this.statements).hasSize(1);
+        assertThat(this.arguments.get(0).get(0)).isEqualTo(COMMAND + 1);
+    }
+
+    @Test
     void anUpdateMadeOutsideACommandIsNotRecorded() {
         this.request.removeAttribute(SynchronousCommandProcessingService.COMMAND_SOURCE_ID);
         this.underTest.postUpdate(update("Client", 12L, direct("mobileNo", "mobile_no", "0771", "0772")));
@@ -210,6 +234,18 @@ class FieldChangeListenerTest {
         when(event.getDescriptor()).thenReturn(descriptor);
         when(event.getSession()).thenReturn(this.session);
         when(event.getChangeSet()).thenReturn(changeSet);
+        return event;
+    }
+
+    private DescriptorEvent insert(final String entity, final Long id) {
+        final Object created = new Object();
+        when(this.session.getId(created)).thenReturn(id);
+        final ClassDescriptor descriptor = mock(ClassDescriptor.class);
+        when(descriptor.getJavaClass()).thenAnswer(invocation -> classNamed(entity));
+        final DescriptorEvent event = mock(DescriptorEvent.class);
+        when(event.getDescriptor()).thenReturn(descriptor);
+        when(event.getSession()).thenReturn(this.session);
+        when(event.getObject()).thenReturn(created);
         return event;
     }
 

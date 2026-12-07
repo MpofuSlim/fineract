@@ -45,6 +45,12 @@ public final class FieldChangeRules {
     public static final int MAX_CHANGES_PER_COMMAND = 200;
 
     /**
+     * The most records one command is remembered to have created. Past it, an update of a record the command created
+     * later is recorded like any other update, which costs a few rows and loses nothing.
+     */
+    public static final int MAX_CREATED_REMEMBERED = 5000;
+
+    /**
      * Records whose every update is bookkeeping the command already describes, or that change in their hundreds on one
      * command: the command log itself, money transactions and their links, repayment schedule lines, journal entries,
      * scheduler state. By simple class name.
@@ -106,7 +112,14 @@ public final class FieldChangeRules {
     }
 
     /**
-     * @return the value as text, or null for no value. Numbers are written plainly (no exponent), an external id as the
+     * @return whether the value prints nothing of itself (its text is the default: a class name and a memory address)
+     */
+    public static boolean isOpaque(final Object value) {
+        return value != null && String.valueOf(value).startsWith(value.getClass().getName() + "@");
+    }
+
+    /**
+     * @return the value as text, or null for no value. Numbers are written plainly (no exponent, no trailing zeros), an external id as the
      *         id itself, bytes are never written, a character PostgreSQL cannot store is dropped, and a long value is
      *         cut
      */
@@ -121,15 +134,17 @@ public final class FieldChangeRules {
             }
             text = externalId.getValue();
         } else if (value instanceof BigDecimal number) {
-            text = number.toPlainString();
+            // 5 and 5.000000 are one value: the same number read back at the column's scale is not a change
+            text = number.stripTrailingZeros().toPlainString();
         } else if (value instanceof byte[] || value instanceof Byte[]) {
             text = "(binary)";
         } else if (value instanceof Enum<?> constant) {
             text = constant.name();
-        } else {
-            final String printed = String.valueOf(value);
+        } else if (isOpaque(value)) {
             // a value object that does not say what it holds: its kind is all that can be written
-            text = printed.startsWith(value.getClass().getName() + "@") ? "(" + value.getClass().getSimpleName() + ")" : printed;
+            text = "(" + value.getClass().getSimpleName() + ")";
+        } else {
+            text = String.valueOf(value);
         }
         final String storable = text.indexOf('\u0000') >= 0 ? text.replace("\u0000", "") : text;
         return storable.length() <= VALUE_MAX_LENGTH ? storable : storable.substring(0, VALUE_MAX_LENGTH - 1) + "…";

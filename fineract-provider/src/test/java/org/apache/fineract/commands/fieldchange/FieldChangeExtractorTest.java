@@ -86,6 +86,17 @@ class FieldChangeExtractorTest {
     }
 
     @Test
+    void theSameNumberAtAnotherScaleIsNotAChange() {
+        // a request says 5, the column gives back 5.000000: nothing changed, and nothing is recorded
+        final ObjectChangeSet changeSet = changeSet(5L,
+                direct("nominalAnnualInterestRate", "nominal_annual_interest_rate", new BigDecimal("5.000000"), new BigDecimal("5")),
+                direct("minRequiredBalance", "min_required_balance", new BigDecimal("0.000000"), new BigDecimal("25")));
+
+        assertThat(FieldChangeExtractor.extract("SavingsProduct", changeSet, x -> null))
+                .containsExactly(new FieldChange("SavingsProduct", "5", "minRequiredBalance", "0", "25"));
+    }
+
+    @Test
     void twoValuesThatPrintAlikeAreStillRecordedAsAChange() {
         final ObjectChangeSet changeSet = changeSet(2L, direct("window", "time_window", new Object(), new Object()));
 

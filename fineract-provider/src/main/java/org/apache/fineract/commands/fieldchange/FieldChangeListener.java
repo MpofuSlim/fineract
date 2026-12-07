@@ -19,8 +19,10 @@
 package org.apache.fineract.commands.fieldchange;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import lombok.extern.slf4j.Slf4j;
@@ -62,6 +64,7 @@ public class FieldChangeListener extends DescriptorEventAdapter {
 
     private static final String COUNT_ATTRIBUTE = "fieldChangesRecorded";
     private static final String COUNT_COMMAND_ATTRIBUTE = "fieldChangesRecordedForCommand";
+    private static final String CREATED_ATTRIBUTE = "fieldChangesCreatedRecords";
     private static final String TABLE = "m_command_field_change";
 
     private final FineractRequestContextHolder requestContext = new FineractRequestContextHolder();
@@ -69,6 +72,50 @@ public class FieldChangeListener extends DescriptorEventAdapter {
     private final AtomicLong lastFaultLoggedAt = new AtomicLong();
 
     private record CachedSetting(boolean enabled, long readAt) {
+    }
+
+    private record CreatedRecords(Long commandId, Set<String> keys) {
+    }
+
+    /** A set that stops growing at a limit, so a bulk import cannot make one request hold its whole content. */
+    private static final class BoundedSet extends HashSet<String> {
+
+        private static final long serialVersionUID = 1L;
+        private final int limit;
+
+        private BoundedSet(final int limit) {
+            this.limit = limit;
+        }
+
+        @Override
+        public boolean add(final String key) {
+            return size() < this.limit && super.add(key);
+        }
+    }
+
+    /**
+     * Remembers a record the command creates. The platform often writes a record and then updates it in the same
+     * command (to give it its account number, say); such a record has no "before", and what it was created with is
+     * already in the audit entry.
+     */
+    @Override
+    public void postInsert(final DescriptorEvent event) {
+        try {
+            final Long commandId = currentCommandId();
+            if (commandId == null) {
+                return;
+            }
+            final String entityName = event.getDescriptor().getJavaClass().getSimpleName();
+            if (FieldChangeRules.isExcludedEntity(entityName)) {
+                return;
+            }
+            final Object id = idOf(event.getSession(), event.getObject());
+            if (id != null) {
+                createdBy(commandId).add(key(entityName, id));
+            }
+        } catch (final RuntimeException e) {
+            log.debug("A created record could not be remembered; its updates in this command will be recorded", e);
+        }
     }
 
     @Override
@@ -99,8 +146,11 @@ public class FieldChangeListener extends DescriptorEventAdapter {
         if (!isEnabled(session)) {
             return;
         }
-        final List<FieldChange> changes = FieldChangeExtractor.extract(entityName, changeSetOf(event),
-                referenced -> idOf(session, referenced));
+        final ObjectChangeSet changeSet = changeSetOf(event);
+        if (changeSet == null || createdBy(commandId).contains(key(entityName, changeSet.getId()))) {
+            return;
+        }
+        final List<FieldChange> changes = FieldChangeExtractor.extract(entityName, changeSet, referenced -> idOf(session, referenced));
         if (changes.isEmpty()) {
             return;
         }
@@ -123,6 +173,21 @@ public class FieldChangeListener extends DescriptorEventAdapter {
         }
         this.requestContext.setAttribute(COUNT_COMMAND_ATTRIBUTE, commandId);
         this.requestContext.setAttribute(COUNT_ATTRIBUTE, already + written);
+    }
+
+    private static String key(final String entityName, final Object id) {
+        return entityName + "#" + id;
+    }
+
+    /** The records this command has created so far, kept with the request and started afresh for each command. */
+    private Set<String> createdBy(final Long commandId) {
+        final Object held = this.requestContext.getAttribute(CREATED_ATTRIBUTE);
+        if (held instanceof CreatedRecords records && records.commandId().equals(commandId)) {
+            return records.keys();
+        }
+        final CreatedRecords records = new CreatedRecords(commandId, new BoundedSet(FieldChangeRules.MAX_CREATED_REMEMBERED));
+        this.requestContext.setAttribute(CREATED_ATTRIBUTE, records);
+        return records.keys();
     }
 
     private Long currentCommandId() {
