@@ -29,6 +29,7 @@ import org.springframework.batch.core.StepContribution;
 import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.batch.core.step.tasklet.Tasklet;
 import org.springframework.batch.repeat.RepeatStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 @Slf4j
@@ -36,8 +37,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class PurgeProcessedCommandsTasklet implements Tasklet {
 
+    /**
+     * The before-and-after rows (changelog 0245) of audit entries that are gone. They carry no foreign key to their
+     * audit entry, on purpose, so the purge removes them itself.
+     */
+    static final String DELETE_FIELD_CHANGES_OF_PURGED_COMMANDS = "delete from m_command_field_change where not exists "
+            + "(select 1 from m_portfolio_command_source c where c.id = m_command_field_change.command_source_id)";
+
     private final CommandSourceRepository repository;
     private final ConfigurationDomainService configurationDomainService;
+    private final JdbcTemplate jdbcTemplate;
 
     @Override
     public RepeatStatus execute(StepContribution contribution, ChunkContext chunkContext) {
@@ -45,6 +54,7 @@ public class PurgeProcessedCommandsTasklet implements Tasklet {
             Long numberOfDaysForPurgeCriteria = configurationDomainService.retrieveProcessedCommandsPurgeDaysCriteria();
             OffsetDateTime dateForPurgeCriteria = DateUtils.getAuditOffsetDateTime().minusDays(numberOfDaysForPurgeCriteria);
             repository.deleteOlderEventsWithStatus(CommandProcessingResultType.PROCESSED.getValue(), dateForPurgeCriteria);
+            jdbcTemplate.update(DELETE_FIELD_CHANGES_OF_PURGED_COMMANDS);
         } catch (Exception e) {
             log.error("Error occurred while purging processed commands: ", e);
         }

@@ -42,12 +42,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.StepContribution;
 import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.batch.repeat.RepeatStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @ExtendWith(MockitoExtension.class)
 public class PurgeProcessedCommandsTaskletTest {
@@ -56,6 +58,8 @@ public class PurgeProcessedCommandsTaskletTest {
     private CommandSourceRepository repository;
     @Mock
     private ConfigurationDomainService configurationDomainService;
+    @Mock
+    private JdbcTemplate jdbcTemplate;
     @Mock
     private StepContribution stepContribution;
     @Mock
@@ -69,7 +73,7 @@ public class PurgeProcessedCommandsTaskletTest {
         ThreadLocalContextUtil.setActionContext(ActionContext.DEFAULT);
         ThreadLocalContextUtil
                 .setBusinessDates(new HashMap<>(Map.of(BusinessDateType.BUSINESS_DATE, LocalDate.now(ZoneId.systemDefault()))));
-        underTest = new PurgeProcessedCommandsTasklet(repository, configurationDomainService);
+        underTest = new PurgeProcessedCommandsTasklet(repository, configurationDomainService, jdbcTemplate);
     }
 
     @AfterEach
@@ -90,6 +94,19 @@ public class PurgeProcessedCommandsTaskletTest {
         OffsetDateTime expectedDateForPurgeCriteriaTest = DateUtils.getAuditOffsetDateTime().minusDays(2);
         OffsetDateTime actualDateForPurgeCriteria = dateCriteriaCaptor.getValue();
         assertTrue(expectedDateForPurgeCriteriaTest.toEpochSecond() - actualDateForPurgeCriteria.toEpochSecond() <= 1);
+        assertEquals(RepeatStatus.FINISHED, resultStatus);
+    }
+
+    @Test
+    public void givenEventsForPurgeWhenTaskExecutionThenTheirFieldChangesArePurgedAfterThem() {
+        // given
+        when(configurationDomainService.retrieveProcessedCommandsPurgeDaysCriteria()).thenReturn(2L);
+        // when
+        resultStatus = underTest.execute(stepContribution, chunkContext);
+        // then
+        InOrder inOrder = Mockito.inOrder(repository, jdbcTemplate);
+        inOrder.verify(repository).deleteOlderEventsWithStatus(Mockito.any(), Mockito.any());
+        inOrder.verify(jdbcTemplate).update(PurgeProcessedCommandsTasklet.DELETE_FIELD_CHANGES_OF_PURGED_COMMANDS);
         assertEquals(RepeatStatus.FINISHED, resultStatus);
     }
 

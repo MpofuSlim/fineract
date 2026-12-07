@@ -263,4 +263,5 @@
     <include file="parts/0242_innbucks_loan_block.xml" relativeToChangelogFile="true" />
     <include file="parts/0243_innbucks_client_deceased_flag.xml" relativeToChangelogFile="true" />
     <include file="parts/0244_innbucks_account_number_check_digit.xml" relativeToChangelogFile="true" />
+    <include file="parts/0245_innbucks_command_field_change.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>
