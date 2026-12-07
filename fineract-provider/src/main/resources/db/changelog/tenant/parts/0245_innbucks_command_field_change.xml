@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Field changes of a command (BR comparison row 268: "Audit logs show
+         value of field before and after transaction"). One row is one field
+         of one record a command updated, with its value before and after.
+         command_source_id is the audit entry (m_portfolio_command_source.id).
+         It has no foreign key on purpose: a row is written in the middle of
+         the command's own transaction, and nothing about the audit table may
+         be a reason for that write to fail or to wait. -->
+    <changeSet author="innbucks" id="innbucks-command-field-change-table">
+        <createTable tableName="m_command_field_change">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_command_field_change"/>
+            </column>
+            <column name="command_source_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="entity_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="entity_id" type="VARCHAR(100)"/>
+            <column name="field_name" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="old_value" type="VARCHAR(2000)"/>
+            <column name="new_value" type="VARCHAR(2000)"/>
+        </createTable>
+        <createIndex tableName="m_command_field_change" indexName="idx_m_command_field_change_command">
+            <column name="command_source_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- On by default: a record that has to be remembered to be switched on
+         is a record that is missing when it is wanted. Disabling it stops new
+         rows within half a minute and removes nothing already recorded. -->
+    <changeSet author="innbucks" id="innbucks-command-field-change-config-sequence" context="postgresql">
+        <sql>
+            SELECT SETVAL('c_configuration_id_seq', COALESCE(MAX(id), 0)+1, false ) FROM c_configuration;
+        </sql>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-command-field-change-config">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'audit-field-changes'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="audit-field-changes"/>
+            <column name="value"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="When enabled, every field a command changes on a record it updates is recorded with its value before and after, and can be read with the audit entry. Derived balances, transactions and schedule lines are left out, and secrets are hidden."/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
