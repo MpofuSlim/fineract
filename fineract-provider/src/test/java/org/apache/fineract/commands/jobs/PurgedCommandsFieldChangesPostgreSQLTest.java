@@ -44,8 +44,8 @@ import org.testcontainers.utility.DockerImageName;
 
 /**
  * Runs the two statements that read and clear the audit trail's before-and-after rows on the PostgreSQL version the
- * InnBucks cell runs. The rows carry no foreign key to their audit entry, so the purge of old audit entries has to
- * take them itself, and must take nothing else.
+ * InnBucks cell runs. The rows carry no foreign key to their audit entry, so the purge of old audit entries has to take
+ * them itself, and must take nothing else.
  *
  * The schema is the audit entry's id and the table as changelog 0245 creates it.
  */
