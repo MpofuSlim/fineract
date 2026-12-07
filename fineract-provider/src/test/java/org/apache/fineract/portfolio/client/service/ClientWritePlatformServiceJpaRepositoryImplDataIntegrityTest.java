@@ -35,6 +35,7 @@ import org.apache.fineract.infrastructure.configuration.domain.ConfigurationDoma
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
 import org.apache.fineract.infrastructure.core.exception.PlatformDataIntegrityException;
 import org.apache.fineract.infrastructure.core.serialization.FromJsonHelper;
+import org.apache.fineract.infrastructure.core.service.ExternalIdFactory;
 import org.apache.fineract.infrastructure.core.service.ThreadLocalContextUtil;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.organisation.office.domain.Office;
@@ -101,6 +102,8 @@ class ClientWritePlatformServiceJpaRepositoryImplDataIntegrityTest {
     private ClientDataValidator fromApiJsonDeserializer;
     @Mock
     private ConfigurationDomainService configurationDomainService;
+    @Mock
+    private ExternalIdFactory externalIdFactory;
 
     @InjectMocks
     private ClientWritePlatformServiceJpaRepositoryImpl service;
