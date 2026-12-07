@@ -233,8 +233,13 @@ class LoanBlockWritePlatformServiceImplTest {
         doThrow(new DuplicateKeyException("uk_m_loan_block_one_active_per_side")).when(this.store).insert(eq(LOAN), eq(LoanBlockSide.DEBIT),
                 anyBoolean(), any(), any(), any(), any());
 
+        // the database's refusal is kept as the cause, and stays out of the message arguments a client is shown
         assertThatThrownBy(() -> this.underTest.apply(LoanBlockCommandType.BLOCK_DEBIT, LOAN, this.command))
-                .isInstanceOf(LoanBlockStateException.class).hasMessageContaining("already blocked for debits");
+                .isInstanceOfSatisfying(LoanBlockStateException.class, e -> {
+                    assertThat(e.getGlobalisationMessageCode()).isEqualTo("error.msg.loan.block.already.blocked");
+                    assertThat(e).hasMessageContaining("already blocked for debits").hasCauseInstanceOf(DuplicateKeyException.class);
+                    assertThat(e.getDefaultUserMessageArgs()).containsExactly(LOAN, "debits");
+                });
     }
 
     @Test

@@ -35,11 +35,14 @@ public class LoanBlockStateException extends AbstractPlatformDomainRuleException
                 loanId, what);
     }
 
-    /** As {@link #alreadyBlocked(Long, String)}, keeping the database's refusal as the cause. */
+    /**
+     * As {@link #alreadyBlocked(Long, String)}, keeping the database's refusal as the cause. A platform exception takes
+     * its cause from among its message arguments and fixes it in its constructor, so it is passed there: initCause on
+     * one of these throws.
+     */
     public static LoanBlockStateException alreadyBlocked(final Long loanId, final String what, final Throwable cause) {
-        final LoanBlockStateException refused = alreadyBlocked(loanId, what);
-        refused.initCause(cause);
-        return refused;
+        return new LoanBlockStateException("error.msg.loan.block.already.blocked", "Loan " + loanId + " is already blocked for " + what,
+                loanId, what, cause);
     }
 
     public static LoanBlockStateException notBlocked(final Long loanId, final String what) {
