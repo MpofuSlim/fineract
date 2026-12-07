@@ -265,4 +265,5 @@
     <include file="parts/0244_innbucks_account_number_check_digit.xml" relativeToChangelogFile="true" />
     <include file="parts/0245_innbucks_command_field_change.xml" relativeToChangelogFile="true" />
     <include file="parts/0246_innbucks_teller_cash_limits.xml" relativeToChangelogFile="true" />
+    <include file="parts/0247_innbucks_cash_transfers.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

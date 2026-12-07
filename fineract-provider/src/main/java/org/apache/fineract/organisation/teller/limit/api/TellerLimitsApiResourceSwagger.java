@@ -75,6 +75,10 @@ final class TellerLimitsApiResourceSwagger {
         public BigDecimal overCashLimitBy;
         @Schema(example = "2000.000000")
         public BigDecimal transactionLimit;
+        @Schema(example = "0", description = "sent to this till by another and not yet received")
+        public BigDecimal inTransitIn;
+        @Schema(example = "500.000000", description = "sent from this till to another and not yet received")
+        public BigDecimal inTransitOut;
     }
 
     @Schema(description = "PutTellerCashLimitsRequest")

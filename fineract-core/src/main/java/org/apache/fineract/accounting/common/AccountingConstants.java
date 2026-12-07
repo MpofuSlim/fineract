@@ -442,7 +442,12 @@ public final class AccountingConstants {
         CASH_AT_TELLER(102, "cashAtTeller", GLAccountType.ASSET), //
         OPENING_BALANCES_TRANSFER_CONTRA(300, "openingBalancesTransferContra", GLAccountType.EQUITY), //
         ASSET_FUND_SOURCE(103, "fundSource", GLAccountType.ASSET), //
-        PAYABLE_DIVIDENDS(201, "payableDividends", GLAccountType.LIABILITY); //
+        PAYABLE_DIVIDENDS(201, "payableDividends", GLAccountType.LIABILITY), //
+        // the bank's own cash on its way between vaults, or between a vault and a bank account
+        CASH_IN_TRANSIT(104, "cashInTransit", GLAccountType.ASSET), //
+        // cash counted over, and under, what the books say
+        CASH_EXCESS(400, "cashExcess", GLAccountType.INCOME), //
+        CASH_SHORTAGE(500, "cashShortage", GLAccountType.EXPENSE); //
 
         private final Integer value;
         private final String code;

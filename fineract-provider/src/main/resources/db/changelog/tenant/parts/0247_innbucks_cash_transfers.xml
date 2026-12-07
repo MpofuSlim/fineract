@@ -1,0 +1,511 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Vaults and cash transfers (BR comparison rows 36, 120, 121, 132,
+         148, and the vault half of row 35).
+
+         A vault is an office's cash in one currency. Its cash is not kept
+         here: it is the balance, in that office and currency, of the ledger
+         account mapped to the financial activity "cash at main vault", so
+         the vault and the books cannot disagree. The row holds what the
+         books do not: the most cash the vault may hold (cash_limit, NULL
+         for none). It is also the row a movement of the vault's cash locks,
+         so two movements out of one vault are checked one after the other.
+         A row is written the first time a vault is given a limit or moves
+         cash, which is why updated_on_utc and updated_by may be NULL. -->
+    <changeSet author="innbucks" id="innbucks-m-vault-table-postgresql" context="postgresql">
+        <createTable tableName="m_vault">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_vault"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cash_limit" type="DECIMAL(19, 6)"/>
+            <column name="updated_on_utc" type="timestamp with time zone"/>
+            <column name="updated_by" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-m-vault-table-mysql" context="mysql">
+        <createTable tableName="m_vault">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_vault"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cash_limit" type="DECIMAL(19, 6)"/>
+            <column name="updated_on_utc" type="DATETIME(6)"/>
+            <column name="updated_by" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-m-vault-constraints">
+        <addUniqueConstraint tableName="m_vault" columnNames="office_id, currency_code"
+                             constraintName="uk_m_vault_office_currency"/>
+        <addForeignKeyConstraint baseColumnNames="office_id" baseTableName="m_vault"
+                                 constraintName="fk_m_vault_office" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_office" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="updated_by" baseTableName="m_vault"
+                                 constraintName="fk_m_vault_updated_by" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_appuser" validate="true"/>
+    </changeSet>
+
+    <!-- One movement of the bank's own cash from one place to another, in
+         two steps: it is sent, and it is in transit until the other side
+         says it arrived (or the sender takes it back).
+
+         transfer_kind: 1 till to till (inside one office), 2 vault to vault
+         (office to office), 3 bank to vault (cash drawn from an account the
+         bank holds with another bank), 4 vault to bank (cash banked).
+         status: 100 in transit, 200 received, 300 cancelled.
+
+         from_office_id and to_office_id are the offices of the two sides; a
+         side that is a bank account has none, and for a till transfer both
+         are the tills' office. from_cashier_id and to_cashier_id are till
+         allocations (m_cashiers) and are set for kind 1 only.
+         bank_gl_account_id is the ledger account of the bank account, for
+         kinds 3 and 4.
+
+         received_amount is what the receiver counted. It may differ from
+         amount for kinds 2 to 4, and the difference is booked as a cash
+         shortage or excess when the transfer is received.
+
+         closed_* say who received or cancelled it, when, and why. The rows
+         with status 100 are the cash-in-transit register.
+
+         The cashier columns carry no foreign key: a transfer is a record
+         and outlives the till allocations it moved cash between. -->
+    <changeSet author="innbucks" id="innbucks-m-cash-transfer-table-postgresql" context="postgresql">
+        <createTable tableName="m_cash_transfer">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_cash_transfer"/>
+            </column>
+            <column name="transfer_kind" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19, 6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="received_amount" type="DECIMAL(19, 6)"/>
+            <column name="from_office_id" type="BIGINT"/>
+            <column name="to_office_id" type="BIGINT"/>
+            <column name="from_cashier_id" type="BIGINT"/>
+            <column name="to_cashier_id" type="BIGINT"/>
+            <column name="bank_gl_account_id" type="BIGINT"/>
+            <column name="reference" type="VARCHAR(100)"/>
+            <column name="carrier" type="VARCHAR(100)"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="sent_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sent_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sent_on_utc" type="timestamp with time zone">
+                <constraints nullable="false"/>
+            </column>
+            <column name="closed_date" type="DATE"/>
+            <column name="closed_by" type="BIGINT"/>
+            <column name="closed_on_utc" type="timestamp with time zone"/>
+            <column name="close_note" type="VARCHAR(500)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-m-cash-transfer-table-mysql" context="mysql">
+        <createTable tableName="m_cash_transfer">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_cash_transfer"/>
+            </column>
+            <column name="transfer_kind" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19, 6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="received_amount" type="DECIMAL(19, 6)"/>
+            <column name="from_office_id" type="BIGINT"/>
+            <column name="to_office_id" type="BIGINT"/>
+            <column name="from_cashier_id" type="BIGINT"/>
+            <column name="to_cashier_id" type="BIGINT"/>
+            <column name="bank_gl_account_id" type="BIGINT"/>
+            <column name="reference" type="VARCHAR(100)"/>
+            <column name="carrier" type="VARCHAR(100)"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="sent_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sent_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sent_on_utc" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="closed_date" type="DATE"/>
+            <column name="closed_by" type="BIGINT"/>
+            <column name="closed_on_utc" type="DATETIME(6)"/>
+            <column name="close_note" type="VARCHAR(500)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-m-cash-transfer-constraints">
+        <addForeignKeyConstraint baseColumnNames="from_office_id" baseTableName="m_cash_transfer"
+                                 constraintName="fk_m_cash_transfer_from_office" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_office" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="to_office_id" baseTableName="m_cash_transfer"
+                                 constraintName="fk_m_cash_transfer_to_office" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_office" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="bank_gl_account_id" baseTableName="m_cash_transfer"
+                                 constraintName="fk_m_cash_transfer_bank_gl_account" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="acc_gl_account" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="sent_by" baseTableName="m_cash_transfer"
+                                 constraintName="fk_m_cash_transfer_sent_by" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_appuser" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="closed_by" baseTableName="m_cash_transfer"
+                                 constraintName="fk_m_cash_transfer_closed_by" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_appuser" validate="true"/>
+        <createIndex tableName="m_cash_transfer" indexName="idx_m_cash_transfer_status_to_office">
+            <column name="status"/>
+            <column name="to_office_id"/>
+        </createIndex>
+        <createIndex tableName="m_cash_transfer" indexName="idx_m_cash_transfer_status_from_office">
+            <column name="status"/>
+            <column name="from_office_id"/>
+        </createIndex>
+        <createIndex tableName="m_cash_transfer" indexName="idx_m_cash_transfer_to_cashier">
+            <column name="to_cashier_id"/>
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="m_cash_transfer" indexName="idx_m_cash_transfer_from_cashier">
+            <column name="from_cashier_id"/>
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- A vault's cash is a sum over the journal entries of one ledger
+         account in one office and currency. The table had an index on the
+         account and one on the office, each alone. -->
+    <changeSet author="innbucks" id="innbucks-journal-entry-account-office-currency-index">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists tableName="acc_gl_journal_entry" indexName="idx_acc_gl_journal_entry_account_office_currency"/>
+            </not>
+        </preConditions>
+        <createIndex tableName="acc_gl_journal_entry" indexName="idx_acc_gl_journal_entry_account_office_currency">
+            <column name="account_id"/>
+            <column name="office_id"/>
+            <column name="currency_code"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-cash-transfer-config-sequence" context="postgresql">
+        <sql>
+            SELECT SETVAL('c_configuration_id_seq', COALESCE(MAX(id), 0)+1, false ) FROM c_configuration;
+        </sql>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-config-cash-transfer-overdue-after-hours">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'cash-transfer-overdue-after-hours'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="cash-transfer-overdue-after-hours"/>
+            <column name="value" valueNumeric="24"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="A cash transfer still in transit after this many hours is shown as overdue in the cash-in-transit register. Disabled, none is."/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-config-vault-cash-required-for-allocation">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'vault-cash-required-for-allocation'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="vault-cash-required-for-allocation"/>
+            <column name="value" valueNumeric="0"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="false"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="When enabled, cash is allocated from the vault to a till only if the books show the vault holds that much in that currency. Disabled, an allocation is not checked against the vault."/>
+        </insert>
+    </changeSet>
+
+    <!-- Permissions. Moving cash between tills and moving it between
+         vaults and banks are different jobs, so each has its own three
+         commands. No role holds any of them until an operator grants it
+         (ALL_FUNCTIONS holders already can). -->
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-READ_CASHTRANSFER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'READ_CASHTRANSFER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="READ_CASHTRANSFER"/>
+            <column name="entity_name" value="CASHTRANSFER"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-READ_VAULT">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'READ_VAULT'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="READ_VAULT"/>
+            <column name="entity_name" value="VAULT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-UPDATECASHLIMITS_VAULT">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'UPDATECASHLIMITS_VAULT'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="UPDATECASHLIMITS_VAULT"/>
+            <column name="entity_name" value="VAULT"/>
+            <column name="action_name" value="UPDATECASHLIMITS"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-UPDATECASHLIMITS_VAULT_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'UPDATECASHLIMITS_VAULT_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="UPDATECASHLIMITS_VAULT_CHECKER"/>
+            <column name="entity_name" value="VAULT"/>
+            <column name="action_name" value="UPDATECASHLIMITS_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-DISPATCH_TILLTRANSFER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'DISPATCH_TILLTRANSFER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="DISPATCH_TILLTRANSFER"/>
+            <column name="entity_name" value="TILLTRANSFER"/>
+            <column name="action_name" value="DISPATCH"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-DISPATCH_TILLTRANSFER_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'DISPATCH_TILLTRANSFER_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="DISPATCH_TILLTRANSFER_CHECKER"/>
+            <column name="entity_name" value="TILLTRANSFER"/>
+            <column name="action_name" value="DISPATCH_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-RECEIVE_TILLTRANSFER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'RECEIVE_TILLTRANSFER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="RECEIVE_TILLTRANSFER"/>
+            <column name="entity_name" value="TILLTRANSFER"/>
+            <column name="action_name" value="RECEIVE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-RECEIVE_TILLTRANSFER_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'RECEIVE_TILLTRANSFER_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="RECEIVE_TILLTRANSFER_CHECKER"/>
+            <column name="entity_name" value="TILLTRANSFER"/>
+            <column name="action_name" value="RECEIVE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-CANCEL_TILLTRANSFER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'CANCEL_TILLTRANSFER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="CANCEL_TILLTRANSFER"/>
+            <column name="entity_name" value="TILLTRANSFER"/>
+            <column name="action_name" value="CANCEL"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-CANCEL_TILLTRANSFER_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'CANCEL_TILLTRANSFER_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="CANCEL_TILLTRANSFER_CHECKER"/>
+            <column name="entity_name" value="TILLTRANSFER"/>
+            <column name="action_name" value="CANCEL_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-DISPATCH_VAULTTRANSFER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'DISPATCH_VAULTTRANSFER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="DISPATCH_VAULTTRANSFER"/>
+            <column name="entity_name" value="VAULTTRANSFER"/>
+            <column name="action_name" value="DISPATCH"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-DISPATCH_VAULTTRANSFER_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'DISPATCH_VAULTTRANSFER_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="DISPATCH_VAULTTRANSFER_CHECKER"/>
+            <column name="entity_name" value="VAULTTRANSFER"/>
+            <column name="action_name" value="DISPATCH_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-RECEIVE_VAULTTRANSFER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'RECEIVE_VAULTTRANSFER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="RECEIVE_VAULTTRANSFER"/>
+            <column name="entity_name" value="VAULTTRANSFER"/>
+            <column name="action_name" value="RECEIVE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-RECEIVE_VAULTTRANSFER_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'RECEIVE_VAULTTRANSFER_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="RECEIVE_VAULTTRANSFER_CHECKER"/>
+            <column name="entity_name" value="VAULTTRANSFER"/>
+            <column name="action_name" value="RECEIVE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-CANCEL_VAULTTRANSFER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'CANCEL_VAULTTRANSFER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="CANCEL_VAULTTRANSFER"/>
+            <column name="entity_name" value="VAULTTRANSFER"/>
+            <column name="action_name" value="CANCEL"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-cash-transfer-permission-CANCEL_VAULTTRANSFER_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'CANCEL_VAULTTRANSFER_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="CANCEL_VAULTTRANSFER_CHECKER"/>
+            <column name="entity_name" value="VAULTTRANSFER"/>
+            <column name="action_name" value="CANCEL_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

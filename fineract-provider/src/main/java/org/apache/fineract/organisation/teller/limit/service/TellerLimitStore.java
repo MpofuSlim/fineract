@@ -150,6 +150,15 @@ public class TellerLimitStore {
         return found.stream().findFirst();
     }
 
+    /**
+     * @return whether the staff member is working that till allocation at that date and time
+     */
+    public boolean worksTill(final Long staffId, final Long cashierId, final LocalDate date, final LocalTime time) {
+        final Integer found = this.jdbcTemplate.queryForObject("select count(*) from m_cashiers c where c.id = ? and " + WORKING_NOW,
+                Integer.class, cashierId, staffId, date, time);
+        return found != null && found > 0;
+    }
+
     private static CashierFacts cashier(final ResultSet rs, final int rowNum) throws SQLException {
         return new CashierFacts(rs.getLong("cashierId"), rs.getLong("tellerId"), rs.getLong("staffId"), rs.getLong("officeId"));
     }

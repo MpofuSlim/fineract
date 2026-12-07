@@ -40,6 +40,8 @@ import org.apache.fineract.organisation.teller.limit.exception.TellerTransaction
 import org.apache.fineract.organisation.teller.limit.service.TellerLimitStore.CashierFacts;
 import org.apache.fineract.organisation.teller.limit.service.TellerLimitStore.CommandFacts;
 import org.apache.fineract.organisation.teller.limit.service.TellerLimitStore.Limits;
+import org.apache.fineract.organisation.teller.transfer.service.CashTransferStore;
+import org.apache.fineract.organisation.teller.transfer.service.VaultCashGuard;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanTransaction;
 import org.apache.fineract.portfolio.paymentdetail.domain.PaymentDetail;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountTransaction;
@@ -59,8 +61,9 @@ import org.springframework.stereotype.Component;
  * names no payment type counts too when it is one of the four plain teller actions, so leaving the payment type out is
  * not a way round the limit; a transfer between accounts, which also names none, does not.
  *
- * The cash limit: cash allocated to a till from the vault is refused when it would take the till past its cash limit.
- * Cash customers hand in is never refused on that account; the position shows the excess, to be settled to the vault.
+ * The cash limit: cash the bank moves into a till, from the vault or from another till, is refused when it would take
+ * the till past its cash limit. Cash customers hand in is never refused on that account; the position shows the excess,
+ * to be settled to the vault.
  */
 @Component
 @RequiredArgsConstructor
@@ -76,6 +79,8 @@ public class TellerLimitGuard {
     private final TellerLimitStore store;
     private final TellerCashPositionReader positionReader;
     private final TellerLimitApprovalValidity validity;
+    private final CashTransferStore transferStore;
+    private final VaultCashGuard vaultCashGuard;
 
     @PostConstruct
     public void registerListeners() {
@@ -142,10 +147,12 @@ public class TellerLimitGuard {
     }
 
     /**
-     * Refuses cash allocated to a till that would take it past its cash limit. Takes the allocation's row lock first,
-     * so two allocations to one till are checked one after the other.
+     * What an allocation of cash from the vault to a till must pass. It is refused when it would take the till past its
+     * cash limit, counting cash other tills have sent it that it has not yet received; and, where the bank asks for
+     * that check, when the vault's books do not hold the amount. Takes the allocation's row lock first, so two
+     * movements of cash into one till are checked one after the other.
      */
-    public void checkCashLimitOnAllocation(final Long cashierId, final String currencyCode, final BigDecimal amount) {
+    public void checkAllocation(final Long cashierId, final String currencyCode, final BigDecimal amount) {
         if (cashierId == null || currencyCode == null || amount == null) {
             // the allocation's own validation refuses a request with these missing
             return;
@@ -155,13 +162,14 @@ public class TellerLimitGuard {
             return;
         }
         final BigDecimal limit = this.store.limitsOf(cashier.get().tellerId(), currencyCode).map(Limits::cashLimit).orElse(null);
-        if (limit == null) {
-            return;
+        if (limit != null) {
+            final BigDecimal wouldHold = this.positionReader.netCash(cashierId, currencyCode)
+                    .add(this.transferStore.inTransitToTill(cashierId, currencyCode)).add(amount);
+            if (wouldHold.compareTo(limit) > 0) {
+                throw new TellerCashLimitExceededException(cashier.get().tellerId(), currencyCode, wouldHold, limit);
+            }
         }
-        final BigDecimal wouldHold = this.positionReader.netCash(cashierId, currencyCode).add(amount);
-        if (wouldHold.compareTo(limit) > 0) {
-            throw new TellerCashLimitExceededException(cashier.get().tellerId(), currencyCode, wouldHold, limit);
-        }
+        this.vaultCashGuard.checkVaultCoversAllocation(cashier.get().officeId(), currencyCode, amount);
     }
 
     /**
