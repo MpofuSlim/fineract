@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- A till's working day (BR comparison rows 128, 129, 150, 152, 153).
+         A cashier opens the day of the till allocation they work, and closes
+         it by counting the cash: what they declare in each currency is set
+         against what the till should hold. When the two agree the day is
+         closed. When they differ, the day waits for someone else to
+         authorise the shortage or excess, which is then booked, or to send
+         the count back to be done again.
+
+         status: 100 open, 200 awaiting authorisation, 300 closed.
+
+         One row per till allocation and business date. open_key is 1 while
+         the day is not closed and NULL from then on, so the unique key on
+         (cashier_id, open_key) allows any number of closed days and at most
+         ONE that is not closed, on PostgreSQL and MySQL alike (a unique key
+         never compares NULLs as equal).
+
+         cashier_id, teller_id and staff_id carry no foreign key: a day is a
+         record and outlives the till allocation it was worked on. -->
+    <changeSet author="innbucks" id="innbucks-m-cashier-day-table-postgresql" context="postgresql">
+        <createTable tableName="m_cashier_day">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_cashier_day"/>
+            </column>
+            <column name="cashier_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="teller_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="staff_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="business_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="open_key" type="SMALLINT"/>
+            <column name="opened_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="opened_on_utc" type="timestamp with time zone">
+                <constraints nullable="false"/>
+            </column>
+            <column name="open_note" type="VARCHAR(500)"/>
+            <column name="closed_by" type="BIGINT"/>
+            <column name="closed_on_utc" type="timestamp with time zone"/>
+            <column name="close_note" type="VARCHAR(500)"/>
+            <column name="decided_by" type="BIGINT"/>
+            <column name="decided_on_utc" type="timestamp with time zone"/>
+            <column name="decision_note" type="VARCHAR(500)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-m-cashier-day-table-mysql" context="mysql">
+        <createTable tableName="m_cashier_day">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_cashier_day"/>
+            </column>
+            <column name="cashier_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="teller_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="staff_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="business_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="open_key" type="SMALLINT"/>
+            <column name="opened_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="opened_on_utc" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="open_note" type="VARCHAR(500)"/>
+            <column name="closed_by" type="BIGINT"/>
+            <column name="closed_on_utc" type="DATETIME(6)"/>
+            <column name="close_note" type="VARCHAR(500)"/>
+            <column name="decided_by" type="BIGINT"/>
+            <column name="decided_on_utc" type="DATETIME(6)"/>
+            <column name="decision_note" type="VARCHAR(500)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-m-cashier-day-constraints">
+        <addUniqueConstraint tableName="m_cashier_day" columnNames="cashier_id, business_date"
+                             constraintName="uk_m_cashier_day_cashier_date"/>
+        <addUniqueConstraint tableName="m_cashier_day" columnNames="cashier_id, open_key"
+                             constraintName="uk_m_cashier_day_one_open"/>
+        <addForeignKeyConstraint baseColumnNames="office_id" baseTableName="m_cashier_day"
+                                 constraintName="fk_m_cashier_day_office" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_office" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="opened_by" baseTableName="m_cashier_day"
+                                 constraintName="fk_m_cashier_day_opened_by" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_appuser" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="closed_by" baseTableName="m_cashier_day"
+                                 constraintName="fk_m_cashier_day_closed_by" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_appuser" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="decided_by" baseTableName="m_cashier_day"
+                                 constraintName="fk_m_cashier_day_decided_by" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_appuser" validate="true"/>
+        <createIndex tableName="m_cashier_day" indexName="idx_m_cashier_day_office_status">
+            <column name="office_id"/>
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="m_cashier_day" indexName="idx_m_cashier_day_staff_open">
+            <column name="staff_id"/>
+            <column name="open_key"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- The day's cash in one currency. opening_cash is what the till held
+         when the day was opened. expected_cash, declared_cash and difference
+         (declared less expected: negative for a shortage, positive for an
+         excess) are written when the cashier counts, and cleared if the
+         count is sent back. -->
+    <changeSet author="innbucks" id="innbucks-m-cashier-day-balance-table-postgresql" context="postgresql">
+        <createTable tableName="m_cashier_day_balance">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_cashier_day_balance"/>
+            </column>
+            <column name="cashier_day_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="opening_cash" type="DECIMAL(19, 6)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expected_cash" type="DECIMAL(19, 6)"/>
+            <column name="declared_cash" type="DECIMAL(19, 6)"/>
+            <column name="difference" type="DECIMAL(19, 6)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-m-cashier-day-balance-table-mysql" context="mysql">
+        <createTable tableName="m_cashier_day_balance">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_cashier_day_balance"/>
+            </column>
+            <column name="cashier_day_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="opening_cash" type="DECIMAL(19, 6)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expected_cash" type="DECIMAL(19, 6)"/>
+            <column name="declared_cash" type="DECIMAL(19, 6)"/>
+            <column name="difference" type="DECIMAL(19, 6)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-m-cashier-day-balance-constraints">
+        <addUniqueConstraint tableName="m_cashier_day_balance" columnNames="cashier_day_id, currency_code"
+                             constraintName="uk_m_cashier_day_balance_day_currency"/>
+        <addForeignKeyConstraint baseColumnNames="cashier_day_id" baseTableName="m_cashier_day_balance"
+                                 constraintName="fk_m_cashier_day_balance_day" deferrable="false" initiallyDeferred="false"
+                                 onDelete="CASCADE" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_cashier_day" validate="true"/>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-till-day-config-sequence" context="postgresql">
+        <sql>
+            SELECT SETVAL('c_configuration_id_seq', COALESCE(MAX(id), 0)+1, false ) FROM c_configuration;
+        </sql>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-till-day-config-required">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'till-day-required-for-cash-transactions'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="till-day-required-for-cash-transactions"/>
+            <column name="value" valueNumeric="0"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="false"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="When enabled, a cashier posts a cash transaction only after opening the day of the till they work. Disabled, a till that has opened no day works as before. Either way, a till whose day is closed or awaiting authorisation posts no more cash that day."/>
+        </insert>
+    </changeSet>
+
+    <!-- Permissions. No role holds any of them until an operator grants it
+         (ALL_FUNCTIONS holders already can). -->
+    <changeSet author="innbucks" id="innbucks-till-day-permission-READ_TILLDAY">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'READ_TILLDAY'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="READ_TILLDAY"/>
+            <column name="entity_name" value="TILLDAY"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-till-day-permission-OPEN_TILLDAY">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'OPEN_TILLDAY'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="OPEN_TILLDAY"/>
+            <column name="entity_name" value="TILLDAY"/>
+            <column name="action_name" value="OPEN"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-till-day-permission-OPEN_TILLDAY_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'OPEN_TILLDAY_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="OPEN_TILLDAY_CHECKER"/>
+            <column name="entity_name" value="TILLDAY"/>
+            <column name="action_name" value="OPEN_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-till-day-permission-CLOSE_TILLDAY">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'CLOSE_TILLDAY'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="CLOSE_TILLDAY"/>
+            <column name="entity_name" value="TILLDAY"/>
+            <column name="action_name" value="CLOSE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-till-day-permission-CLOSE_TILLDAY_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'CLOSE_TILLDAY_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="CLOSE_TILLDAY_CHECKER"/>
+            <column name="entity_name" value="TILLDAY"/>
+            <column name="action_name" value="CLOSE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-till-day-permission-AUTHORISE_TILLDAY">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'AUTHORISE_TILLDAY'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="AUTHORISE_TILLDAY"/>
+            <column name="entity_name" value="TILLDAY"/>
+            <column name="action_name" value="AUTHORISE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-till-day-permission-AUTHORISE_TILLDAY_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'AUTHORISE_TILLDAY_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="AUTHORISE_TILLDAY_CHECKER"/>
+            <column name="entity_name" value="TILLDAY"/>
+            <column name="action_name" value="AUTHORISE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-till-day-permission-REJECT_TILLDAY">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'REJECT_TILLDAY'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="REJECT_TILLDAY"/>
+            <column name="entity_name" value="TILLDAY"/>
+            <column name="action_name" value="REJECT"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-till-day-permission-REJECT_TILLDAY_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'REJECT_TILLDAY_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="REJECT_TILLDAY_CHECKER"/>
+            <column name="entity_name" value="TILLDAY"/>
+            <column name="action_name" value="REJECT_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

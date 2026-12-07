@@ -3154,6 +3154,27 @@ public class CommandWrapperBuilder {
         return this;
     }
 
+    /**
+     * Opens the day of a till allocation. Permission OPEN_TILLDAY.
+     */
+    public CommandWrapperBuilder openTillDay() {
+        this.actionName = "OPEN";
+        this.entityName = "TILLDAY";
+        this.href = "/tilldays";
+        return this;
+    }
+
+    /**
+     * What happens next to a till's day: close, authorise or reject, each its own permission on TILLDAY.
+     */
+    public CommandWrapperBuilder tillDayCommand(final Long dayId, final String action, final String commandParam) {
+        this.actionName = action;
+        this.entityName = "TILLDAY";
+        this.entityId = dayId;
+        this.href = "/tilldays/" + dayId + "?command=" + commandParam;
+        return this;
+    }
+
     public CommandWrapperBuilder deleteRole(Long roleId) {
         this.actionName = ACTION_DELETE;
         this.entityName = ENTITY_ROLE;
