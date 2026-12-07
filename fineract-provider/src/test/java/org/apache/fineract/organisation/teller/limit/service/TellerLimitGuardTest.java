@@ -18,12 +18,14 @@
  */
 package org.apache.fineract.organisation.teller.limit.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -31,6 +33,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Optional;
 import org.apache.fineract.commands.service.SynchronousCommandProcessingService;
 import org.apache.fineract.infrastructure.core.domain.FineractPlatformTenant;
@@ -38,6 +41,8 @@ import org.apache.fineract.infrastructure.core.domain.FineractRequestContextHold
 import org.apache.fineract.infrastructure.core.service.ThreadLocalContextUtil;
 import org.apache.fineract.infrastructure.event.business.service.BusinessEventNotifierService;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
+import org.apache.fineract.organisation.teller.day.exception.TillDayStateException;
+import org.apache.fineract.organisation.teller.day.service.TillDayGuard;
 import org.apache.fineract.organisation.teller.limit.TellerLimitTransactionType;
 import org.apache.fineract.organisation.teller.limit.exception.TellerCashLimitExceededException;
 import org.apache.fineract.organisation.teller.limit.exception.TellerTransactionLimitExceededException;
@@ -53,13 +58,14 @@ import org.apache.fineract.useradministration.domain.AppUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * When a cash transaction needs an approval and when it does not, and when an allocation is refused. The SQL behind the
- * store is covered by TellerLimitSqlPostgreSQLTest.
+ * When a cash transaction needs an approval and when it does not, when an allocation is refused, and what the till's
+ * day stops. The SQL behind the store is covered by TellerLimitSqlPostgreSQLTest.
  */
 class TellerLimitGuardTest {
 
@@ -77,6 +83,7 @@ class TellerLimitGuardTest {
     private TellerCashPositionReader positionReader;
     private CashTransferStore transferStore;
     private VaultCashGuard vaultCashGuard;
+    private TillDayGuard tillDayGuard;
     private TellerLimitGuard underTest;
 
     @BeforeEach
@@ -104,8 +111,10 @@ class TellerLimitGuardTest {
         this.transferStore = mock(CashTransferStore.class);
         when(this.transferStore.inTransitToTill(anyLong(), any())).thenReturn(BigDecimal.ZERO);
         this.vaultCashGuard = mock(VaultCashGuard.class);
+        this.tillDayGuard = mock(TillDayGuard.class);
+        when(this.tillDayGuard.refusalOfCustomerCash(CASHIER)).thenReturn(Optional.empty());
         this.underTest = new TellerLimitGuard(mock(BusinessEventNotifierService.class), this.context, new FineractRequestContextHolder(),
-                this.store, this.positionReader, validity, this.transferStore, this.vaultCashGuard);
+                this.store, this.positionReader, validity, this.transferStore, this.vaultCashGuard, this.tillDayGuard);
     }
 
     @AfterEach
@@ -284,7 +293,90 @@ class TellerLimitGuardTest {
         verifyNoInteractions(this.vaultCashGuard);
     }
 
+    // ---- the till's day ---------------------------------------------------------------------------------------------
+
+    @Test
+    void aCashTransactionOnATillWhoseDayIsCountedIsRefusedWhateverItsAmount() {
+        when(this.tillDayGuard.refusalOfCustomerCash(CASHIER)).thenReturn(Optional.of(counted()));
+
+        assertThatThrownBy(() -> withdraw("10", cash())).isInstanceOfSatisfying(TillDayStateException.class,
+                e -> assertThat(e.getGlobalisationMessageCode()).isEqualTo("error.msg.till.day.till.closed"));
+        verify(this.store, never()).useApproval(anyLong(), any(), anyLong(), any(), any(), any());
+    }
+
+    @Test
+    void theDaysRefusalComesBeforeTheLimitAndUsesUpNoApproval() {
+        when(this.tillDayGuard.refusalOfCustomerCash(CASHIER)).thenReturn(Optional.of(counted()));
+        when(this.store.useApproval(eq(CASHIER), any(), eq(ACCOUNT), any(), any(), any())).thenReturn(Optional.of(41L));
+
+        assertThatThrownBy(() -> withdraw("5000", cash())).isInstanceOf(TillDayStateException.class);
+        verify(this.store, never()).useApproval(anyLong(), any(), anyLong(), any(), any(), any());
+    }
+
+    @Test
+    void leavingThePaymentTypeOutOfATellerTransactionIsNoWayRoundTheDay() {
+        when(this.tillDayGuard.refusalOfCustomerCash(CASHIER)).thenReturn(Optional.of(counted()));
+
+        assertThatThrownBy(() -> withdraw("10", null)).isInstanceOf(TillDayStateException.class);
+    }
+
+    @Test
+    void whatIsNotCashIsNotStoppedByTheTillsDay() {
+        when(this.tillDayGuard.refusalOfCustomerCash(CASHIER)).thenReturn(Optional.of(counted()));
+
+        // a transfer between accounts names no payment type and is not cash
+        when(this.store.findCommand(COMMAND)).thenReturn(Optional.of(new CommandFacts("ACCOUNTTRANSFER", "CREATE")));
+        assertThatCode(() -> withdraw("10", null)).doesNotThrowAnyException();
+        assertThatCode(() -> withdraw("90000", null)).doesNotThrowAnyException();
+        // and a transaction paid other than in cash never asks about the day at all
+        assertThatCode(() -> withdraw("10", paidBy(false))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void someoneWhoWorksNoTillIsNotAskedAboutADay() {
+        when(this.store.workingTill(eq(STAFF), any(), any())).thenReturn(Optional.empty());
+
+        assertThatCode(() -> withdraw("10", cash())).doesNotThrowAnyException();
+        verifyNoInteractions(this.tillDayGuard);
+    }
+
+    @Test
+    void anAllocationIsRefusedOnceTheTillsDayIsCountedAndTheDayIsReadUnderTheTillsLock() {
+        doThrow(counted()).when(this.tillDayGuard).checkNotClosed(CASHIER);
+
+        assertThatThrownBy(() -> this.underTest.checkAllocation(CASHIER, "USD", new BigDecimal("1")))
+                .isInstanceOf(TillDayStateException.class);
+        final InOrder inOrder = inOrder(this.store, this.tillDayGuard);
+        inOrder.verify(this.store).lockCashier(CASHIER);
+        inOrder.verify(this.tillDayGuard).checkNotClosed(CASHIER);
+        verifyNoInteractions(this.positionReader, this.vaultCashGuard);
+    }
+
+    @Test
+    void aSettlementIsRefusedOnceTheTillsDayIsCountedAndTheDayIsReadUnderTheTillsLock() {
+        assertThatCode(() -> this.underTest.checkSettlement(CASHIER)).doesNotThrowAnyException();
+        final InOrder inOrder = inOrder(this.store, this.tillDayGuard);
+        inOrder.verify(this.store).lockCashier(CASHIER);
+        inOrder.verify(this.tillDayGuard).checkNotClosed(CASHIER);
+
+        doThrow(counted()).when(this.tillDayGuard).checkNotClosed(CASHIER);
+        assertThatThrownBy(() -> this.underTest.checkSettlement(CASHIER)).isInstanceOf(TillDayStateException.class);
+    }
+
+    @Test
+    void aSettlementOfATillThatDoesNotExistIsLeftToTheSettlementToRefuse() {
+        when(this.store.lockCashier(404L)).thenReturn(Optional.empty());
+
+        assertThatCode(() -> this.underTest.checkSettlement(404L)).doesNotThrowAnyException();
+        assertThatCode(() -> this.underTest.checkSettlement(null)).doesNotThrowAnyException();
+        verifyNoInteractions(this.tillDayGuard);
+    }
+
     // ---- stand-ins -------------------------------------------------------------------------------------------------
+
+    private static TillDayStateException counted() {
+        return TillDayStateException.tillClosed(CASHIER, LocalDate.of(2026, 12, 7), "closed");
+    }
 
     private void withdraw(final String amount, final PaymentDetail paymentDetail) {
         this.underTest.checkTransactionLimit(TellerLimitTransactionType.SAVINGS_WITHDRAWAL, ACCOUNT, "USD", new BigDecimal(amount),

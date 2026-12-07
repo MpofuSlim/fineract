@@ -35,6 +35,7 @@ import org.apache.fineract.infrastructure.core.data.CommandProcessingResultBuild
 import org.apache.fineract.infrastructure.core.service.DateUtils;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.organisation.office.exception.OfficeNotFoundException;
+import org.apache.fineract.organisation.teller.day.service.TillDayGuard;
 import org.apache.fineract.organisation.teller.exception.CashierNotFoundException;
 import org.apache.fineract.organisation.teller.limit.exception.TellerCashLimitExceededException;
 import org.apache.fineract.organisation.teller.limit.service.TellerCashPositionReader;
@@ -72,6 +73,7 @@ public class CashTransferWritePlatformServiceImpl implements CashTransferWritePl
     private final TellerCashPositionReader positionReader;
     private final CashTransferCommandValidator validator;
     private final CashTransferJournal journal;
+    private final TillDayGuard tillDayGuard;
 
     // ---- sending ---------------------------------------------------------------------------------------------------
 
@@ -135,6 +137,9 @@ public class CashTransferWritePlatformServiceImpl implements CashTransferWritePl
         // both tills' rows, lower id first, so two transfers between the same two tills cannot wait on each other
         this.tellerStore.lockCashier(Math.min(from.cashierId(), to.cashierId()));
         this.tellerStore.lockCashier(Math.max(from.cashierId(), to.cashierId()));
+        // a till whose day has been counted neither sends cash nor is sent any
+        this.tillDayGuard.checkNotClosed(from.cashierId());
+        this.tillDayGuard.checkNotClosed(to.cashierId());
 
         final String currencyCode = request.currencyCode();
         final BigDecimal held = this.positionReader.netCash(from.cashierId(), currencyCode);
@@ -228,6 +233,9 @@ public class CashTransferWritePlatformServiceImpl implements CashTransferWritePl
             if (request.receivedAmount() != null && request.receivedAmount().compareTo(transfer.amount()) != 0) {
                 throw CashTransferStateException.tillAmountDiffers(transferId);
             }
+            // the till's row, so receiving and a count of that till happen one after the other
+            this.tellerStore.lockCashier(transfer.toCashierId());
+            this.tillDayGuard.checkNotClosed(transfer.toCashierId());
             received = transfer.amount();
             officeId = transfer.toOfficeId();
             close(transfer, CashTransferStatus.RECEIVED, received, request.note(), user, now, businessDate);

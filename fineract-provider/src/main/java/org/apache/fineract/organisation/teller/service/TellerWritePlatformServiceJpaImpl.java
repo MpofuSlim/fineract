@@ -358,9 +358,13 @@ public class TellerWritePlatformServiceJpaImpl implements TellerWritePlatformSer
             this.fromApiJsonDeserializer.validateForCashTxnForCashier(command.json());
 
             if (txnType.equals(CashierTxnType.ALLOCATE)) {
-                // refused when it would take the till past its cash limit in that currency, or the vault does not hold it
+                // refused when it would take the till past its cash limit in that currency, or the vault does not hold it,
+                // or the till's day has been counted
                 this.tellerLimitGuard.checkAllocation(cashierId, command.stringValueOfParameterNamed("currencyCode"),
                         command.bigDecimalValueOfParameterNamed("txnAmount"));
+            } else if (txnType.equals(CashierTxnType.SETTLE)) {
+                // refused once the till's day has been counted
+                this.tellerLimitGuard.checkSettlement(cashierId);
             }
 
             // TODO: can we please remove this whole block?!? this is 20 lines of dead code!!!

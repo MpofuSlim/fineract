@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -51,6 +52,8 @@ import org.apache.fineract.infrastructure.core.service.ThreadLocalContextUtil;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.organisation.office.domain.Office;
 import org.apache.fineract.organisation.office.exception.OfficeNotFoundException;
+import org.apache.fineract.organisation.teller.day.exception.TillDayStateException;
+import org.apache.fineract.organisation.teller.day.service.TillDayGuard;
 import org.apache.fineract.organisation.teller.exception.CashierNotFoundException;
 import org.apache.fineract.organisation.teller.limit.exception.TellerCashLimitExceededException;
 import org.apache.fineract.organisation.teller.limit.service.TellerCashPositionReader;
@@ -108,6 +111,7 @@ class CashTransferWritePlatformServiceImplTest {
     private TellerLimitStore tellerStore;
     private TellerCashPositionReader positionReader;
     private CashTransferJournal journal;
+    private TillDayGuard tillDayGuard;
     private JsonCommand command;
     private GLAccount vaultAccount;
     private GLAccount transitAccount;
@@ -166,8 +170,9 @@ class CashTransferWritePlatformServiceImplTest {
         when(this.journal.bankAccount(BANK_GL)).thenReturn(this.bankAccount);
 
         this.command = mock(JsonCommand.class);
+        this.tillDayGuard = mock(TillDayGuard.class);
         this.underTest = new CashTransferWritePlatformServiceImpl(context, this.store, this.tellerStore, this.positionReader,
-                new CashTransferCommandValidator(new FromJsonHelper()), this.journal);
+                new CashTransferCommandValidator(new FromJsonHelper()), this.journal, this.tillDayGuard);
     }
 
     @AfterEach
@@ -264,6 +269,40 @@ class CashTransferWritePlatformServiceImplTest {
         when(this.command.json()).thenReturn(TILL_REQUEST.replace("1500", "1500.01"));
         assertThatThrownBy(() -> this.underTest.dispatch(CashTransferKind.ENTITY_TILL_TRANSFER, this.command))
                 .isInstanceOf(TellerCashLimitExceededException.class).hasMessageContaining("3100.01 USD");
+    }
+
+    @Test
+    void eachTillsDayIsReadOnceBothTillsAreLocked() {
+        when(this.command.json()).thenReturn(TILL_REQUEST);
+
+        // each till's day is read once both tills' rows are locked
+        this.underTest.dispatch(CashTransferKind.ENTITY_TILL_TRANSFER, this.command);
+        final InOrder inOrder = inOrder(this.tellerStore, this.tillDayGuard, this.positionReader);
+        inOrder.verify(this.tellerStore).lockCashier(FROM_TILL);
+        inOrder.verify(this.tellerStore).lockCashier(TO_TILL);
+        inOrder.verify(this.tillDayGuard).checkNotClosed(FROM_TILL);
+        inOrder.verify(this.tillDayGuard).checkNotClosed(TO_TILL);
+        inOrder.verify(this.positionReader).netCash(FROM_TILL, "USD");
+    }
+
+    @Test
+    void cashIsNotSentFromATillWhoseDayIsCounted() {
+        when(this.command.json()).thenReturn(TILL_REQUEST);
+        doThrow(TillDayStateException.tillClosed(FROM_TILL, TODAY, "closed")).when(this.tillDayGuard).checkNotClosed(FROM_TILL);
+
+        assertThatThrownBy(() -> this.underTest.dispatch(CashTransferKind.ENTITY_TILL_TRANSFER, this.command))
+                .isInstanceOf(TillDayStateException.class);
+        verifyNothingSent();
+    }
+
+    @Test
+    void cashIsNotSentToATillWhoseDayIsCounted() {
+        when(this.command.json()).thenReturn(TILL_REQUEST);
+        doThrow(TillDayStateException.tillClosed(TO_TILL, TODAY, "awaitingAuthorisation")).when(this.tillDayGuard).checkNotClosed(TO_TILL);
+
+        assertThatThrownBy(() -> this.underTest.dispatch(CashTransferKind.ENTITY_TILL_TRANSFER, this.command))
+                .isInstanceOf(TillDayStateException.class);
+        verifyNothingSent();
     }
 
     @Test
@@ -407,6 +446,33 @@ class CashTransferWritePlatformServiceImplTest {
                 eq(TODAY), any(), eq(TRANSFER), eq("Cash transfer 77 from till Till 1"), eq("USD"));
         verifyNoInteractions(this.journal);
         assertThat(result.getChanges()).containsEntry("status", "received");
+    }
+
+    @Test
+    void cashIsNotReceivedIntoATillWhoseDayIsCounted() {
+        when(this.store.findFacts(TRANSFER)).thenReturn(Optional.of(tillToTill(CashTransferStatus.IN_TRANSIT, OTHER_USER)));
+        when(this.tellerStore.worksTill(eq(STAFF), eq(TO_TILL), any(), any())).thenReturn(true);
+        when(this.command.json()).thenReturn("{}");
+        doThrow(TillDayStateException.tillClosed(TO_TILL, TODAY, "closed")).when(this.tillDayGuard).checkNotClosed(TO_TILL);
+
+        assertThatThrownBy(() -> this.underTest.receive(CashTransferKind.ENTITY_TILL_TRANSFER, TRANSFER, this.command))
+                .isInstanceOf(TillDayStateException.class);
+        // the receiving till's day is read under that till's lock
+        final InOrder inOrder = inOrder(this.tellerStore, this.tillDayGuard);
+        inOrder.verify(this.tellerStore).lockCashier(TO_TILL);
+        inOrder.verify(this.tillDayGuard).checkNotClosed(TO_TILL);
+        verifyNothingClosed();
+    }
+
+    @Test
+    void takingCashBackIsNotStoppedByADay() {
+        // a till cannot be counted while its transfer is in transit, so cancelling never meets a counted day
+        when(this.store.findFacts(TRANSFER)).thenReturn(Optional.of(tillToTill(CashTransferStatus.IN_TRANSIT, USER)));
+        when(this.command.json()).thenReturn("{\"note\":\"Sent to the wrong till\"}");
+
+        this.underTest.cancel(CashTransferKind.ENTITY_TILL_TRANSFER, TRANSFER, this.command);
+
+        verifyNoInteractions(this.tillDayGuard);
     }
 
     @Test
