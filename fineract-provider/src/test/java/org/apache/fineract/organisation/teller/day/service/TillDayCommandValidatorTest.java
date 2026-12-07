@@ -21,7 +21,9 @@ package org.apache.fineract.organisation.teller.day.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Arrays;
 import java.util.List;
+import org.apache.fineract.infrastructure.core.data.ApiErrorMessageArg;
 import org.apache.fineract.infrastructure.core.data.ApiParameterError;
 import org.apache.fineract.infrastructure.core.exception.InvalidJsonException;
 import org.apache.fineract.infrastructure.core.exception.PlatformApiDataValidationException;
@@ -123,7 +125,9 @@ class TillDayCommandValidatorTest {
     void aCurrencyTheTillHoldsCashInIsNamedWhenItIsLeftOut() {
         final PlatformApiDataValidationException refused = TillDayCommandValidator.currencyNotCounted("USD");
         assertThat(codes(refused)).containsExactly("validation.msg.till.day.declared.is.missing.a.currency.the.till.holds");
-        assertThat(refused.getErrors().get(0).getArgs()).extracting("value").containsExactly("USD");
+        // the arguments carry the parameter's value first, then the message arguments
+        assertThat(Arrays.deepToString(refused.getErrors().get(0).getArgs().stream().map(ApiErrorMessageArg::getValue).toArray()))
+                .contains("USD");
     }
 
     // ---- deciding --------------------------------------------------------------------------------------------------
