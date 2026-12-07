@@ -221,7 +221,8 @@ public class StandingInstructionReadPlatformServiceImpl implements StandingInstr
         final Collection<EnumOptionData> statusOptions = Arrays.asList(standingInstructionStatus(StandingInstructionStatus.ACTIVE),
                 standingInstructionStatus(StandingInstructionStatus.DISABLED));
         final Collection<EnumOptionData> instructionTypeOptions = Arrays.asList(standingInstructionType(StandingInstructionType.FIXED),
-                standingInstructionType(StandingInstructionType.DUES));
+                standingInstructionType(StandingInstructionType.DUES), standingInstructionType(StandingInstructionType.SWEEP),
+                standingInstructionType(StandingInstructionType.TOP_UP));
         final Collection<EnumOptionData> priorityOptions = Arrays.asList(standingInstructionPriority(StandingInstructionPriority.URGENT),
                 standingInstructionPriority(StandingInstructionPriority.HIGH),
                 standingInstructionPriority(StandingInstructionPriority.MEDIUM),
