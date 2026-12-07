@@ -32,6 +32,7 @@ import org.apache.fineract.infrastructure.codes.domain.CodeValue;
 import org.apache.fineract.infrastructure.configuration.api.GlobalConfigurationConstants;
 import org.apache.fineract.infrastructure.configuration.data.GlobalConfigurationPropertyData;
 import org.apache.fineract.infrastructure.configuration.service.ConfigurationReadPlatformService;
+import org.apache.fineract.portfolio.account.checkdigit.AccountNumberCheckDigit;
 import org.apache.fineract.portfolio.client.domain.Client;
 import org.apache.fineract.portfolio.client.domain.ClientRepository;
 import org.apache.fineract.portfolio.group.domain.Group;
@@ -67,6 +68,7 @@ public class AccountNumberGenerator implements AccountNumberGeneratorService {
     private final LoanRepository loanRepository;
     private final SavingsAccountRepository savingsAccountRepository;
     private final WorkingCapitalLoanRepository workingCapitalLoanRepository;
+    private final AccountNumberCheckDigit accountNumberCheckDigit;
 
     public String generate(Client client, AccountNumberFormat accountNumberFormat) {
         Map<String, String> propertyMap = new HashMap<>();
@@ -199,6 +201,9 @@ public class AccountNumberGenerator implements AccountNumberGeneratorService {
 
             accountNumber = StringUtils.overlay(accountNumber, prefix, 0, 0);
         }
+
+        // before the conflict check below, so that a random number is compared as it will be stored
+        accountNumber = this.accountNumberCheckDigit.appendIfEnabled(accountNumber);
 
         if (randomAccountNumber.isEnabled()) { // calling the main function itself until new randomNo.
             Boolean randomNumberConflict = checkAccountNumberConflict(propertyMap, accountNumberFormat, accountNumber);
