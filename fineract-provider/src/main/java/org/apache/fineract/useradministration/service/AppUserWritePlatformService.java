@@ -30,4 +30,10 @@ public interface AppUserWritePlatformService {
     CommandProcessingResult updateUser(Long userId, JsonCommand command);
 
     CommandProcessingResult deleteUser(Long userId);
+
+    /**
+     * Unlocks an account that the login-retry lockout locked, and clears its failed login count. Changes nothing, and
+     * reports no change, for an account that is neither locked nor carrying failed attempts.
+     */
+    CommandProcessingResult unlockUser(Long userId);
 }

@@ -20,6 +20,7 @@ package org.apache.fineract.useradministration.service;
 
 import jakarta.persistence.PersistenceException;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -316,6 +317,40 @@ public class AppUserWritePlatformServiceJpaRepositoryImpl implements AppUserWrit
         return new CommandProcessingResultBuilder() //
                 .withEntityId(userId) //
                 .withOfficeId(user.getOffice().getId()) //
+                .build();
+    }
+
+    /**
+     * The account is read only to answer 404 for a missing or deleted one and to report what the unlock changed; the
+     * change itself is a targeted statement (see {@link AppUserRepository#unlock}). The user caches are evicted because
+     * the cached principal still carries the lock, and Spring Security checks the lock before the password.
+     */
+    @Override
+    @Transactional
+    @Caching(evict = { @CacheEvict(value = "users", allEntries = true), @CacheEvict(value = "usersByUsername", allEntries = true) })
+    public CommandProcessingResult unlockUser(final Long userId) {
+        this.context.authenticatedUser(new CommandWrapperBuilder().unlockUser(userId).build());
+
+        final AppUser user = this.appUserRepository.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        if (user.isDeleted()) {
+            throw new UserNotFoundException(userId);
+        }
+
+        final Map<String, Object> changes = new LinkedHashMap<>(2);
+        if (!user.isAccountNonLocked()) {
+            changes.put("locked", false);
+        }
+        if (user.getFailedLoginAttempts() > 0) {
+            changes.put("failedLoginAttempts", 0);
+        }
+        if (!changes.isEmpty()) {
+            this.appUserRepository.unlock(userId);
+        }
+
+        return new CommandProcessingResultBuilder() //
+                .withEntityId(userId) //
+                .withOfficeId(user.getOffice().getId()) //
+                .with(changes) //
                 .build();
     }
 

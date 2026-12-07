@@ -20,6 +20,7 @@ package org.apache.fineract.useradministration.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -52,6 +53,7 @@ import org.apache.fineract.useradministration.domain.AppUserRepository;
 import org.apache.fineract.useradministration.domain.RoleRepository;
 import org.apache.fineract.useradministration.domain.UserDomainService;
 import org.apache.fineract.useradministration.exception.PasswordPreviouslyUsedException;
+import org.apache.fineract.useradministration.exception.UserNotFoundException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -204,5 +206,70 @@ public class AppUserWritePlatformServiceJpaRepositoryImplTest {
 
         verify(platformPasswordEncoder, never()).matches(any(), any());
         verify(appUserRepository).saveAndFlush(user);
+    }
+
+    @Test
+    void unlockUserUnlocksALockedAccountAndReportsWhatChanged() {
+        Office office = mock(Office.class);
+        when(office.getId()).thenReturn(7L);
+        when(user.getOffice()).thenReturn(office);
+        when(user.isDeleted()).thenReturn(false);
+        when(user.isAccountNonLocked()).thenReturn(false);
+        when(user.getFailedLoginAttempts()).thenReturn(5);
+
+        CommandProcessingResult result = underTest.unlockUser(USER_ID);
+
+        verify(appUserRepository).unlock(USER_ID);
+        assertEquals(USER_ID, result.getResourceId());
+        assertEquals(7L, result.getOfficeId());
+        assertEquals(Map.of("locked", false, "failedLoginAttempts", 0), result.getChanges());
+    }
+
+    @Test
+    void unlockUserClearsFailedAttemptsOfAnAccountThatIsNotLockedYet() {
+        Office office = mock(Office.class);
+        when(office.getId()).thenReturn(7L);
+        when(user.getOffice()).thenReturn(office);
+        when(user.isAccountNonLocked()).thenReturn(true);
+        when(user.getFailedLoginAttempts()).thenReturn(4);
+
+        CommandProcessingResult result = underTest.unlockUser(USER_ID);
+
+        verify(appUserRepository).unlock(USER_ID);
+        assertEquals(Map.of("failedLoginAttempts", 0), result.getChanges());
+    }
+
+    @Test
+    void unlockUserChangesNothingForAnAccountThatIsNotLocked() {
+        Office office = mock(Office.class);
+        when(office.getId()).thenReturn(7L);
+        when(user.getOffice()).thenReturn(office);
+        when(user.isAccountNonLocked()).thenReturn(true);
+        when(user.getFailedLoginAttempts()).thenReturn(0);
+
+        CommandProcessingResult result = underTest.unlockUser(USER_ID);
+
+        verify(appUserRepository, never()).unlock(USER_ID);
+        assertEquals(USER_ID, result.getResourceId());
+        assertTrue(result.getChanges() == null || result.getChanges().isEmpty());
+    }
+
+    @Test
+    void unlockUserNeverUnlocksADeletedAccount() {
+        // deleting an account also marks it not-unlocked, and it must stay unable to sign in
+        when(user.isDeleted()).thenReturn(true);
+
+        assertThrows(UserNotFoundException.class, () -> underTest.unlockUser(USER_ID));
+
+        verify(appUserRepository, never()).unlock(USER_ID);
+    }
+
+    @Test
+    void unlockUserAnswersNotFoundForAnUnknownAccount() {
+        when(appUserRepository.findById(USER_ID)).thenReturn(Optional.empty());
+
+        assertThrows(UserNotFoundException.class, () -> underTest.unlockUser(USER_ID));
+
+        verify(appUserRepository, never()).unlock(USER_ID);
     }
 }

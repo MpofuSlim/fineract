@@ -119,9 +119,11 @@ public class AppUserReadPlatformServiceImpl implements AppUserReadPlatformServic
             linkedStaff = null;
         }
 
-        AppUserData retUser = AppUserData.instance(user.getId(), user.getUsername(), user.getEmail(), user.getOffice().getId(),
-                user.getOffice().getName(), user.getFirstname(), user.getLastname(), availableRoles, selectedUserRoles, linkedStaff,
-                user.getPasswordNeverExpires());
+        AppUserData retUser = AppUserData
+                .instance(user.getId(), user.getUsername(), user.getEmail(), user.getOffice().getId(), user.getOffice().getName(),
+                        user.getFirstname(), user.getLastname(), availableRoles, selectedUserRoles, linkedStaff,
+                        user.getPasswordNeverExpires())
+                .withLoginSecurity(user.isLoginRetryLimitEnabled(), !user.isAccountNonLocked(), user.getFailedLoginAttempts());
 
         return retUser;
     }
@@ -157,11 +159,13 @@ public class AppUserReadPlatformServiceImpl implements AppUserReadPlatformServic
                 linkedStaff = null;
             }
             return AppUserData.instance(id, username, email, officeId, officeName, firstname, lastname, null, selectedRoles, linkedStaff,
-                    passwordNeverExpire);
+                    passwordNeverExpire).withLoginSecurity(rs.getBoolean("loginRetriesEnabled"), !rs.getBoolean("nonLocked"),
+                            rs.getInt("failedLoginAttempts"));
         }
 
         public String schema() {
             return " u.id as id, u.username as username, u.firstname as firstname, u.lastname as lastname, u.email as email, u.password_never_expires as passwordNeverExpires, "
+                    + " u.is_login_retries_enabled as loginRetriesEnabled, u.nonlocked as nonLocked, u.failed_login_attempts as failedLoginAttempts, "
                     + " u.office_id as officeId, o.name as officeName, u.staff_id as staffId from m_appuser u "
                     + " join m_office o on o.id = u.office_id where o.hierarchy like ? and u.is_deleted=false order by u.username";
         }

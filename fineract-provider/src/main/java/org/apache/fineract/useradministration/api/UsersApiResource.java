@@ -76,7 +76,8 @@ public class UsersApiResource {
      * The set of parameters that are supported in response for {@link AppUserData}.
      */
     private static final Set<String> RESPONSE_DATA_PARAMETERS = new HashSet<>(Arrays.asList("id", "officeId", "officeName", "username",
-            "firstname", "lastname", "email", "allowedOffices", "availableRoles", "selectedRoles", "staff"));
+            "firstname", "lastname", "email", "allowedOffices", "availableRoles", "selectedRoles", "staff", "passwordNeverExpires",
+            "isLoginRetriesEnabled", "locked", "failedLoginAttempts"));
 
     private static final String RESOURCE_NAME_FOR_PERMISSIONS = "USER";
 
@@ -204,6 +205,25 @@ public class UsersApiResource {
         final CommandWrapper commandRequest = new CommandWrapperBuilder() //
                 .changeUserPassword(userId) //
                 .withJson(apiRequestBodyAsJson) //
+                .build();
+
+        final CommandProcessingResult result = this.commandsSourceWritePlatformService.logCommandSource(commandRequest);
+
+        return this.toApiJsonSerializer.serialize(result);
+    }
+
+    @POST
+    @Path("{userId}/unlock")
+    @Operation(summary = "Unlock a User", operationId = "unlockUser", tags = {
+            "Users" }, description = "Unlocks an account that was locked after too many wrong passwords, and clears its failed login count. "
+                    + "Needs the UNLOCK_USER permission. Takes no body. Unlocking an account that is not locked changes nothing and returns no changes.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = UsersApiResourceSwagger.PostUsersUserIdUnlockResponse.class))) })
+    @Produces({ MediaType.APPLICATION_JSON })
+    public String unlock(@PathParam("userId") @Parameter(description = "userId") final Long userId) {
+
+        final CommandWrapper commandRequest = new CommandWrapperBuilder() //
+                .unlockUser(userId) //
                 .build();
 
         final CommandProcessingResult result = this.commandsSourceWritePlatformService.logCommandSource(commandRequest);
