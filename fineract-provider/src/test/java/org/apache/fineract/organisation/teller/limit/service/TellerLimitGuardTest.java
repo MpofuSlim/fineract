@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -43,6 +44,9 @@ import org.apache.fineract.organisation.teller.limit.exception.TellerTransaction
 import org.apache.fineract.organisation.teller.limit.service.TellerLimitStore.CashierFacts;
 import org.apache.fineract.organisation.teller.limit.service.TellerLimitStore.CommandFacts;
 import org.apache.fineract.organisation.teller.limit.service.TellerLimitStore.Limits;
+import org.apache.fineract.organisation.teller.transfer.exception.CashTransferStateException;
+import org.apache.fineract.organisation.teller.transfer.service.CashTransferStore;
+import org.apache.fineract.organisation.teller.transfer.service.VaultCashGuard;
 import org.apache.fineract.portfolio.paymentdetail.domain.PaymentDetail;
 import org.apache.fineract.portfolio.paymenttype.domain.PaymentType;
 import org.apache.fineract.useradministration.domain.AppUser;
@@ -71,6 +75,8 @@ class TellerLimitGuardTest {
     private PlatformSecurityContext context;
     private TellerLimitStore store;
     private TellerCashPositionReader positionReader;
+    private CashTransferStore transferStore;
+    private VaultCashGuard vaultCashGuard;
     private TellerLimitGuard underTest;
 
     @BeforeEach
@@ -95,8 +101,11 @@ class TellerLimitGuardTest {
         this.positionReader = mock(TellerCashPositionReader.class);
         final TellerLimitApprovalValidity validity = mock(TellerLimitApprovalValidity.class);
         when(validity.minutes()).thenReturn(30L);
+        this.transferStore = mock(CashTransferStore.class);
+        when(this.transferStore.inTransitToTill(anyLong(), any())).thenReturn(BigDecimal.ZERO);
+        this.vaultCashGuard = mock(VaultCashGuard.class);
         this.underTest = new TellerLimitGuard(mock(BusinessEventNotifierService.class), this.context, new FineractRequestContextHolder(),
-                this.store, this.positionReader, validity);
+                this.store, this.positionReader, validity, this.transferStore, this.vaultCashGuard);
     }
 
     @AfterEach
@@ -207,14 +216,14 @@ class TellerLimitGuardTest {
     void anAllocationThatKeepsTheTillWithinItsCashLimitGoesThrough() {
         when(this.positionReader.netCash(CASHIER, "USD")).thenReturn(new BigDecimal("30000"));
 
-        assertThatCode(() -> this.underTest.checkCashLimitOnAllocation(CASHIER, "USD", new BigDecimal("20000"))).doesNotThrowAnyException();
+        assertThatCode(() -> this.underTest.checkAllocation(CASHIER, "USD", new BigDecimal("20000"))).doesNotThrowAnyException();
     }
 
     @Test
     void anAllocationThatWouldTakeTheTillPastItsCashLimitIsRefused() {
         when(this.positionReader.netCash(CASHIER, "USD")).thenReturn(new BigDecimal("30000"));
 
-        assertThatThrownBy(() -> this.underTest.checkCashLimitOnAllocation(CASHIER, "USD", new BigDecimal("20000.01")))
+        assertThatThrownBy(() -> this.underTest.checkAllocation(CASHIER, "USD", new BigDecimal("20000.01")))
                 .isInstanceOf(TellerCashLimitExceededException.class).hasMessageContaining("50000.01 USD")
                 .hasMessageContaining("limit of 50000");
     }
@@ -222,14 +231,57 @@ class TellerLimitGuardTest {
     @Test
     void anAllocationIsNotLimitedWhereThereIsNoCashLimit() {
         when(this.store.limitsOf(TELLER, "USD")).thenReturn(Optional.of(new Limits(null, LIMIT)));
-        assertThatCode(() -> this.underTest.checkCashLimitOnAllocation(CASHIER, "USD", new BigDecimal("900000"))).doesNotThrowAnyException();
+        assertThatCode(() -> this.underTest.checkAllocation(CASHIER, "USD", new BigDecimal("900000"))).doesNotThrowAnyException();
 
         when(this.store.lockCashier(99L)).thenReturn(Optional.empty());
-        assertThatCode(() -> this.underTest.checkCashLimitOnAllocation(99L, "USD", new BigDecimal("900000"))).doesNotThrowAnyException();
+        assertThatCode(() -> this.underTest.checkAllocation(99L, "USD", new BigDecimal("900000"))).doesNotThrowAnyException();
         // a request with its currency or amount missing is the allocation's own validation to refuse
-        assertThatCode(() -> this.underTest.checkCashLimitOnAllocation(CASHIER, null, new BigDecimal("1"))).doesNotThrowAnyException();
-        assertThatCode(() -> this.underTest.checkCashLimitOnAllocation(CASHIER, "USD", null)).doesNotThrowAnyException();
+        assertThatCode(() -> this.underTest.checkAllocation(CASHIER, null, new BigDecimal("1"))).doesNotThrowAnyException();
+        assertThatCode(() -> this.underTest.checkAllocation(CASHIER, "USD", null)).doesNotThrowAnyException();
         verifyNoInteractions(this.positionReader);
+    }
+
+    @Test
+    void cashAnotherTillHasSentAndThisOneHasNotYetReceivedCountsTowardsItsCashLimit() {
+        when(this.positionReader.netCash(CASHIER, "USD")).thenReturn(new BigDecimal("30000"));
+        when(this.transferStore.inTransitToTill(CASHIER, "USD")).thenReturn(new BigDecimal("15000"));
+
+        assertThatCode(() -> this.underTest.checkAllocation(CASHIER, "USD", new BigDecimal("5000"))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> this.underTest.checkAllocation(CASHIER, "USD", new BigDecimal("5000.01")))
+                .isInstanceOf(TellerCashLimitExceededException.class).hasMessageContaining("50000.01 USD");
+    }
+
+    @Test
+    void theVaultIsAskedWhetherItCoversTheAllocationAfterTheTillsOwnLimit() {
+        when(this.positionReader.netCash(CASHIER, "USD")).thenReturn(new BigDecimal("30000"));
+
+        this.underTest.checkAllocation(CASHIER, "USD", new BigDecimal("1000"));
+        // the till's office is the vault's
+        verify(this.vaultCashGuard).checkVaultCoversAllocation(2L, "USD", new BigDecimal("1000"));
+
+        // a till with no cash limit is still an allocation out of the vault
+        when(this.store.limitsOf(TELLER, "USD")).thenReturn(Optional.empty());
+        this.underTest.checkAllocation(CASHIER, "USD", new BigDecimal("700"));
+        verify(this.vaultCashGuard).checkVaultCoversAllocation(2L, "USD", new BigDecimal("700"));
+    }
+
+    @Test
+    void anAllocationTheVaultCannotCoverIsRefused() {
+        when(this.positionReader.netCash(CASHIER, "USD")).thenReturn(BigDecimal.ZERO);
+        doThrow(CashTransferStateException.insufficientCash("vault", "USD", new BigDecimal("400"), new BigDecimal("1000")))
+                .when(this.vaultCashGuard).checkVaultCoversAllocation(2L, "USD", new BigDecimal("1000"));
+
+        assertThatThrownBy(() -> this.underTest.checkAllocation(CASHIER, "USD", new BigDecimal("1000")))
+                .isInstanceOf(CashTransferStateException.class).hasMessageContaining("The vault holds 400 USD");
+    }
+
+    @Test
+    void anAllocationRefusedOnTheTillsLimitNeverReachesTheVault() {
+        when(this.positionReader.netCash(CASHIER, "USD")).thenReturn(new BigDecimal("50000"));
+
+        assertThatThrownBy(() -> this.underTest.checkAllocation(CASHIER, "USD", new BigDecimal("1")))
+                .isInstanceOf(TellerCashLimitExceededException.class);
+        verifyNoInteractions(this.vaultCashGuard);
     }
 
     // ---- stand-ins -------------------------------------------------------------------------------------------------

@@ -3117,6 +3117,42 @@ public class CommandWrapperBuilder {
         return this;
     }
 
+    /**
+     * Replaces the cash limits of an office's vault. Permission UPDATECASHLIMITS_VAULT.
+     */
+    public CommandWrapperBuilder updateVaultCashLimits(final Long officeId) {
+        this.actionName = "UPDATECASHLIMITS";
+        this.entityName = "VAULT";
+        this.entityId = officeId;
+        this.href = "/vaults/" + officeId + "/limits";
+        return this;
+    }
+
+    /**
+     * Sends cash from one place to another. The entity is TILLTRANSFER for a transfer between tills and VAULTTRANSFER
+     * for one between vaults or between a vault and a bank account, so the two are separate permissions
+     * (DISPATCH_TILLTRANSFER, DISPATCH_VAULTTRANSFER).
+     */
+    public CommandWrapperBuilder dispatchCashTransfer(final String entity) {
+        this.actionName = "DISPATCH";
+        this.entityName = entity;
+        this.href = "/cashtransfers";
+        return this;
+    }
+
+    /**
+     * What happens next to a cash transfer in transit: receive or cancel, each its own permission on TILLTRANSFER or
+     * VAULTTRANSFER.
+     */
+    public CommandWrapperBuilder cashTransferCommand(final String entity, final Long transferId, final String action,
+            final String commandParam) {
+        this.actionName = action;
+        this.entityName = entity;
+        this.entityId = transferId;
+        this.href = "/cashtransfers/" + transferId + "?command=" + commandParam;
+        return this;
+    }
+
     public CommandWrapperBuilder deleteRole(Long roleId) {
         this.actionName = ACTION_DELETE;
         this.entityName = ENTITY_ROLE;

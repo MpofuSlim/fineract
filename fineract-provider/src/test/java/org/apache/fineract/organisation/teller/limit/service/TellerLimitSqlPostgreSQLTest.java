@@ -49,6 +49,7 @@ import org.apache.fineract.organisation.teller.limit.service.TellerLimitStore.Ac
 import org.apache.fineract.organisation.teller.limit.service.TellerLimitStore.CashierFacts;
 import org.apache.fineract.organisation.teller.limit.service.TellerLimitStore.CommandFacts;
 import org.apache.fineract.organisation.teller.limit.service.TellerLimitStore.Limits;
+import org.apache.fineract.organisation.teller.transfer.service.CashTransferStore;
 import org.apache.fineract.useradministration.domain.AppUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -375,8 +376,8 @@ class TellerLimitSqlPostgreSQLTest {
         final DatabaseSpecificSQLGenerator sqlGenerator = new DatabaseSpecificSQLGenerator(resolver, mock(RoutingDataSource.class));
         final TellerLimitApprovalValidity validity = mock(TellerLimitApprovalValidity.class);
         when(validity.minutes()).thenReturn(30L);
-        return new TellerLimitReadPlatformServiceImpl(context, this.store, mock(TellerCashPositionReader.class), validity, this.jdbc,
-                new PaginationHelper(sqlGenerator, resolver), sqlGenerator) {
+        return new TellerLimitReadPlatformServiceImpl(context, this.store, mock(TellerCashPositionReader.class), validity,
+                mock(CashTransferStore.class), this.jdbc, new PaginationHelper(sqlGenerator, resolver), sqlGenerator) {
 
             @Override
             OffsetDateTime now() {

@@ -37,4 +37,8 @@ public class TellerCashPositionData implements Serializable {
     /** How far the till is over its cash limit; zero when it is within it or has none. */
     private final BigDecimal overCashLimitBy;
     private final BigDecimal transactionLimit;
+    /** Sent to this till by another and not yet received: not in the drawer, and not in netCash. */
+    private final BigDecimal inTransitIn;
+    /** Sent from this till to another and not yet received: out of the drawer, and already out of netCash. */
+    private final BigDecimal inTransitOut;
 }
