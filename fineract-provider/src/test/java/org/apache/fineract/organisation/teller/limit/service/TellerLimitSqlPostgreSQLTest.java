@@ -146,6 +146,9 @@ class TellerLimitSqlPostgreSQLTest {
         assertThat(this.store.findCashier(4L, CASHIER)).isEmpty();
         assertThat(this.store.lockCashier(CASHIER)).contains(TILL);
         assertThat(this.store.lockCashier(99L)).isEmpty();
+        // a till's own lock, taken before its limits are replaced; a till that does not exist is nothing to lock
+        this.store.lockTeller(TELLER);
+        this.store.lockTeller(99L);
     }
 
     @Test

@@ -68,6 +68,8 @@ public class TellerLimitWritePlatformServiceImpl implements TellerLimitWritePlat
         final TellerFacts teller = this.store.findTeller(tellerId, user.getOffice().getHierarchy())
                 .orElseThrow(() -> new TellerNotFoundException(tellerId));
 
+        // one request at a time for this till: what it had is read, and what it gets is written, under its lock
+        this.store.lockTeller(tellerId);
         final List<TellerCashLimitData> before = this.store.limits(tellerId);
         final OffsetDateTime now = DateUtils.getAuditOffsetDateTime();
         final List<String> kept = requested.stream().map(LimitRequest::currencyCode).toList();
