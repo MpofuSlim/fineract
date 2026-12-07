@@ -260,4 +260,5 @@
     <include file="parts/0239_innbucks_office_transaction_currency_multiplesof.xml" relativeToChangelogFile="true" />
     <include file="parts/0240_innbucks_read_shareaccount_permission.xml" relativeToChangelogFile="true" />
     <include file="parts/0241_innbucks_unlock_user_permission.xml" relativeToChangelogFile="true" />
+    <include file="parts/0242_innbucks_loan_block.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

@@ -1403,6 +1403,20 @@ public class CommandWrapperBuilder {
         return this;
     }
 
+    /**
+     * A block or unblock of a loan account's debits, credits or both. The action is one of ACTION_BLOCK,
+     * ACTION_UNBLOCK, ACTION_BLOCKDEBIT, ACTION_UNBLOCKDEBIT, ACTION_BLOCKCREDIT and ACTION_UNBLOCKCREDIT, each its own
+     * permission on LOAN (BLOCK_LOAN, UNBLOCKDEBIT_LOAN, ...), as for savings accounts.
+     */
+    public CommandWrapperBuilder loanBlockCommand(final Long loanId, final String action, final String commandParam) {
+        this.actionName = action;
+        this.entityName = ENTITY_LOAN;
+        this.entityId = loanId;
+        this.loanId = loanId;
+        this.href = "/loans/" + loanId + "/blocks?command=" + commandParam;
+        return this;
+    }
+
     public CommandWrapperBuilder markAsFraud(final Long loanId) {
         this.actionName = ACTION_SETFRAUD;
         this.entityName = ENTITY_LOAN;
