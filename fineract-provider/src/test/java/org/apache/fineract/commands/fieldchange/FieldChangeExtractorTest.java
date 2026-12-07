@@ -86,6 +86,14 @@ class FieldChangeExtractorTest {
     }
 
     @Test
+    void twoValuesThatPrintAlikeAreStillRecordedAsAChange() {
+        final ObjectChangeSet changeSet = changeSet(2L, direct("window", "time_window", new Object(), new Object()));
+
+        assertThat(FieldChangeExtractor.extract("Holiday", changeSet, x -> null))
+                .containsExactly(new FieldChange("Holiday", "2", "window", "(Object)", "(changed)"));
+    }
+
+    @Test
     void aReferenceToAnotherRecordGivesTheTwoIds() {
         final Object oldStaff = new Object();
         final ObjectChangeSet newStaff = mock(ObjectChangeSet.class);

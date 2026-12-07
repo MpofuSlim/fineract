@@ -21,6 +21,7 @@ package org.apache.fineract.commands.fieldchange;
 import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Set;
+import org.apache.fineract.infrastructure.core.domain.ExternalId;
 
 /**
  * What the field-change record leaves out, hides and trims. Kept in one place because each rule is a decision about
@@ -105,22 +106,30 @@ public final class FieldChangeRules {
     }
 
     /**
-     * @return the value as text, or null for no value. Numbers are written plainly (no exponent), bytes are never
-     *         written, a character PostgreSQL cannot store is dropped, and a long value is cut
+     * @return the value as text, or null for no value. Numbers are written plainly (no exponent), an external id as the
+     *         id itself, bytes are never written, a character PostgreSQL cannot store is dropped, and a long value is
+     *         cut
      */
     public static String render(final Object value) {
         if (value == null) {
             return null;
         }
         final String text;
-        if (value instanceof BigDecimal number) {
+        if (value instanceof ExternalId externalId) {
+            if (externalId.isEmpty()) {
+                return null;
+            }
+            text = externalId.getValue();
+        } else if (value instanceof BigDecimal number) {
             text = number.toPlainString();
         } else if (value instanceof byte[] || value instanceof Byte[]) {
             text = "(binary)";
         } else if (value instanceof Enum<?> constant) {
             text = constant.name();
         } else {
-            text = String.valueOf(value);
+            final String printed = String.valueOf(value);
+            // a value object that does not say what it holds: its kind is all that can be written
+            text = printed.startsWith(value.getClass().getName() + "@") ? "(" + value.getClass().getSimpleName() + ")" : printed;
         }
         final String storable = text.indexOf('\u0000') >= 0 ? text.replace("\u0000", "") : text;
         return storable.length() <= VALUE_MAX_LENGTH ? storable : storable.substring(0, VALUE_MAX_LENGTH - 1) + "…";

@@ -88,7 +88,10 @@ public final class FieldChangeExtractor {
         final String newValue;
         if (record instanceof DirectToFieldChangeRecord direct) {
             oldValue = FieldChangeRules.render(direct.getOldValue());
-            newValue = FieldChangeRules.render(direct.getNewValue());
+            final String rendered = FieldChangeRules.render(direct.getNewValue());
+            // two different values that print alike (a value object with nothing to print) still changed
+            newValue = Objects.equals(oldValue, rendered) && !Objects.equals(direct.getOldValue(), direct.getNewValue()) ? "(changed)"
+                    : rendered;
         } else if (record instanceof ObjectReferenceChangeRecord reference) {
             oldValue = FieldChangeRules.render(reference.getOldValue() == null ? null : idOf.apply(reference.getOldValue()));
             newValue = FieldChangeRules.render(reference.getNewValue() == null ? null : reference.getNewValue().getId());

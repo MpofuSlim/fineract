@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import org.apache.fineract.infrastructure.core.domain.ExternalId;
 import org.junit.jupiter.api.Test;
 
 class FieldChangeRulesTest {
@@ -86,6 +87,11 @@ class FieldChangeRulesTest {
         assertThat(FieldChangeRules.render(LocalDate.of(2026, 12, 7))).isEqualTo("2026-12-07");
         assertThat(FieldChangeRules.render(Thread.State.BLOCKED)).isEqualTo("BLOCKED");
         assertThat(FieldChangeRules.render(new byte[] { 1, 2, 3 })).isEqualTo("(binary)");
+        // an external id is the id, not the object that wraps it
+        assertThat(FieldChangeRules.render(new ExternalId("EXT-1"))).isEqualTo("EXT-1");
+        assertThat(FieldChangeRules.render(ExternalId.empty())).isNull();
+        // a value object that prints nothing of itself is named by its kind, never by its memory address
+        assertThat(FieldChangeRules.render(new Object())).isEqualTo("(Object)");
     }
 
     @Test
