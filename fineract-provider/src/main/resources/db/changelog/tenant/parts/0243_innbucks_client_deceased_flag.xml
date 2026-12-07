@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <property name="current_datetime" value="NOW()"/>
+
+    <!-- Deceased flag on a client (BR comparison row 63). Nothing in Fineract
+         recorded that a customer had died, or stopped their accounts when the
+         bank learned of it. One row is one flag on one client. It is kept
+         after it is removed, so the table is also the history of who flagged
+         a client, when, on what evidence, and who removed the flag and why.
+
+         active_key is 1 while the flag stands and NULL once removed. The
+         unique key on (client_id, active_key) allows any number of removed
+         rows and at most ONE standing flag per client, on PostgreSQL and
+         MySQL alike (a unique key never compares NULLs as equal). It is also
+         the index every new-business check reads. -->
+    <changeSet author="innbucks" id="innbucks-client-deceased-flag-table-postgresql" context="postgresql">
+        <createTable tableName="m_client_deceased_flag">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_client_deceased_flag"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active_key" type="SMALLINT"/>
+            <column name="date_of_death" type="DATE"/>
+            <column name="note" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="flagged_on_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="flagged_on_utc" type="timestamp with time zone">
+                <constraints nullable="false"/>
+            </column>
+            <column name="flagged_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason_for_unflag" type="VARCHAR(500)"/>
+            <column name="unflagged_on_date" type="DATE"/>
+            <column name="unflagged_on_utc" type="timestamp with time zone"/>
+            <column name="unflagged_by" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-client-deceased-flag-table-mysql" context="mysql">
+        <createTable tableName="m_client_deceased_flag">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_client_deceased_flag"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active_key" type="SMALLINT"/>
+            <column name="date_of_death" type="DATE"/>
+            <column name="note" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="flagged_on_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="flagged_on_utc" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="flagged_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason_for_unflag" type="VARCHAR(500)"/>
+            <column name="unflagged_on_date" type="DATE"/>
+            <column name="unflagged_on_utc" type="DATETIME(6)"/>
+            <column name="unflagged_by" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-client-deceased-flag-constraints">
+        <addUniqueConstraint tableName="m_client_deceased_flag" columnNames="client_id, active_key"
+                             constraintName="uk_m_client_deceased_flag_one_active"/>
+        <addForeignKeyConstraint baseColumnNames="client_id" baseTableName="m_client_deceased_flag"
+                                 constraintName="fk_m_client_deceased_flag_client" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_client" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="flagged_by" baseTableName="m_client_deceased_flag"
+                                 constraintName="fk_m_client_deceased_flag_flagged_by" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_appuser" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="unflagged_by" baseTableName="m_client_deceased_flag"
+                                 constraintName="fk_m_client_deceased_flag_unflagged_by" deferrable="false" initiallyDeferred="false"
+                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_appuser" validate="true"/>
+        <createIndex tableName="m_client_deceased_flag" indexName="idx_m_client_deceased_flag_active">
+            <column name="active_key"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- What a flag stopped: one row per account it blocked, so removing the
+         flag undoes exactly that and nothing a person did. account_type 1 is
+         a savings, fixed deposit or recurring deposit account (all rows of
+         m_savings_account); the flag fully blocked it, and prior_sub_status /
+         prior_reason_for_block are what it held before, put back when the
+         flag is removed. account_type 2 is a loan; loan_block_id is the debit
+         block the flag placed on it. account_id has no foreign key because it
+         points at one of two tables. -->
+    <changeSet author="innbucks" id="innbucks-client-deceased-flag-account-table">
+        <createTable tableName="m_client_deceased_flag_account">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_m_client_deceased_flag_account"/>
+            </column>
+            <column name="flag_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_type" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="prior_sub_status" type="SMALLINT"/>
+            <column name="prior_reason_for_block" type="VARCHAR(256)"/>
+            <column name="loan_block_id" type="BIGINT"/>
+        </createTable>
+        <addUniqueConstraint tableName="m_client_deceased_flag_account" columnNames="flag_id, account_type, account_id"
+                             constraintName="uk_m_client_deceased_flag_account"/>
+        <addForeignKeyConstraint baseColumnNames="flag_id" baseTableName="m_client_deceased_flag_account"
+                                 constraintName="fk_m_client_deceased_flag_account_flag" deferrable="false"
+                                 initiallyDeferred="false" onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_client_deceased_flag" validate="true"/>
+        <addForeignKeyConstraint baseColumnNames="loan_block_id" baseTableName="m_client_deceased_flag_account"
+                                 constraintName="fk_m_client_deceased_flag_account_loan_block" deferrable="false"
+                                 initiallyDeferred="false" onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="id"
+                                 referencedTableName="m_loan_block" validate="true"/>
+    </changeSet>
+
+    <!-- One permission per command, so a bank can let a role flag a client
+         and not remove the flag. No role holds any of them until an operator
+         grants it (ALL_FUNCTIONS holders already can). The _CHECKER rows let
+         a bank put a command under maker-checker. -->
+    <changeSet author="innbucks" id="innbucks-client-deceased-permission-FLAGDECEASED_CLIENT">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'FLAGDECEASED_CLIENT'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="FLAGDECEASED_CLIENT"/>
+            <column name="entity_name" value="CLIENT"/>
+            <column name="action_name" value="FLAGDECEASED"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-client-deceased-permission-FLAGDECEASED_CLIENT_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'FLAGDECEASED_CLIENT_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="FLAGDECEASED_CLIENT_CHECKER"/>
+            <column name="entity_name" value="CLIENT"/>
+            <column name="action_name" value="FLAGDECEASED_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-client-deceased-permission-UPDATEDECEASED_CLIENT">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'UPDATEDECEASED_CLIENT'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATEDECEASED_CLIENT"/>
+            <column name="entity_name" value="CLIENT"/>
+            <column name="action_name" value="UPDATEDECEASED"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-client-deceased-permission-UPDATEDECEASED_CLIENT_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'UPDATEDECEASED_CLIENT_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATEDECEASED_CLIENT_CHECKER"/>
+            <column name="entity_name" value="CLIENT"/>
+            <column name="action_name" value="UPDATEDECEASED_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-client-deceased-permission-UNFLAGDECEASED_CLIENT">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'UNFLAGDECEASED_CLIENT'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UNFLAGDECEASED_CLIENT"/>
+            <column name="entity_name" value="CLIENT"/>
+            <column name="action_name" value="UNFLAGDECEASED"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-client-deceased-permission-UNFLAGDECEASED_CLIENT_CHECKER">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'UNFLAGDECEASED_CLIENT_CHECKER'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UNFLAGDECEASED_CLIENT_CHECKER"/>
+            <column name="entity_name" value="CLIENT"/>
+            <column name="action_name" value="UNFLAGDECEASED_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
