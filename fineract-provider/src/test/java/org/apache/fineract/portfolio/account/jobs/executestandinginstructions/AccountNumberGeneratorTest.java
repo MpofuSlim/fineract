@@ -20,6 +20,7 @@ package org.apache.fineract.portfolio.account.jobs.executestandinginstructions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.HashMap;
@@ -30,6 +31,7 @@ import org.apache.fineract.infrastructure.configuration.api.GlobalConfigurationC
 import org.apache.fineract.infrastructure.configuration.data.GlobalConfigurationPropertyData;
 import org.apache.fineract.infrastructure.configuration.service.ConfigurationReadPlatformService;
 import org.apache.fineract.organisation.office.domain.Office;
+import org.apache.fineract.portfolio.account.checkdigit.AccountNumberCheckDigit;
 import org.apache.fineract.portfolio.account.service.AccountNumberGenerator;
 import org.apache.fineract.portfolio.client.domain.Client;
 import org.apache.fineract.portfolio.client.domain.ClientRepository;
@@ -52,6 +54,8 @@ public class AccountNumberGeneratorTest {
     private LoanRepository loanRepo;
     private SavingsAccountRepository savingsRepo;
 
+    private GlobalConfigurationPropertyData checkDigitConfig;
+
     private AccountNumberGenerator generator;
 
     @BeforeEach
@@ -62,7 +66,12 @@ public class AccountNumberGeneratorTest {
         savingsRepo = mock(SavingsAccountRepository.class);
         final WorkingCapitalLoanRepository workingCapitalLoanRepo = mock(WorkingCapitalLoanRepository.class);
 
-        generator = new AccountNumberGenerator(configService, clientRepo, loanRepo, savingsRepo, workingCapitalLoanRepo);
+        generator = new AccountNumberGenerator(configService, clientRepo, loanRepo, savingsRepo, workingCapitalLoanRepo,
+                new AccountNumberCheckDigit(configService));
+
+        checkDigitConfig = mock(GlobalConfigurationPropertyData.class);
+        when(checkDigitConfig.isEnabled()).thenReturn(false);
+        when(configService.retrieveGlobalConfiguration(AccountNumberCheckDigit.CONFIGURATION_NAME)).thenReturn(checkDigitConfig);
 
         GlobalConfigurationPropertyData accountLengthConfig = mock(GlobalConfigurationPropertyData.class);
         when(accountLengthConfig.getValue()).thenReturn(Long.valueOf("9"));
@@ -221,5 +230,58 @@ public class AccountNumberGeneratorTest {
 
         boolean result = generator.checkAccountNumberConflict(props, null, "12345");
         assertThat(result).isFalse();
+    }
+
+    // ---- the check digit -------------------------------------------------------------------------------------------
+
+    @Test
+    public void withTheCheckDigitSettingOnEveryGeneratedNumberEndsInItsCheckDigit() {
+        when(checkDigitConfig.isEnabled()).thenReturn(true);
+        final AccountNumberFormat format = mock(AccountNumberFormat.class);
+        when(format.getPrefixEnum()).thenReturn(null);
+
+        final Office office = mock(Office.class);
+        when(office.getName()).thenReturn("MainOffice");
+        final Client client = mock(Client.class);
+        when(client.getId()).thenReturn(123L);
+        when(client.getOffice()).thenReturn(office);
+        final Loan loan = mock(Loan.class);
+        final LoanProduct loanProduct = mock(LoanProduct.class);
+        when(loan.getId()).thenReturn(132L);
+        when(loan.getOffice()).thenReturn(office);
+        when(loan.loanProduct()).thenReturn(loanProduct);
+        final SavingsAccount savings = mock(SavingsAccount.class);
+        final SavingsProduct savingsProduct = mock(SavingsProduct.class);
+        when(savings.getId()).thenReturn(1L);
+        when(savings.office()).thenReturn(office);
+        when(savings.savingsProduct()).thenReturn(savingsProduct);
+
+        // the number as before, then one digit: 123 and 132, one slip apart, no longer differ by that slip alone
+        assertThat(generator.generate(client, format)).isEqualTo("0000001230");
+        assertThat(generator.generate(loan, format)).isEqualTo("0000001321");
+        assertThat(generator.generate(savings, format)).isEqualTo("0000000018");
+        assertThat(AccountNumberCheckDigit.isValid(generator.generate(client, format))).isTrue();
+    }
+
+    @Test
+    public void aRandomNumberIsCheckedForConflictAsItWillBeStored() {
+        when(checkDigitConfig.isEnabled()).thenReturn(true);
+        final GlobalConfigurationPropertyData random = mock(GlobalConfigurationPropertyData.class);
+        when(random.isEnabled()).thenReturn(true);
+        when(configService.retrieveGlobalConfiguration(GlobalConfigurationConstants.RANDOM_ACCOUNT_NUMBER)).thenReturn(random);
+        final AccountNumberFormat format = mock(AccountNumberFormat.class);
+        when(format.getPrefixEnum()).thenReturn(null);
+        final Office office = mock(Office.class);
+        when(office.getName()).thenReturn("MainOffice");
+        final Client client = mock(Client.class);
+        when(client.getId()).thenReturn(123L);
+        when(client.getOffice()).thenReturn(office);
+
+        final String accountNumber = generator.generate(client, format);
+
+        assertThat(accountNumber).hasSize(10);
+        assertThat(AccountNumberCheckDigit.isValid(accountNumber)).isTrue();
+        // looked up with its check digit: compared without it, a number already taken would never be found
+        verify(clientRepo).getClientByAccountNumber(accountNumber);
     }
 }
