@@ -29,7 +29,8 @@
          command_source_id is the audit entry (m_portfolio_command_source.id).
          It has no foreign key on purpose: a row is written in the middle of
          the command's own transaction, and nothing about the audit table may
-         be a reason for that write to fail or to wait. -->
+         be a reason for that write to fail or to wait. The job that purges
+         old audit entries (off by default) removes their rows here itself. -->
     <changeSet author="innbucks" id="innbucks-command-field-change-table">
         <createTable tableName="m_command_field_change">
             <column autoIncrement="true" name="id" type="BIGINT">
