@@ -58,7 +58,8 @@ import org.mockito.InOrder;
 import org.springframework.dao.DuplicateKeyException;
 
 /**
- * Which blocks a command places and lifts, and what it refuses. The SQL itself is covered by LoanBlockSqlPostgreSQLTest.
+ * Which blocks a command places and lifts, and what it refuses. The SQL itself is covered by
+ * LoanBlockSqlPostgreSQLTest.
  */
 class LoanBlockWritePlatformServiceImplTest {
 
@@ -210,6 +211,7 @@ class LoanBlockWritePlatformServiceImplTest {
                 .isInstanceOf(LoanBlockStateException.class).hasMessageContaining("closed, rejected or withdrawn");
         verify(this.store, never()).insert(anyLong(), any(), anyBoolean(), any(), any(), any(), any());
 
+        standing(List.of(new StandingBlock(1L, LoanBlockSide.DEBIT, false)), List.of());
         this.underTest.apply(LoanBlockCommandType.UNBLOCK_DEBIT, LOAN, this.command);
         verify(this.store).release(eq(1L), eq(REASON), eq(TODAY), any(), eq(USER));
     }
@@ -247,6 +249,6 @@ class LoanBlockWritePlatformServiceImplTest {
 
     /** The standing blocks the service reads before it acts, and the ones it reads back for its answer. */
     private void standing(final List<StandingBlock> before, final List<StandingBlock> after) {
-        when(this.store.standingBlocks(LOAN)).thenReturn(before, after);
+        when(this.store.standingBlocks(LOAN)).thenReturn(before).thenReturn(after);
     }
 }

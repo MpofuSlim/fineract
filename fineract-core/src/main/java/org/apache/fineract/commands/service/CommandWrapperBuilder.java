@@ -1404,9 +1404,9 @@ public class CommandWrapperBuilder {
     }
 
     /**
-     * A block or unblock of a loan account's debits, credits or both. The action is one of ACTION_BLOCK, ACTION_UNBLOCK,
-     * ACTION_BLOCKDEBIT, ACTION_UNBLOCKDEBIT, ACTION_BLOCKCREDIT and ACTION_UNBLOCKCREDIT, each its own permission on
-     * LOAN (BLOCK_LOAN, UNBLOCKDEBIT_LOAN, ...), as for savings accounts.
+     * A block or unblock of a loan account's debits, credits or both. The action is one of ACTION_BLOCK,
+     * ACTION_UNBLOCK, ACTION_BLOCKDEBIT, ACTION_UNBLOCKDEBIT, ACTION_BLOCKCREDIT and ACTION_UNBLOCKCREDIT, each its own
+     * permission on LOAN (BLOCK_LOAN, UNBLOCKDEBIT_LOAN, ...), as for savings accounts.
      */
     public CommandWrapperBuilder loanBlockCommand(final Long loanId, final String action, final String commandParam) {
         this.actionName = action;

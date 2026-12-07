@@ -68,7 +68,8 @@ public class LoanBlockWritePlatformServiceImpl implements LoanBlockWritePlatform
                 : unblock(type, standing, reason, today, now, user.getId());
         if (!changed) {
             final String what = describe(type.getSides());
-            throw type.isBlocking() ? LoanBlockStateException.alreadyBlocked(loanId, what) : LoanBlockStateException.notBlocked(loanId, what);
+            throw type.isBlocking() ? LoanBlockStateException.alreadyBlocked(loanId, what)
+                    : LoanBlockStateException.notBlocked(loanId, what);
         }
 
         return new CommandProcessingResultBuilder() //
@@ -113,8 +114,8 @@ public class LoanBlockWritePlatformServiceImpl implements LoanBlockWritePlatform
     }
 
     /** Lifts each side the command names that is blocked, whoever or whatever blocked it. */
-    private boolean unblock(final LoanBlockCommandType type, final List<StandingBlock> standing, final String reason,
-            final LocalDate today, final OffsetDateTime now, final Long userId) {
+    private boolean unblock(final LoanBlockCommandType type, final List<StandingBlock> standing, final String reason, final LocalDate today,
+            final OffsetDateTime now, final Long userId) {
         boolean changed = false;
         for (final LoanBlockSide side : type.getSides()) {
             final StandingBlock current = find(standing, side);

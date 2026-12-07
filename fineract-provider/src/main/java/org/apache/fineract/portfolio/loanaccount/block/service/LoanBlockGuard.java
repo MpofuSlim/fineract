@@ -79,7 +79,8 @@ public class LoanBlockGuard {
     }
 
     private <T extends LoanBusinessEvent> void debit(final Class<T> eventType) {
-        this.businessEventNotifierService.addPreBusinessEventListener(eventType, event -> refuseIfBlocked(event.get(), LoanBlockSide.DEBIT));
+        this.businessEventNotifierService.addPreBusinessEventListener(eventType,
+                event -> refuseIfBlocked(event.get(), LoanBlockSide.DEBIT));
     }
 
     private <T extends LoanBusinessEvent> void credit(final Class<T> eventType) {

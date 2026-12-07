@@ -239,7 +239,9 @@ class LoanBlockSqlPostgreSQLTest {
         overdueSince(34, cutoff.minusDays(200)); // closed: never
         clientLoan(35, 300, 15, BRANCH);
         overdueSince(35, cutoff.minusDays(30));
-        this.store.insert(35L, LoanBlockSide.DEBIT, false, "Fraud investigation", TODAY.minusDays(5), NOW, USER); // a person's block
+        this.store.insert(35L, LoanBlockSide.DEBIT, false, "Fraud investigation", TODAY.minusDays(5), NOW, USER); // a
+                                                                                                                  // person's
+                                                                                                                  // block
         clientLoan(36, 300, 16, BRANCH);
         overdueSince(36, cutoff.minusDays(5));
         this.store.insert(36L, LoanBlockSide.CREDIT, false, "Estate claim", TODAY, NOW, USER); // the other side only
@@ -265,8 +267,8 @@ class LoanBlockSqlPostgreSQLTest {
         // and 35's arrears are cleared too: the rule must leave the person's block alone
         this.jdbc.update("delete from m_loan_arrears_aging where loan_id = 35");
 
-        final int released = this.store.releaseAutomaticBlocksNoLongerDue(cutoff, "No longer in arrears beyond the limit", TODAY.plusDays(1),
-                NOW.plusDays(1));
+        final int released = this.store.releaseAutomaticBlocksNoLongerDue(cutoff, "No longer in arrears beyond the limit",
+                TODAY.plusDays(1), NOW.plusDays(1));
 
         assertThat(released).isEqualTo(3);
         assertThat(automaticDebitBlocks()).isEmpty();
@@ -360,14 +362,14 @@ class LoanBlockSqlPostgreSQLTest {
         assertThat(LoanBlockReadPlatformServiceImpl.pageSize(100000)).isEqualTo(200);
     }
 
-    // ---- fixtures ----------------------------------------------------------------------------------------------------
+    // ---- fixtures
+    // ----------------------------------------------------------------------------------------------------
 
     /** A standing block's side and kind, looked up by id so two records can be compared whole. */
     private record StandingBlockOf(LoanBlockSide side, boolean automatic) {
 
         StandingBlock on(final LoanBlockStore store, final long loanId) {
-            final Long id = store.standingBlocks(loanId).stream().filter(block -> block.side() == this.side).findFirst().orElseThrow()
-                    .id();
+            final Long id = store.standingBlocks(loanId).stream().filter(block -> block.side() == this.side).findFirst().orElseThrow().id();
             return new StandingBlock(id, this.side, this.automatic);
         }
     }

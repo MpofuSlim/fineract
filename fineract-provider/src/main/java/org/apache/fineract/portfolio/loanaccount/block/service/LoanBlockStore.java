@@ -67,7 +67,9 @@ public class LoanBlockStore {
     /** What a block command needs to know about its loan. */
     public record LoanFacts(Long loanId, String accountNo, int statusId, Long clientId, Long groupId, Long officeId) {
 
-        /** Closed (600, 601, 602), rejected (500) and withdrawn (400) loans move no money, so there is nothing to block. */
+        /**
+         * Closed (600, 601, 602), rejected (500) and withdrawn (400) loans move no money, so there is nothing to block.
+         */
         public boolean isClosedRejectedOrWithdrawn() {
             return this.statusId == 400 || this.statusId == 500 || (this.statusId >= 600 && this.statusId < 700);
         }
@@ -126,8 +128,8 @@ public class LoanBlockStore {
     }
 
     /**
-     * The arrears rule, placing: a debit block on every active loan overdue since the cutoff date or earlier that has no
-     * standing debit block of any kind. One statement for the whole book.
+     * The arrears rule, placing: a debit block on every active loan overdue since the cutoff date or earlier that has
+     * no standing debit block of any kind. One statement for the whole book.
      *
      * @return the number of loans blocked
      */
@@ -184,7 +186,8 @@ public class LoanBlockStore {
      *            needs in the select to count the whole result
      */
     String standingBlocksListSql(final String calcFoundRows) {
-        return "select " + calcFoundRows + " " + BLOCK_COLUMNS + ", l.account_no as loanAccountNo, c.id as clientId, c.display_name as clientName, "
+        return "select " + calcFoundRows + " " + BLOCK_COLUMNS
+                + ", l.account_no as loanAccountNo, c.id as clientId, c.display_name as clientName, "
                 + "o.id as officeId, o.name as officeName from m_loan_block b join m_loan l on l.id = b.loan_id "
                 + "left join m_client c on c.id = l.client_id left join m_group g on g.id = l.group_id "
                 + "join m_office o on o.id = coalesce(c.office_id, g.office_id)" + BLOCK_USER_JOINS

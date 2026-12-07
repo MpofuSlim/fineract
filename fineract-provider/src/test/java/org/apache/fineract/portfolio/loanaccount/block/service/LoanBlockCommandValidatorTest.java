@@ -34,7 +34,8 @@ class LoanBlockCommandValidatorTest {
 
     @Test
     void aBlockCarriesItsReasonTrimmed() {
-        assertThat(this.underTest.validateAndExtractReason(LoanBlockCommandType.BLOCK_DEBIT, "{\"reasonForBlock\":\"  Court order 44/26 \"}"))
+        assertThat(
+                this.underTest.validateAndExtractReason(LoanBlockCommandType.BLOCK_DEBIT, "{\"reasonForBlock\":\"  Court order 44/26 \"}"))
                 .isEqualTo("Court order 44/26");
     }
 
@@ -72,8 +73,9 @@ class LoanBlockCommandValidatorTest {
 
     @Test
     void nothingButTheReasonIsAccepted() {
-        assertThatThrownBy(() -> this.underTest.validateAndExtractReason(LoanBlockCommandType.BLOCK,
-                "{\"reasonForBlock\":\"x\",\"automatic\":true}")).isInstanceOf(UnsupportedParameterException.class);
+        assertThatThrownBy(
+                () -> this.underTest.validateAndExtractReason(LoanBlockCommandType.BLOCK, "{\"reasonForBlock\":\"x\",\"automatic\":true}"))
+                .isInstanceOf(UnsupportedParameterException.class);
     }
 
     @Test
