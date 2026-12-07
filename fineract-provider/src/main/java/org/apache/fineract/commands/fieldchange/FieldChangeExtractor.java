@@ -41,7 +41,9 @@ import org.eclipse.persistence.sessions.changesets.ObjectChangeSet;
  */
 public final class FieldChangeExtractor {
 
-    /** Stands for a record the same command is creating, which has no id yet when the record pointing at it is written. */
+    /**
+     * Stands for a record the same command is creating, which has no id yet when the record pointing at it is written.
+     */
     static final String NEW = "(new)";
 
     private FieldChangeExtractor() {}

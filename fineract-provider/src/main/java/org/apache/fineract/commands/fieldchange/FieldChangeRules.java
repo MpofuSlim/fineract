@@ -119,9 +119,9 @@ public final class FieldChangeRules {
     }
 
     /**
-     * @return the value as text, or null for no value. Numbers are written plainly (no exponent, no trailing zeros), an external id as the
-     *         id itself, bytes are never written, a character PostgreSQL cannot store is dropped, and a long value is
-     *         cut
+     * @return the value as text, or null for no value. Numbers are written plainly (no exponent, no trailing zeros), an
+     *         external id as the id itself, bytes are never written, a character PostgreSQL cannot store is dropped,
+     *         and a long value is cut
      */
     public static String render(final Object value) {
         if (value == null) {
