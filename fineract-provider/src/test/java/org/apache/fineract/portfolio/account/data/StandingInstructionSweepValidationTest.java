@@ -83,9 +83,10 @@ class StandingInstructionSweepValidationTest {
 
     @Test
     void anUpdateMayTurnToASweepOrSetASweepToLeaveNothing() {
-        assertThatCode(() -> this.validator.validateForUpdate(command("{\"instructionType\":4}"))).doesNotThrowAnyException();
+        assertThatCode(() -> this.validator.validateForUpdate(command("{\"instructionType\":4,\"locale\":\"en\"}")))
+                .doesNotThrowAnyException();
         assertThatCode(() -> this.validator.validateForUpdate(command("{\"amount\":0,\"locale\":\"en\"}"))).doesNotThrowAnyException();
-        assertInvalid(() -> this.validator.validateForUpdate(command("{\"instructionType\":5}")),
+        assertInvalid(() -> this.validator.validateForUpdate(command("{\"instructionType\":5,\"locale\":\"en\"}")),
                 "validation.msg.standinginstruction.instructionType.is.not.within.expected.range");
         assertInvalid(() -> this.validator.validateForUpdate(command("{\"amount\":-1,\"locale\":\"en\"}")),
                 "validation.msg.standinginstruction.amount.not.zero.or.greater");
@@ -109,17 +110,17 @@ class StandingInstructionSweepValidationTest {
 
     @Test
     void anInstructionToASavingsAccountMayTurnIntoASweepButNotIntoDues() {
-        assertThatCode(() -> instruction(savingsToSavings(), 1, "250").update(command("{\"instructionType\":3}")))
+        assertThatCode(() -> instruction(savingsToSavings(), 1, "250").update(command("{\"instructionType\":3,\"locale\":\"en\"}")))
                 .doesNotThrowAnyException();
-        assertInvalid(() -> instruction(savingsToSavings(), 3, "250").update(command("{\"instructionType\":2}")),
+        assertInvalid(() -> instruction(savingsToSavings(), 3, "250").update(command("{\"instructionType\":2,\"locale\":\"en\"}")),
                 "validation.msg.standinginstruction.instructionType.is.not.within.expected.range");
     }
 
     @Test
     void anInstructionThatPaysALoanCannotTurnIntoASweep() {
-        assertInvalid(() -> instruction(savingsToLoan(), 2, "250").update(command("{\"instructionType\":3}")),
+        assertInvalid(() -> instruction(savingsToLoan(), 2, "250").update(command("{\"instructionType\":3,\"locale\":\"en\"}")),
                 "validation.msg.standinginstruction.instructionType.needs.two.savings.accounts");
-        assertInvalid(() -> instruction(savingsToLoan(), 2, "250").update(command("{\"instructionType\":4}")),
+        assertInvalid(() -> instruction(savingsToLoan(), 2, "250").update(command("{\"instructionType\":4,\"locale\":\"en\"}")),
                 "validation.msg.standinginstruction.instructionType.needs.two.savings.accounts");
     }
 

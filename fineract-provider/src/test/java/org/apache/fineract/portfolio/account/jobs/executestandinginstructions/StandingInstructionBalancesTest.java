@@ -51,9 +51,12 @@ class StandingInstructionBalancesTest {
 
     @Test
     void aSweepNeverMovesMoreThanTheAccountCanRelease() {
-        // 300 held, or a minimum balance of 300: only 1200 can be withdrawn
+        // 300 held, or a minimum balance of 300: only 1200 can be withdrawn, so a zero target leaves the 300
         assertThat(StandingInstructionBalances.sweepAmount(balance("1500", "1200"), BigDecimal.ZERO)).isEqualByComparingTo("1200");
-        assertThat(StandingInstructionBalances.sweepAmount(balance("1500", "1200"), new BigDecimal("1000"))).isEqualByComparingTo("200");
+        // a hold that fits inside what the target leaves behind does not limit the sweep
+        assertThat(StandingInstructionBalances.sweepAmount(balance("1500", "1200"), new BigDecimal("1000"))).isEqualByComparingTo("500");
+        // 1200 held: only 300 can be withdrawn, though 500 is above the target
+        assertThat(StandingInstructionBalances.sweepAmount(balance("1500", "300"), new BigDecimal("1000"))).isEqualByComparingTo("300");
         // an overdraft makes more withdrawable than the balance, but a sweep only moves what is above the target
         assertThat(StandingInstructionBalances.sweepAmount(balance("1500", "2500"), new BigDecimal("1000"))).isEqualByComparingTo("500");
     }
