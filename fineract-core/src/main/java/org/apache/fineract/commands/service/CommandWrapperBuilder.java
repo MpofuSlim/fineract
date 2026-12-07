@@ -3124,7 +3124,6 @@ public class CommandWrapperBuilder {
         this.actionName = "UPDATECASHLIMITS";
         this.entityName = "VAULT";
         this.entityId = officeId;
-        this.officeId = officeId;
         this.href = "/vaults/" + officeId + "/limits";
         return this;
     }
