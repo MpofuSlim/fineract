@@ -3174,6 +3174,16 @@ public class CommandWrapperBuilder {
         return this;
     }
 
+    /**
+     * One savings account paying many accounts in one instruction, all or nothing.
+     */
+    public CommandWrapperBuilder createBulkTransfer() {
+        this.actionName = "CREATE";
+        this.entityName = "BULKTRANSFER";
+        this.href = "/bulktransfers";
+        return this;
+    }
+
     public CommandWrapperBuilder deleteRole(Long roleId) {
         this.actionName = ACTION_DELETE;
         this.entityName = ENTITY_ROLE;
