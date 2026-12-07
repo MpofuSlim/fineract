@@ -155,6 +155,62 @@ class FieldChangeExtractorTest {
     }
 
     @Test
+    void collectionIdsComeOutInNumericOrder() {
+        final var added = members(10L, 9L, 100L);
+        final CollectionChangeRecord roles = mock(CollectionChangeRecord.class);
+        when(roles.getAttribute()).thenReturn("roles");
+        when(roles.getAddObjectList()).thenReturn(added);
+
+        assertThat(FieldChangeExtractor.extract("AppUser", changeSet(4L, roles), x -> null))
+                .containsExactly(new FieldChange("AppUser", "4", "roles", null, "9, 10, 100"));
+    }
+
+    @Test
+    void aMemberTheCommandIsCreatingHasNoIdYetAndIsCountedAsNew() {
+        final var one = members(7L, null);
+        final var several = members(null, null, null);
+        final CollectionChangeRecord charges = mock(CollectionChangeRecord.class);
+        when(charges.getAttribute()).thenReturn("charges");
+        when(charges.getAddObjectList()).thenReturn(one);
+        final CollectionChangeRecord notes = mock(CollectionChangeRecord.class);
+        when(notes.getAttribute()).thenReturn("notes");
+        when(notes.getAddObjectList()).thenReturn(several);
+
+        assertThat(FieldChangeExtractor.extract("Loan", changeSet(31L, charges, notes), x -> null)).containsExactly(
+                new FieldChange("Loan", "31", "charges", null, "7, (new)"), new FieldChange("Loan", "31", "notes", null, "(3 new)"));
+    }
+
+    @Test
+    void aCollectionOfRecordsTheRulesLeaveOutIsNotRecorded() {
+        // a deposit puts a transaction in the account's list; transactions are their own record
+        final var added = membersOf("org.apache.fineract.portfolio.savings.domain.SavingsAccountTransaction", new Long[] { null });
+        final var mixedAdded = membersOf("org.apache.fineract.portfolio.savings.domain.SavingsAccountTransaction", 40L);
+        mixedAdded.putAll(membersOf("org.apache.fineract.portfolio.savings.domain.SavingsAccountCharge", 8L));
+        final CollectionChangeRecord transactions = mock(CollectionChangeRecord.class);
+        when(transactions.getAttribute()).thenReturn("transactions");
+        when(transactions.getAddObjectList()).thenReturn(added);
+        final CollectionChangeRecord mixed = mock(CollectionChangeRecord.class);
+        when(mixed.getAttribute()).thenReturn("mixed");
+        when(mixed.getAddObjectList()).thenReturn(mixedAdded);
+
+        assertThat(FieldChangeExtractor.extract("SavingsAccount", changeSet(11L, transactions, mixed), x -> null))
+                .containsExactly(new FieldChange("SavingsAccount", "11", "mixed", null, "8"));
+    }
+
+    @Test
+    void aReferenceToARecordTheCommandIsCreatingIsNewNotNothing() {
+        final Object image = new Object();
+        final Object address = new Object();
+        final ObjectReferenceChangeRecord unsaved = reference("image", null, pointingAt(null, image));
+        final ObjectReferenceChangeRecord saved = reference("address", null, pointingAt(null, address));
+
+        // the address has been written by the time its owner is; the image has not
+        assertThat(FieldChangeExtractor.extract("Client", changeSet(12L, unsaved, saved), referenced -> referenced == address ? 55L : null))
+                .containsExactly(new FieldChange("Client", "12", "image", null, "(new)"),
+                        new FieldChange("Client", "12", "address", null, "55"));
+    }
+
+    @Test
     void aKindOfFieldThatIsNotOpenedIsStillSaidToHaveChanged() {
         final TransformationMappingChangeRecord other = mock(TransformationMappingChangeRecord.class);
         when(other.getAttribute()).thenReturn("schedule");
@@ -195,13 +251,37 @@ class FieldChangeExtractorTest {
 
     private static Map<org.eclipse.persistence.internal.sessions.ObjectChangeSet, org.eclipse.persistence.internal.sessions.ObjectChangeSet> members(
             final Long... ids) {
+        return membersOf("org.apache.fineract.useradministration.domain.Role", ids);
+    }
+
+    private static Map<org.eclipse.persistence.internal.sessions.ObjectChangeSet, org.eclipse.persistence.internal.sessions.ObjectChangeSet> membersOf(
+            final String className, final Long... ids) {
         final Map<org.eclipse.persistence.internal.sessions.ObjectChangeSet, org.eclipse.persistence.internal.sessions.ObjectChangeSet> members = new LinkedHashMap<>();
         for (final Long id : ids) {
             final org.eclipse.persistence.internal.sessions.ObjectChangeSet member = mock(
                     org.eclipse.persistence.internal.sessions.ObjectChangeSet.class);
             when(member.getId()).thenReturn(id);
+            when(member.getClassName()).thenReturn(className);
             members.put(member, member);
         }
         return members;
+    }
+
+    /** The change set of a referenced record: its id when it has one, and the record itself. */
+    private static org.eclipse.persistence.internal.sessions.ObjectChangeSet pointingAt(final Long id, final Object referenced) {
+        final org.eclipse.persistence.internal.sessions.ObjectChangeSet target = mock(
+                org.eclipse.persistence.internal.sessions.ObjectChangeSet.class);
+        when(target.getId()).thenReturn(id);
+        when(target.getUnitOfWorkClone()).thenReturn(referenced);
+        return target;
+    }
+
+    private static ObjectReferenceChangeRecord reference(final String attribute, final Object oldValue,
+            final org.eclipse.persistence.internal.sessions.ObjectChangeSet newValue) {
+        final ObjectReferenceChangeRecord record = mock(ObjectReferenceChangeRecord.class);
+        when(record.getAttribute()).thenReturn(attribute);
+        when(record.getOldValue()).thenReturn(oldValue);
+        when(record.getNewValue()).thenReturn(newValue);
+        return record;
     }
 }

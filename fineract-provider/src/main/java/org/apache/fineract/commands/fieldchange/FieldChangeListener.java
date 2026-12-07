@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import lombok.extern.slf4j.Slf4j;
@@ -62,9 +63,7 @@ public class FieldChangeListener extends DescriptorEventAdapter {
     /** How long the answer to "is the record switched on" is reused, per tenant. */
     static final long SETTING_CACHE_MILLIS = 30_000L;
 
-    private static final String COUNT_ATTRIBUTE = "fieldChangesRecorded";
-    private static final String COUNT_COMMAND_ATTRIBUTE = "fieldChangesRecordedForCommand";
-    private static final String CREATED_ATTRIBUTE = "fieldChangesCreatedRecords";
+    private static final String STATE_ATTRIBUTE = "fieldChangeCommandState";
     private static final String TABLE = "m_command_field_change";
 
     private final FineractRequestContextHolder requestContext = new FineractRequestContextHolder();
@@ -74,7 +73,18 @@ public class FieldChangeListener extends DescriptorEventAdapter {
     private record CachedSetting(boolean enabled, long readAt) {
     }
 
-    private record CreatedRecords(Long commandId, Set<String> keys) {
+    /**
+     * What the listener keeps about the command being processed: for each transaction that works on it, the records it
+     * created and the rows written. Kept per transaction because a command that is tried again after a lock failure
+     * runs in a new one, and what the failed attempt created and wrote went with its rollback.
+     */
+    private record CommandState(Long commandId, Map<Object, Progress> byTransaction) {
+    }
+
+    private static final class Progress {
+
+        private final Set<String> created = new BoundedSet(FieldChangeRules.MAX_CREATED_REMEMBERED);
+        private int written;
     }
 
     /** A set that stops growing at a limit, so a bulk import cannot make one request hold its whole content. */
@@ -109,9 +119,10 @@ public class FieldChangeListener extends DescriptorEventAdapter {
             if (FieldChangeRules.isExcludedEntity(entityName)) {
                 return;
             }
-            final Object id = idOf(event.getSession(), event.getObject());
+            final AbstractSession session = event.getSession();
+            final Object id = idOf(session, event.getObject());
             if (id != null) {
-                createdBy(commandId).add(key(entityName, id));
+                progressOf(commandId, session).created.add(key(entityName, id));
             }
         } catch (final RuntimeException e) {
             log.debug("A created record could not be remembered; its updates in this command will be recorded", e);
@@ -147,63 +158,54 @@ public class FieldChangeListener extends DescriptorEventAdapter {
             return;
         }
         final ObjectChangeSet changeSet = changeSetOf(event);
-        if (changeSet == null || createdBy(commandId).contains(key(entityName, changeSet.getId()))) {
+        if (changeSet == null) {
+            return;
+        }
+        final Progress progress = progressOf(commandId, session);
+        if (progress.created.contains(key(entityName, changeSet.getId()))) {
             return;
         }
         final List<FieldChange> changes = FieldChangeExtractor.extract(entityName, changeSet, referenced -> idOf(session, referenced));
-        if (changes.isEmpty()) {
+        if (changes.isEmpty() || progress.written > FieldChangeRules.MAX_CHANGES_PER_COMMAND) {
+            // nothing to write, or the closing row is written and nothing more is for this command
             return;
         }
-
-        final int already = recordedSoFar(commandId);
-        if (already > FieldChangeRules.MAX_CHANGES_PER_COMMAND) {
-            // the closing row is written; nothing more for this command
-            return;
-        }
-        int written = 0;
         for (final FieldChange change : changes) {
-            if (already + written >= FieldChangeRules.MAX_CHANGES_PER_COMMAND) {
+            if (progress.written >= FieldChangeRules.MAX_CHANGES_PER_COMMAND) {
                 insert(session, commandId, new FieldChange(entityName, change.entityId(), "(more)", null,
                         "More than " + FieldChangeRules.MAX_CHANGES_PER_COMMAND + " field changes; the rest are not recorded"));
-                written++;
+                progress.written++;
                 break;
             }
             insert(session, commandId, change);
-            written++;
+            progress.written++;
         }
-        this.requestContext.setAttribute(COUNT_COMMAND_ATTRIBUTE, commandId);
-        this.requestContext.setAttribute(COUNT_ATTRIBUTE, already + written);
     }
 
     private static String key(final String entityName, final Object id) {
         return entityName + "#" + id;
     }
 
-    /** The records this command has created so far, kept with the request and started afresh for each command. */
-    private Set<String> createdBy(final Long commandId) {
-        final Object held = this.requestContext.getAttribute(CREATED_ATTRIBUTE);
-        if (held instanceof CreatedRecords records && records.commandId().equals(commandId)) {
-            return records.keys();
+    /**
+     * The listener's notes for this command in this transaction, kept with the request. Another command of the same
+     * request (a batch) starts afresh, and so does another attempt at the same command.
+     *
+     * The session an event carries is the unit of work of the transaction that is writing, one object for as long as
+     * the transaction lasts. It is held weakly: the notes must not keep a finished transaction's records in memory.
+     */
+    private Progress progressOf(final Long commandId, final AbstractSession session) {
+        CommandState state = this.requestContext.getAttribute(STATE_ATTRIBUTE) instanceof CommandState held
+                && held.commandId().equals(commandId) ? held : null;
+        if (state == null) {
+            state = new CommandState(commandId, new WeakHashMap<>());
+            this.requestContext.setAttribute(STATE_ATTRIBUTE, state);
         }
-        final CreatedRecords records = new CreatedRecords(commandId, new BoundedSet(FieldChangeRules.MAX_CREATED_REMEMBERED));
-        this.requestContext.setAttribute(CREATED_ATTRIBUTE, records);
-        return records.keys();
+        return state.byTransaction().computeIfAbsent(session, transaction -> new Progress());
     }
 
     private Long currentCommandId() {
         final Object id = this.requestContext.getAttribute(SynchronousCommandProcessingService.COMMAND_SOURCE_ID);
         return id instanceof Long value ? value : null;
-    }
-
-    /**
-     * The rows already written for this command. One request can carry several commands (a batch); each counts afresh.
-     */
-    private int recordedSoFar(final Long commandId) {
-        if (!commandId.equals(this.requestContext.getAttribute(COUNT_COMMAND_ATTRIBUTE))) {
-            return 0;
-        }
-        final Object count = this.requestContext.getAttribute(COUNT_ATTRIBUTE);
-        return count instanceof Integer value ? value : 0;
     }
 
     private static ObjectChangeSet changeSetOf(final DescriptorEvent event) {

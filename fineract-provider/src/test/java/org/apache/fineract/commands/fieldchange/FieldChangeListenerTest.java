@@ -214,6 +214,30 @@ class FieldChangeListenerTest {
     }
 
     @Test
+    void aCommandThatIsTriedAgainStartsAfreshInItsNewTransaction() {
+        final ChangeRecord[] many = new ChangeRecord[FieldChangeRules.MAX_CHANGES_PER_COMMAND + 1];
+        for (int i = 0; i < many.length; i++) {
+            many[i] = direct("field" + i, "field_" + i, "a", "b");
+        }
+        // the first attempt creates a record and fills its allowance, then fails on a lock and is rolled back
+        this.underTest.postInsert(insert("Client", 12L));
+        this.underTest.postUpdate(update("LoanProduct", 3L, many));
+        this.statements.clear();
+        this.arguments.clear();
+
+        // the same command, tried again: a new transaction, so a new session
+        final AbstractSession firstAttempt = this.session;
+        this.session = mock(AbstractSession.class);
+        when(this.session.executeQuery(any(DatabaseQuery.class), anyList()))
+                .thenAnswer(invocation -> firstAttempt.executeQuery(invocation.<DatabaseQuery>getArgument(0), invocation.getArgument(1)));
+        this.underTest.postUpdate(update("Client", 12L, direct("mobileNo", "mobile_no", "0771", "0772")));
+
+        // neither the failed attempt's count nor what it created is held against the new one
+        assertThat(this.statements).hasSize(1);
+        assertThat(this.arguments.get(0)).containsExactly(COMMAND, "Client", "12", "mobileNo", "0771", "0772");
+    }
+
+    @Test
     void aFaultInWorkingOutTheChangesDoesNotFailTheUpdate() {
         final DescriptorEvent event = update("Client", 12L, direct("mobileNo", "mobile_no", "0771", "0772"));
         when(event.getChangeSet()).thenThrow(new IllegalStateException("no change set for you"));

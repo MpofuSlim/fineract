@@ -20,10 +20,10 @@ package org.apache.fineract.commands.fieldchange;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.eclipse.persistence.internal.sessions.AggregateChangeRecord;
 import org.eclipse.persistence.internal.sessions.ChangeRecord;
 import org.eclipse.persistence.internal.sessions.CollectionChangeRecord;
@@ -37,9 +37,12 @@ import org.eclipse.persistence.sessions.changesets.ObjectChangeSet;
  *
  * A plain field gives its old and new value. A reference to another record gives the two ids. An embedded part (a
  * loan's terms, an account's summary) is opened and its fields named part.field. A collection gives the ids taken out
- * and the ids put in.
+ * and the ids put in. A record the same command is creating has no id yet and is given as (new).
  */
 public final class FieldChangeExtractor {
+
+    /** Stands for a record the same command is creating, which has no id yet when the record pointing at it is written. */
+    static final String NEW = "(new)";
 
     private FieldChangeExtractor() {}
 
@@ -95,7 +98,7 @@ public final class FieldChangeExtractor {
             newValue = opaqueChange ? "(changed)" : rendered;
         } else if (record instanceof ObjectReferenceChangeRecord reference) {
             oldValue = FieldChangeRules.render(reference.getOldValue() == null ? null : idOf.apply(reference.getOldValue()));
-            newValue = FieldChangeRules.render(reference.getNewValue() == null ? null : reference.getNewValue().getId());
+            newValue = referenceTo(reference.getNewValue(), idOf);
         } else if (record instanceof CollectionChangeRecord collection) {
             oldValue = ids(collection.getRemoveObjectList() == null ? null : collection.getRemoveObjectList().keySet());
             newValue = ids(collection.getAddObjectList() == null ? null : collection.getAddObjectList().keySet());
@@ -123,12 +126,54 @@ public final class FieldChangeExtractor {
         return mapping == null || mapping.getField() == null ? null : mapping.getField().getName();
     }
 
-    /** The ids of the records in a collection change, smallest first as text, comma separated; null for none. */
+    /**
+     * The id of the record a reference now points at; null for none. A record the same command is creating has no id
+     * yet when its owner is written, and is given as {@value #NEW}: it is not "nothing".
+     */
+    private static String referenceTo(final ObjectChangeSet target, final Function<Object, Object> idOf) {
+        if (target == null) {
+            return null;
+        }
+        Object id = target.getId();
+        if (id == null && target instanceof org.eclipse.persistence.internal.sessions.ObjectChangeSet known
+                && known.getUnitOfWorkClone() != null) {
+            id = idOf.apply(known.getUnitOfWorkClone());
+        }
+        return id == null ? NEW : FieldChangeRules.render(id);
+    }
+
+    /**
+     * The ids of the records in a collection change, smallest first, comma separated; null for none. Members of a kind
+     * the rules leave out (an account's transactions) are not counted. Members the same command is creating have no id
+     * yet and are counted at the end: "(new)", "(3 new)".
+     */
     private static String ids(final Collection<? extends ObjectChangeSet> members) {
         if (members == null || members.isEmpty()) {
             return null;
         }
-        return FieldChangeRules
-                .render(members.stream().map(member -> String.valueOf(member.getId())).sorted().collect(Collectors.joining(", ")));
+        final List<String> known = new ArrayList<>();
+        int created = 0;
+        for (final ObjectChangeSet member : members) {
+            if (FieldChangeRules.isExcludedEntity(simpleName(member.getClassName()))) {
+                continue;
+            }
+            if (member.getId() == null) {
+                created++;
+            } else {
+                known.add(String.valueOf(member.getId()));
+            }
+        }
+        // shorter first, then as text: numeric ids come out in numeric order
+        known.sort(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
+        if (created == 1) {
+            known.add(NEW);
+        } else if (created > 1) {
+            known.add("(" + created + " new)");
+        }
+        return known.isEmpty() ? null : FieldChangeRules.render(String.join(", ", known));
+    }
+
+    private static String simpleName(final String className) {
+        return className == null ? null : className.substring(className.lastIndexOf('.') + 1);
     }
 }
