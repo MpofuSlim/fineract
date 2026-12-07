@@ -40,4 +40,17 @@ public class DefaultPlatformPasswordEncoder implements PlatformPasswordEncoder {
     public String encode(final PlatformUser appUser) {
         return this.passwordEncoder.encode(appUser.getPassword());
     }
+
+    @Override
+    public boolean matches(final String rawPassword, final String encodedPassword) {
+        if (rawPassword == null || rawPassword.isEmpty() || encodedPassword == null || encodedPassword.isBlank()) {
+            return false;
+        }
+        try {
+            return this.passwordEncoder.matches(rawPassword, encodedPassword);
+        } catch (IllegalArgumentException e) {
+            // a stored value no configured encoder can read (no or unknown {id} prefix): it matches nothing
+            return false;
+        }
+    }
 }

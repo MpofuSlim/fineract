@@ -236,8 +236,14 @@ public class AppUserWritePlatformServiceJpaRepositoryImpl implements AppUserWrit
     }
 
     /**
-     * Encode the new submitted password and retrieve the last N used passwords to check if the current submitted
-     * password matches with one of them.
+     * Refuses a submitted password that is the user's current one or one of their last N, when the
+     * "password-reuse-check-history-count" configuration is enabled, and returns the current password to keep as
+     * history.
+     * <p>
+     * Stored passwords are salted hashes, so the plain-text password is checked against each stored hash with the
+     * encoder. Comparing a fresh hash of it with the stored ones, as this did before, can never match, and the check
+     * refused nothing. Only a caller that submits an already encoded password ("passwordEncoded") is compared hash to
+     * hash: there is no plain text to check.
      */
     private AppUserPreviousPassword getCurrentPasswordToSaveAsPreview(final AppUser user, final JsonCommand command) {
         final String passWordEncodedValue = user.getEncodedPassword(command, this.platformPasswordEncoder);
@@ -255,8 +261,11 @@ public class AppUserWritePlatformServiceJpaRepositoryImpl implements AppUserWrit
                     PageRequest pageRequest = PageRequest.of(0, passwordReuseRestrictionCount, Sort.Direction.DESC, "removalDate");
                     previousPasswords = this.appUserPreviewPasswordRepository.findByUserId(user.getId(), pageRequest);
                 }
+                if (isSamePassword(command, passWordEncodedValue, user.getPassword())) {
+                    throw new PasswordPreviouslyUsedException();
+                }
                 for (AppUserPreviousPassword aPreviewPassword : previousPasswords) {
-                    if (aPreviewPassword.getPassword().equals(passWordEncodedValue)) {
+                    if (isSamePassword(command, passWordEncodedValue, aPreviewPassword.getPassword())) {
                         throw new PasswordPreviouslyUsedException();
                     }
                 }
@@ -266,6 +275,16 @@ public class AppUserWritePlatformServiceJpaRepositoryImpl implements AppUserWrit
         }
 
         return currentPasswordToSaveAsPreview;
+    }
+
+    private boolean isSamePassword(final JsonCommand command, final String submittedEncodedValue, final String storedHash) {
+        if (storedHash == null) {
+            return false;
+        }
+        if (command.hasParameter(AppUserConstants.PASSWORD)) {
+            return this.platformPasswordEncoder.matches(command.stringValueOfParameterNamed(AppUserConstants.PASSWORD), storedHash);
+        }
+        return storedHash.equals(submittedEncodedValue);
     }
 
     private Set<Role> assembleSetOfRoles(final String[] rolesArray) {

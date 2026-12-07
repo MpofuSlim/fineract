@@ -148,4 +148,61 @@ public class AppUserWritePlatformServiceJpaRepositoryImplTest {
         verify(appUserRepository).saveAndFlush(user);
         verify(appUserPreviewPasswordRepository).save(any(AppUserPreviousPassword.class));
     }
+
+    @Test
+    void changeUserPasswordThrowsWhenPlainPasswordMatchesAnEarlierHash() {
+        // salted hashes: the new hash never equals the stored one, only the encoder can tell it is the same password
+        when(user.getId()).thenReturn(USER_ID);
+        when(user.getPassword()).thenReturn("{bcrypt}current");
+        when(user.getEncodedPassword(command, platformPasswordEncoder)).thenReturn("{bcrypt}freshHashOfOldPassword");
+        when(command.hasParameter("password")).thenReturn(true);
+        when(command.stringValueOfParameterNamed("password")).thenReturn("OldPassword1!");
+        when(platformPasswordEncoder.matches("OldPassword1!", "{bcrypt}current")).thenReturn(false);
+        when(platformPasswordEncoder.matches("OldPassword1!", "{bcrypt}earlier")).thenReturn(true);
+        when(configurationDomainService.getPasswordReuseRestrictionCount()).thenReturn(2);
+
+        AppUserPreviousPassword previousPassword = mock(AppUserPreviousPassword.class);
+        when(previousPassword.getPassword()).thenReturn("{bcrypt}earlier");
+        when(appUserPreviewPasswordRepository.findByUserId(eq(USER_ID), any(PageRequest.class))).thenReturn(List.of(previousPassword));
+
+        assertThrows(PasswordPreviouslyUsedException.class, () -> underTest.changeUserPassword(USER_ID, command));
+
+        verify(appUserRepository, never()).saveAndFlush(user);
+        verify(appUserPreviewPasswordRepository, never()).save(any(AppUserPreviousPassword.class));
+    }
+
+    @Test
+    void changeUserPasswordThrowsWhenPlainPasswordIsTheCurrentOne() {
+        // the current password is not in the history table yet, and "changing" to it would defeat password expiry
+        when(user.getId()).thenReturn(USER_ID);
+        when(user.getPassword()).thenReturn("{bcrypt}current");
+        when(user.getEncodedPassword(command, platformPasswordEncoder)).thenReturn("{bcrypt}freshHashOfCurrentPassword");
+        when(command.hasParameter("password")).thenReturn(true);
+        when(command.stringValueOfParameterNamed("password")).thenReturn("CurrentPassword1!");
+        when(platformPasswordEncoder.matches("CurrentPassword1!", "{bcrypt}current")).thenReturn(true);
+        when(configurationDomainService.getPasswordReuseRestrictionCount()).thenReturn(2);
+        when(appUserPreviewPasswordRepository.findByUserId(eq(USER_ID), any(PageRequest.class))).thenReturn(List.of());
+
+        assertThrows(PasswordPreviouslyUsedException.class, () -> underTest.changeUserPassword(USER_ID, command));
+
+        verify(appUserRepository, never()).saveAndFlush(user);
+        verify(appUserPreviewPasswordRepository, never()).save(any(AppUserPreviousPassword.class));
+    }
+
+    @Test
+    void changeUserPasswordChecksNothingWhenTheReuseConfigurationIsDisabled() {
+        Office office = mock(Office.class);
+        when(office.getId()).thenReturn(7L);
+        when(user.getOffice()).thenReturn(office);
+        when(user.getId()).thenReturn(USER_ID);
+        when(user.getPassword()).thenReturn("{bcrypt}current");
+        when(user.getEncodedPassword(command, platformPasswordEncoder)).thenReturn("{bcrypt}fresh");
+        when(user.changePassword(command, platformPasswordEncoder)).thenReturn(Map.of("password", "new"));
+        when(configurationDomainService.getPasswordReuseRestrictionCount()).thenReturn(null);
+
+        underTest.changeUserPassword(USER_ID, command);
+
+        verify(platformPasswordEncoder, never()).matches(any(), any());
+        verify(appUserRepository).saveAndFlush(user);
+    }
 }

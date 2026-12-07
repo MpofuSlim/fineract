@@ -23,4 +23,12 @@ import org.apache.fineract.infrastructure.security.domain.PlatformUser;
 public interface PlatformPasswordEncoder {
 
     String encode(PlatformUser appUser);
+
+    /**
+     * Whether a plain-text password is the one a stored hash was made from. Stored hashes are salted, so two hashes of
+     * the same password never compare equal: this is the only way to tell that a password is being reused.
+     *
+     * @return false when either value is blank, or the stored value is not a hash this encoder can read
+     */
+    boolean matches(String rawPassword, String encodedPassword);
 }
