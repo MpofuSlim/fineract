@@ -283,6 +283,15 @@ public class TellerLimitStore {
     }
 
     /**
+     * @return how many requests of a till allocation still wait for a decision
+     */
+    public int countWaitingApprovals(final Long cashierId) {
+        final Integer found = this.jdbcTemplate.queryForObject(
+                "select count(*) from m_teller_limit_approval where cashier_id = ? and pending_key = 1", Integer.class, cashierId);
+        return found == null ? 0 : found;
+    }
+
+    /**
      * Decides a waiting request. Guarded on its status, so a request someone else decided a moment ago is left as they
      * decided it.
      *

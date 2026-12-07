@@ -305,6 +305,16 @@ public class CashTransferStore {
                 + "and t.currency_code = ?", cashierId, currencyCode);
     }
 
+    /**
+     * @return how many transfers a till allocation has sent or is to receive that are still in transit, in any currency
+     */
+    public int countInTransitOfTill(final Long cashierId) {
+        final Integer found = this.jdbcTemplate.queryForObject(
+                "select count(*) from m_cash_transfer t where t.status = ? and (t.from_cashier_id = ? or t.to_cashier_id = ?)",
+                Integer.class, CashTransferStatus.IN_TRANSIT.getValue(), cashierId, cashierId);
+        return found == null ? 0 : found;
+    }
+
     private BigDecimal sum(final String sql, final Long id, final String currencyCode) {
         final BigDecimal total = this.jdbcTemplate.queryForObject(sql, BigDecimal.class, CashTransferStatus.IN_TRANSIT.getValue(), id,
                 currencyCode);

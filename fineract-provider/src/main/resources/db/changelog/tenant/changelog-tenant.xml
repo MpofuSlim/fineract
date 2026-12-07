@@ -266,4 +266,5 @@
     <include file="parts/0245_innbucks_command_field_change.xml" relativeToChangelogFile="true" />
     <include file="parts/0246_innbucks_teller_cash_limits.xml" relativeToChangelogFile="true" />
     <include file="parts/0247_innbucks_cash_transfers.xml" relativeToChangelogFile="true" />
+    <include file="parts/0248_innbucks_till_days.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

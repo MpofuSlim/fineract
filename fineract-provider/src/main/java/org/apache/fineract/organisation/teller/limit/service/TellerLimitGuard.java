@@ -34,6 +34,8 @@ import org.apache.fineract.infrastructure.event.business.domain.savings.transact
 import org.apache.fineract.infrastructure.event.business.domain.savings.transaction.SavingsWithdrawalBusinessEvent;
 import org.apache.fineract.infrastructure.event.business.service.BusinessEventNotifierService;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
+import org.apache.fineract.organisation.teller.day.exception.TillDayStateException;
+import org.apache.fineract.organisation.teller.day.service.TillDayGuard;
 import org.apache.fineract.organisation.teller.limit.TellerLimitTransactionType;
 import org.apache.fineract.organisation.teller.limit.exception.TellerCashLimitExceededException;
 import org.apache.fineract.organisation.teller.limit.exception.TellerTransactionLimitExceededException;
@@ -49,7 +51,7 @@ import org.apache.fineract.useradministration.domain.AppUser;
 import org.springframework.stereotype.Component;
 
 /**
- * Holds a till to its limits.
+ * Holds a till to its limits, and to its day.
  *
  * The transaction limit: a cash deposit, withdrawal, loan repayment or loan disbursement posted by a cashier working a
  * till, for more than the till's transaction limit in that currency, goes through only if someone else approved exactly
@@ -64,6 +66,10 @@ import org.springframework.stereotype.Component;
  * The cash limit: cash the bank moves into a till, from the vault or from another till, is refused when it would take
  * the till past its cash limit. Cash customers hand in is never refused on that account; the position shows the excess,
  * to be settled to the vault.
+ *
+ * The day: where a till has opened its day, cash is posted and moved only while that day is open. Once the cashier has
+ * counted the cash, a cash transaction they post, an allocation and a settlement are all refused. Where the bank
+ * requires a day, a cash transaction is refused before one is opened too.
  */
 @Component
 @RequiredArgsConstructor
@@ -81,6 +87,7 @@ public class TellerLimitGuard {
     private final TellerLimitApprovalValidity validity;
     private final CashTransferStore transferStore;
     private final VaultCashGuard vaultCashGuard;
+    private final TillDayGuard tillDayGuard;
 
     @PostConstruct
     public void registerListeners() {
@@ -111,8 +118,9 @@ public class TellerLimitGuard {
     }
 
     /**
-     * Refuses the transaction when it is cash, posted by a cashier working a till, above that till's transaction limit,
-     * and not covered by an approval. An approval that covers it is used up.
+     * Refuses the transaction when it is cash, posted by a cashier working a till, and either the till's day does not
+     * allow it, or it is above that till's transaction limit and not covered by an approval. An approval that covers it
+     * is used up.
      */
     void checkTransactionLimit(final TellerLimitTransactionType type, final Long accountId, final String currencyCode,
             final BigDecimal amount, final PaymentDetail paymentDetail) {
@@ -130,13 +138,18 @@ public class TellerLimitGuard {
         if (till.isEmpty()) {
             return;
         }
+        final Optional<TillDayStateException> dayRefusal = this.tillDayGuard.refusalOfCustomerCash(till.get().cashierId());
         final BigDecimal limit = this.store.limitsOf(till.get().tellerId(), currencyCode).map(Limits::transactionLimit).orElse(null);
-        if (limit == null || amount.compareTo(limit) <= 0) {
+        final boolean overLimit = limit != null && amount.compareTo(limit) > 0;
+        if (dayRefusal.isEmpty() && !overLimit) {
             return;
         }
         if (cashPaymentType == null && !isPlainTellerAction()) {
             // no payment type, and not a deposit, withdrawal, repayment or disbursement command: a transfer
             return;
+        }
+        if (dayRefusal.isPresent()) {
+            throw dayRefusal.get();
         }
         final OffsetDateTime now = DateUtils.getAuditOffsetDateTime();
         final Optional<Long> approval = this.store.useApproval(till.get().cashierId(), type, accountId, amount,
@@ -149,8 +162,9 @@ public class TellerLimitGuard {
     /**
      * What an allocation of cash from the vault to a till must pass. It is refused when it would take the till past its
      * cash limit, counting cash other tills have sent it that it has not yet received; and, where the bank asks for
-     * that check, when the vault's books do not hold the amount. Takes the allocation's row lock first, so two
-     * movements of cash into one till are checked one after the other.
+     * that check, when the vault's books do not hold the amount; and always once the till's day has been counted.
+     * Takes the allocation's row lock first, so two movements of cash into one till, or a movement and a count, are
+     * checked one after the other.
      */
     public void checkAllocation(final Long cashierId, final String currencyCode, final BigDecimal amount) {
         if (cashierId == null || currencyCode == null || amount == null) {
@@ -161,6 +175,7 @@ public class TellerLimitGuard {
         if (cashier.isEmpty()) {
             return;
         }
+        this.tillDayGuard.checkNotClosed(cashierId);
         final BigDecimal limit = this.store.limitsOf(cashier.get().tellerId(), currencyCode).map(Limits::cashLimit).orElse(null);
         if (limit != null) {
             final BigDecimal wouldHold = this.positionReader.netCash(cashierId, currencyCode)
@@ -170,6 +185,18 @@ public class TellerLimitGuard {
             }
         }
         this.vaultCashGuard.checkVaultCoversAllocation(cashier.get().officeId(), currencyCode, amount);
+    }
+
+    /**
+     * What a settlement of a till's cash to the vault must pass: it is refused once the till's day has been counted,
+     * because the count was set against what the till held. Takes the allocation's row lock first, so a settlement and
+     * a count happen one after the other.
+     */
+    public void checkSettlement(final Long cashierId) {
+        if (cashierId == null || this.store.lockCashier(cashierId).isEmpty()) {
+            return;
+        }
+        this.tillDayGuard.checkNotClosed(cashierId);
     }
 
     /**
