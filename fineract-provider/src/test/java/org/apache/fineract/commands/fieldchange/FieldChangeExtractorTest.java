@@ -126,14 +126,18 @@ class FieldChangeExtractorTest {
 
     @Test
     void aCollectionGivesTheIdsTakenOutAndPutIn() {
+        // built first: a stand-in cannot be made while another is being told what to answer
+        final var removed = members(2L);
+        final var added = members(5L, 3L);
+        final var none = members();
         final CollectionChangeRecord roles = mock(CollectionChangeRecord.class);
         when(roles.getAttribute()).thenReturn("roles");
-        when(roles.getRemoveObjectList()).thenReturn(members(2L));
-        when(roles.getAddObjectList()).thenReturn(members(5L, 3L));
+        when(roles.getRemoveObjectList()).thenReturn(removed);
+        when(roles.getAddObjectList()).thenReturn(added);
         final CollectionChangeRecord untouched = mock(CollectionChangeRecord.class);
         when(untouched.getAttribute()).thenReturn("offices");
-        when(untouched.getRemoveObjectList()).thenReturn(members());
-        when(untouched.getAddObjectList()).thenReturn(members());
+        when(untouched.getRemoveObjectList()).thenReturn(none);
+        when(untouched.getAddObjectList()).thenReturn(none);
 
         assertThat(FieldChangeExtractor.extract("AppUser", changeSet(4L, roles, untouched), x -> null))
                 .containsExactly(new FieldChange("AppUser", "4", "roles", "2", "3, 5"));

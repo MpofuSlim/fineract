@@ -36,7 +36,9 @@ public class FieldChangeSessionCustomizer implements SessionCustomizer {
             if (descriptor.isAggregateDescriptor() || descriptor.isAggregateCollectionDescriptor()) {
                 continue;
             }
-            if (FieldChangeRules.isExcludedEntity(descriptor.getJavaClass().getSimpleName())) {
+            // a descriptor with no class behind it has no name to go by; isExcludedEntity leaves it out
+            final Class<?> type = descriptor.getJavaClass();
+            if (FieldChangeRules.isExcludedEntity(type == null ? null : type.getSimpleName())) {
                 continue;
             }
             descriptor.getEventManager().addListener(listener);
