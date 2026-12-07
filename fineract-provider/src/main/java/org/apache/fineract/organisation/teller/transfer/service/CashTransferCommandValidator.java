@@ -95,7 +95,7 @@ public class CashTransferCommandValidator {
         final String code = StringUtils.trimToNull(this.fromApiJsonHelper.extractStringNamed(KIND, element));
         final List<ApiParameterError> errors = new ArrayList<>();
         new DataValidatorBuilder(errors).resource(RESOURCE).parameter(KIND).value(code).notBlank()
-                .isOneOfTheseStringValues((Object[]) CashTransferKind.codes());
+                .isOneOfTheseStringValues(CashTransferKind.codes());
         throwIfAny(errors);
         return CashTransferKind.fromCode(code);
     }

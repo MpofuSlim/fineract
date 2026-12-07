@@ -19,6 +19,7 @@
 package org.apache.fineract.organisation.teller.transfer;
 
 import java.util.Arrays;
+import java.util.List;
 import org.apache.fineract.infrastructure.core.data.EnumOptionData;
 
 /**
@@ -53,15 +54,15 @@ public enum CashTransferStatus {
         return new EnumOptionData((long) this.value, this.code, this.description);
     }
 
-    public static String[] codes() {
-        return Arrays.stream(values()).map(CashTransferStatus::getCode).toArray(String[]::new);
+    public static List<String> codes() {
+        return Arrays.stream(values()).map(CashTransferStatus::getCode).toList();
     }
 
     /**
-     * @return the status by its API code, or null when the code names none
+     * @return the status by its API code, whatever its letter case, or null when the code names none
      */
     public static CashTransferStatus fromCode(final String code) {
-        return Arrays.stream(values()).filter(status -> status.code.equals(code)).findFirst().orElse(null);
+        return Arrays.stream(values()).filter(status -> status.code.equalsIgnoreCase(code)).findFirst().orElse(null);
     }
 
     public static CashTransferStatus fromInt(final int value) {

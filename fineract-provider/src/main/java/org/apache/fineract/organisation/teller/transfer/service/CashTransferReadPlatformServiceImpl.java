@@ -89,7 +89,7 @@ public class CashTransferReadPlatformServiceImpl implements CashTransferReadPlat
         if (statusCode != null) {
             final CashTransferStatus status = CashTransferStatus.fromCode(statusCode);
             if (status == null) {
-                throw new UnrecognizedQueryParamException("status", statusCode, (Object[]) CashTransferStatus.codes());
+                throw new UnrecognizedQueryParamException("status", statusCode, CashTransferStatus.codes().toArray());
             }
             sql.append(" and t.status = ?");
             arguments.add(status.getValue());
@@ -97,7 +97,7 @@ public class CashTransferReadPlatformServiceImpl implements CashTransferReadPlat
         if (kindCode != null) {
             final CashTransferKind kind = CashTransferKind.fromCode(kindCode);
             if (kind == null) {
-                throw new UnrecognizedQueryParamException("kind", kindCode, (Object[]) CashTransferKind.codes());
+                throw new UnrecognizedQueryParamException("kind", kindCode, CashTransferKind.codes().toArray());
             }
             sql.append(" and t.transfer_kind = ?");
             arguments.add(kind.getValue());
