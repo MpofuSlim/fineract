@@ -4247,4 +4247,31 @@ public class CommandWrapperBuilder {
         this.href = "/accounttransfers";
         return this;
     }
+
+    /** An entry on the bank's blacklist (row 181). Permission CREATE_BLACKLIST. */
+    public CommandWrapperBuilder createBlacklistEntry() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "BLACKLIST";
+        this.entityId = null;
+        this.href = "/blacklist";
+        return this;
+    }
+
+    /** Permission UPDATE_BLACKLIST. */
+    public CommandWrapperBuilder updateBlacklistEntry(final Long entryId) {
+        this.actionName = ACTION_UPDATE;
+        this.entityName = "BLACKLIST";
+        this.entityId = entryId;
+        this.href = "/blacklist/" + entryId;
+        return this;
+    }
+
+    /** Takes an entry off the list. Permission REMOVE_BLACKLIST. */
+    public CommandWrapperBuilder removeBlacklistEntry(final Long entryId) {
+        this.actionName = "REMOVE";
+        this.entityName = "BLACKLIST";
+        this.entityId = entryId;
+        this.href = "/blacklist/" + entryId + "?command=remove";
+        return this;
+    }
 }
