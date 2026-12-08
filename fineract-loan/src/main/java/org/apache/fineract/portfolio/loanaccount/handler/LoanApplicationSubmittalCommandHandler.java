@@ -24,6 +24,7 @@ import org.apache.fineract.commands.handler.NewCommandSourceHandler;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
 import org.apache.fineract.infrastructure.core.data.CommandProcessingResult;
 import org.apache.fineract.portfolio.loanaccount.service.LoanApplicationWritePlatformService;
+import org.apache.fineract.portfolio.loanproduct.code.service.LoanProductCodeLoanRules;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,11 +34,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoanApplicationSubmittalCommandHandler implements NewCommandSourceHandler {
 
     private final LoanApplicationWritePlatformService writePlatformService;
+    private final LoanProductCodeLoanRules loanProductCodeRules;
 
     @Transactional
     @Override
     public CommandProcessingResult processCommand(final JsonCommand command) {
 
-        return this.writePlatformService.submitApplication(command);
+        final CommandProcessingResult result = this.writePlatformService.submitApplication(command);
+        // The loan code (row 175): checked against the terms just saved; a refusal rolls the application back.
+        this.loanProductCodeRules.applyOnSubmit(result.getLoanId(), command);
+        return result;
     }
 }

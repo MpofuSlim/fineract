@@ -719,6 +719,35 @@ public class CommandWrapperBuilder {
         return this;
     }
 
+    /** A loan code of a product (row 175). Permission CREATE_LOANPRODUCTCODE. */
+    public CommandWrapperBuilder createLoanProductCode(final Long productId) {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "LOANPRODUCTCODE";
+        this.entityId = productId;
+        this.href = "/loanproducts/" + productId + "/codes";
+        return this;
+    }
+
+    /** Permission UPDATE_LOANPRODUCTCODE. */
+    public CommandWrapperBuilder updateLoanProductCode(final Long productId, final Long codeId) {
+        this.actionName = ACTION_UPDATE;
+        this.entityName = "LOANPRODUCTCODE";
+        this.entityId = productId;
+        this.subentityId = codeId;
+        this.href = "/loanproducts/" + productId + "/codes/" + codeId;
+        return this;
+    }
+
+    /** Permission DELETE_LOANPRODUCTCODE. */
+    public CommandWrapperBuilder deleteLoanProductCode(final Long productId, final Long codeId) {
+        this.actionName = ACTION_DELETE;
+        this.entityName = "LOANPRODUCTCODE";
+        this.entityId = productId;
+        this.subentityId = codeId;
+        this.href = "/loanproducts/" + productId + "/codes/" + codeId;
+        return this;
+    }
+
     public CommandWrapperBuilder createWorkingCapitalLoanProduct() {
         this.actionName = ACTION_CREATE;
         this.entityName = ENTITY_WORKINGCAPITALLOANPRODUCT;
