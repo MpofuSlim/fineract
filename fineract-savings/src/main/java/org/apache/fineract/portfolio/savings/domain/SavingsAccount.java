@@ -108,6 +108,7 @@ import org.apache.fineract.portfolio.savings.SavingsInterestCalculationType;
 import org.apache.fineract.portfolio.savings.SavingsPeriodFrequencyType;
 import org.apache.fineract.portfolio.savings.SavingsPostingInterestPeriodType;
 import org.apache.fineract.portfolio.savings.data.SavingsAccountTransactionDTO;
+import org.apache.fineract.portfolio.savings.domain.interest.InterestRatePlan;
 import org.apache.fineract.portfolio.savings.domain.interest.PostingPeriod;
 import org.apache.fineract.portfolio.savings.domain.interest.SavingsAccountTransactionDetailsForPostingPeriod;
 import org.apache.fineract.portfolio.savings.exception.InsufficientAccountBalanceException;
@@ -853,7 +854,10 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
         recalculateDailyBalances(openingAccountBalance, upToInterestCalculationDate, backdatedTxnsAllowedTill, postReversals);
 
         final List<PostingPeriod> allPostingPeriods = new ArrayList<>();
-        if (hasInterestCalculation() || hasOverdraftInterestCalculation()) {
+        // a rate plan earns interest even at a nominal rate of zero
+        final InterestRatePlan ratePlan = this.interestCalculationType == null ? null
+                : ratePlan(SavingsInterestCalculationType.fromInt(this.interestCalculationType));
+        if (hasInterestCalculation() || hasOverdraftInterestCalculation() || ratePlan != null) {
             // 1. default to calculate interest based on entire history OR
             // 2. determine latest 'posting period' and find interest credited to that
             // period
@@ -930,7 +934,7 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
                         interestRateAsFraction, daysInYearType.getValue(), upToInterestCalculationDate, interestPostTransactions,
                         isInterestTransfer, minBalanceForInterestCalculation, isSavingsInterestPostingAtCurrentPeriodEnd,
                         overdraftInterestRateAsFraction, minOverdraftForInterestCalculation, isUserPosting, financialYearBeginningMonth,
-                        this.maxBalanceForInterestCalculation);
+                        this.maxBalanceForInterestCalculation, ratePlan);
 
                 periodStartingBalance = postingPeriod.closingBalance();
 
@@ -2039,6 +2043,23 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
 
     public boolean isAccountNumberRequiresAutoGeneration() {
         return this.accountNumberRequiresAutoGeneration;
+    }
+
+    /**
+     * The dated, tiered or index-linked rate plan this account earns interest under, or null when it earns the nominal
+     * rate. Only a plain savings account on the daily balance method has one.
+     */
+    public InterestRatePlan ratePlan(final SavingsInterestCalculationType interestCalculationType) {
+        return this.depositType != null && this.depositType == 100
+                && interestCalculationType == SavingsInterestCalculationType.DAILY_BALANCE && this.savingsHelper != null
+                        ? this.savingsHelper.ratePlanFor(getId(), this.product == null ? null : this.product.getId())
+                        : null;
+    }
+
+    /** Whether this account earns under a rate plan, even at a nominal rate of zero. */
+    public boolean earnsUnderRatePlan() {
+        return this.interestCalculationType != null
+                && ratePlan(SavingsInterestCalculationType.fromInt(this.interestCalculationType)) != null;
     }
 
     public Long productId() {

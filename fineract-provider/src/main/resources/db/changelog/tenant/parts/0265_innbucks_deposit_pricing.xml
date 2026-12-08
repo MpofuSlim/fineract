@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <!-- Deposit pricing. A savings rate plan (m_savings_rate_plan, tiers in
+         m_savings_rate_plan_tier) sets the rate a savings product's accounts,
+         or one savings account, earn from an effective date: FLAT, TIERED by
+         balance (SLAB or BAND), INDEXED to an interest index
+         (m_interest_index, dated values in m_interest_index_value) plus a
+         margin between a floor and a cap, or NOMINAL. Withdrawal limits
+         (m_savings_withdrawal_limit, changes in
+         m_savings_withdrawal_limit_change) cap one withdrawal, a day's
+         withdrawals and their number. Times are UTC. -->
+    <changeSet author="innbucks" id="innbucks-interest-index-tables">
+        <createTable tableName="m_interest_index">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="code" type="VARCHAR(32)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_interest_index_code"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(500)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_interest_index_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createTable tableName="m_interest_index_value">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="index_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_interest_index_value_index" references="m_interest_index(id)"/>
+            </column>
+            <column name="effective_from" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_interest_index_value_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_interest_index_value" constraintName="uq_interest_index_value_date" columnNames="index_id, effective_from"/>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-savings-rate-plan-tables">
+        <createTable tableName="m_savings_rate_plan">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="product_id" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_rate_plan_product" references="m_savings_product(id)"/>
+            </column>
+            <column name="savings_id" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_rate_plan_savings" references="m_savings_account(id)"/>
+            </column>
+            <column name="effective_from" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rate" type="DECIMAL(19,6)"/>
+            <column name="tier_method" type="VARCHAR(10)"/>
+            <column name="index_id" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_rate_plan_index" references="m_interest_index(id)"/>
+            </column>
+            <column name="margin" type="DECIMAL(19,6)"/>
+            <column name="floor_rate" type="DECIMAL(19,6)"/>
+            <column name="cap_rate" type="DECIMAL(19,6)"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_rate_plan_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_savings_rate_plan" constraintName="uq_savings_rate_plan_product_date" columnNames="product_id, effective_from"/>
+        <addUniqueConstraint tableName="m_savings_rate_plan" constraintName="uq_savings_rate_plan_savings_date" columnNames="savings_id, effective_from"/>
+        <createIndex tableName="m_savings_rate_plan" indexName="idx_savings_rate_plan_savings">
+            <column name="savings_id"/>
+        </createIndex>
+        <createIndex tableName="m_savings_rate_plan" indexName="idx_savings_rate_plan_index">
+            <column name="index_id"/>
+        </createIndex>
+        <createTable tableName="m_savings_rate_plan_tier">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="plan_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_savings_rate_plan_tier_plan" references="m_savings_rate_plan(id)"/>
+            </column>
+            <column name="from_balance" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rate" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_savings_rate_plan_tier" constraintName="uq_savings_rate_plan_tier_from" columnNames="plan_id, from_balance"/>
+        <sql>ALTER TABLE m_savings_rate_plan ADD CONSTRAINT chk_savings_rate_plan_owner CHECK ((product_id IS NULL) &lt;&gt; (savings_id IS NULL))</sql>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-savings-withdrawal-limit-tables">
+        <createTable tableName="m_savings_withdrawal_limit">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="product_id" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_withdrawal_limit_product" references="m_savings_product(id)" unique="true" uniqueConstraintName="uq_savings_withdrawal_limit_product"/>
+            </column>
+            <column name="savings_id" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_withdrawal_limit_savings" references="m_savings_account(id)" unique="true" uniqueConstraintName="uq_savings_withdrawal_limit_savings"/>
+            </column>
+            <column name="max_per_transaction" type="DECIMAL(19,6)"/>
+            <column name="max_per_day" type="DECIMAL(19,6)"/>
+            <column name="max_count_per_day" type="INT"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="updated_by" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_withdrawal_limit_updated_by" references="m_appuser(id)"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createTable tableName="m_savings_withdrawal_limit_change">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="product_id" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_withdrawal_limit_change_product" references="m_savings_product(id)"/>
+            </column>
+            <column name="savings_id" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_withdrawal_limit_change_savings" references="m_savings_account(id)"/>
+            </column>
+            <column name="field_name" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="old_value" type="VARCHAR(100)"/>
+            <column name="new_value" type="VARCHAR(100)"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="changed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_withdrawal_limit_change_by" references="m_appuser(id)"/>
+            </column>
+            <column name="changed_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_savings_withdrawal_limit_change" indexName="idx_savings_withdrawal_limit_change_product">
+            <column name="product_id"/>
+        </createIndex>
+        <createIndex tableName="m_savings_withdrawal_limit_change" indexName="idx_savings_withdrawal_limit_change_savings">
+            <column name="savings_id"/>
+        </createIndex>
+        <sql>ALTER TABLE m_savings_withdrawal_limit ADD CONSTRAINT chk_savings_withdrawal_limit_owner CHECK ((product_id IS NULL) &lt;&gt; (savings_id IS NULL))</sql>
+    </changeSet>
+
+    <!-- Permissions. No role holds any of them until an operator grants it
+         (ALL_FUNCTIONS holders already can). -->
+    <changeSet author="innbucks" id="innbucks-deposit-pricing-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_SAVINGSRATEPLAN"/>
+            <column name="entity_name" value="SAVINGSRATEPLAN"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_SAVINGSRATEPLAN"/>
+            <column name="entity_name" value="SAVINGSRATEPLAN"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_SAVINGSRATEPLAN_CHECKER"/>
+            <column name="entity_name" value="SAVINGSRATEPLAN"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_SAVINGSRATEPLAN"/>
+            <column name="entity_name" value="SAVINGSRATEPLAN"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_SAVINGSRATEPLAN_CHECKER"/>
+            <column name="entity_name" value="SAVINGSRATEPLAN"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_INTERESTINDEX"/>
+            <column name="entity_name" value="INTERESTINDEX"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_INTERESTINDEX"/>
+            <column name="entity_name" value="INTERESTINDEX"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_INTERESTINDEX_CHECKER"/>
+            <column name="entity_name" value="INTERESTINDEX"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_INTERESTINDEXVALUE"/>
+            <column name="entity_name" value="INTERESTINDEXVALUE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_INTERESTINDEXVALUE_CHECKER"/>
+            <column name="entity_name" value="INTERESTINDEXVALUE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_INTERESTINDEXVALUE"/>
+            <column name="entity_name" value="INTERESTINDEXVALUE"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_INTERESTINDEXVALUE_CHECKER"/>
+            <column name="entity_name" value="INTERESTINDEXVALUE"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_SAVINGSWITHDRAWALLIMIT"/>
+            <column name="entity_name" value="SAVINGSWITHDRAWALLIMIT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_SAVINGSWITHDRAWALLIMIT"/>
+            <column name="entity_name" value="SAVINGSWITHDRAWALLIMIT"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_SAVINGSWITHDRAWALLIMIT_CHECKER"/>
+            <column name="entity_name" value="SAVINGSWITHDRAWALLIMIT"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_SAVINGSWITHDRAWALLIMIT"/>
+            <column name="entity_name" value="SAVINGSWITHDRAWALLIMIT"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_SAVINGSWITHDRAWALLIMIT_CHECKER"/>
+            <column name="entity_name" value="SAVINGSWITHDRAWALLIMIT"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
