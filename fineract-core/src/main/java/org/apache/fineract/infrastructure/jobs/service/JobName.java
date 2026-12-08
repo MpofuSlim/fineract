@@ -80,6 +80,7 @@ public enum JobName {
     JOURNAL_ENTRY_AGGREGATION("Journal Entry Aggregation"), //
     WORKING_CAPITAL_LOAN_COB_JOB("Working Capital Loan COB"), //
     EXPIRE_OVERDRAFT_FACILITIES("Expire Overdraft Facilities"), //
+    EXPIRE_CARD_AUTHORIZATIONS("Expire Card Authorizations"), //
     ; //
 
     private final String name;

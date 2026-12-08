@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <!-- Card authorizations. A card authorization (m_card_authorization) on
+         a savings account is approved with an amount on hold or declined
+         with a reason; it is adjusted, reversed, expired by the job, or
+         settled, a settlement past what the account may be overdrawn being a
+         technical overdraft; every step is kept (m_card_authorization_event).
+         A card number is never stored: card_ref is the processor's token or
+         the last four digits. Times are UTC. -->
+    <changeSet author="innbucks" id="innbucks-card-authorization-tables">
+        <createTable tableName="m_card_authorization">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="external_ref" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_card_authorization_external_ref"/>
+            </column>
+            <column name="savings_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_card_authorization_savings" references="m_savings_account(id)"/>
+            </column>
+            <column name="card_ref" type="VARCHAR(64)"/>
+            <column name="merchant_name" type="VARCHAR(150)"/>
+            <column name="merchant_category" type="VARCHAR(4)"/>
+            <column name="merchant_country" type="VARCHAR(3)"/>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="requested_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="held_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(12)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="decline_reason" type="VARCHAR(40)"/>
+            <column name="hold_transaction_id" type="BIGINT"/>
+            <column name="authorized_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expires_at" type="TIMESTAMP"/>
+            <column name="settled_amount" type="DECIMAL(19,6)"/>
+            <column name="settled_at" type="TIMESTAMP"/>
+            <column name="settlement_transaction_id" type="BIGINT"/>
+            <column name="refunded_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="technical_overdraft" type="DECIMAL(19,6)"/>
+            <column name="ended_at" type="TIMESTAMP"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_card_authorization_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="BIGINT">
+                <constraints foreignKeyName="fk_card_authorization_updated_by" references="m_appuser(id)"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_card_authorization" indexName="idx_card_authorization_savings">
+            <column name="savings_id"/>
+        </createIndex>
+        <createIndex tableName="m_card_authorization" indexName="idx_card_authorization_status_expiry">
+            <column name="status"/>
+        </createIndex>
+        <createTable tableName="m_card_authorization_event">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="authorization_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_card_authorization_event_authorization" references="m_card_authorization(id)"/>
+            </column>
+            <column name="event_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)"/>
+            <column name="transaction_id" type="BIGINT"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_card_authorization_event_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_card_authorization_event" indexName="idx_card_authorization_event_authorization">
+            <column name="authorization_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-expire-card-authorizations-job">
+        <insert tableName="job">
+            <column name="name" value="Expire Card Authorizations"/>
+            <column name="display_name" value="Expire Card Authorizations"/>
+            <column name="cron_expression" value="0 0/15 * * * ?"/>
+            <column name="create_time" valueDate="${current_datetime}"/>
+            <column name="task_priority" valueNumeric="5"/>
+            <column name="group_name"/>
+            <column name="previous_run_start_time"/>
+            <column name="job_key" value="Expire Card Authorizations _ DEFAULT"/>
+            <column name="initializing_errorlog"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="currently_running" valueBoolean="false"/>
+            <column name="updates_allowed" valueBoolean="true"/>
+            <column name="scheduler_group" valueNumeric="0"/>
+            <column name="is_misfired" valueBoolean="false"/>
+            <column name="node_id" valueNumeric="1"/>
+            <column name="is_mismatched_job" valueBoolean="true"/>
+            <column name="short_name" value="SA_CAEX"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-card-authorization-hold-days-config">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM c_configuration WHERE name = 'card-authorization-hold-days'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="card-authorization-hold-days"/>
+            <column name="value" valueNumeric="7"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="How many days a card authorization holds its amount when the request names none (1 to 30). The Expire Card Authorizations job releases the hold after that."/>
+        </insert>
+    </changeSet>
+
+    <!-- Permissions. No role holds any of them until an operator grants it
+         (ALL_FUNCTIONS holders already can). -->
+    <changeSet author="innbucks" id="innbucks-card-authorization-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_CARDAUTHORIZATION"/>
+            <column name="entity_name" value="CARDAUTHORIZATION"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CARDAUTHORIZATION"/>
+            <column name="entity_name" value="CARDAUTHORIZATION"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CARDAUTHORIZATION_CHECKER"/>
+            <column name="entity_name" value="CARDAUTHORIZATION"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CARDAUTHORIZATION"/>
+            <column name="entity_name" value="CARDAUTHORIZATION"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CARDAUTHORIZATION_CHECKER"/>
+            <column name="entity_name" value="CARDAUTHORIZATION"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="SETTLE_CARDAUTHORIZATION"/>
+            <column name="entity_name" value="CARDAUTHORIZATION"/>
+            <column name="action_name" value="SETTLE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="SETTLE_CARDAUTHORIZATION_CHECKER"/>
+            <column name="entity_name" value="CARDAUTHORIZATION"/>
+            <column name="action_name" value="SETTLE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REVERSE_CARDAUTHORIZATION"/>
+            <column name="entity_name" value="CARDAUTHORIZATION"/>
+            <column name="action_name" value="REVERSE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REVERSE_CARDAUTHORIZATION_CHECKER"/>
+            <column name="entity_name" value="CARDAUTHORIZATION"/>
+            <column name="action_name" value="REVERSE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REFUND_CARDAUTHORIZATION"/>
+            <column name="entity_name" value="CARDAUTHORIZATION"/>
+            <column name="action_name" value="REFUND"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REFUND_CARDAUTHORIZATION_CHECKER"/>
+            <column name="entity_name" value="CARDAUTHORIZATION"/>
+            <column name="action_name" value="REFUND_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_TECHNICALOVERDRAFT"/>
+            <column name="entity_name" value="TECHNICALOVERDRAFT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
