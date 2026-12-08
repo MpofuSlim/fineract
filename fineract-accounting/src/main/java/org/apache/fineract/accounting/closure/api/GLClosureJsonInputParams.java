@@ -31,7 +31,8 @@ public enum GLClosureJsonInputParams {
     CLOSING_DATE("closingDate"), //
     COMMENTS("comments"), //
     LOCALE("locale"), //
-    DATE_FORMAT("dateFormat"); //
+    DATE_FORMAT("dateFormat"), //
+    CLOSURE_TYPE("closureType"); //
 
     private final String value;
 

@@ -271,5 +271,6 @@
     <include file="parts/0250_innbucks_savings_max_interest_balance.xml" relativeToChangelogFile="true" />
     <include file="parts/0251_innbucks_savings_reactivation.xml" relativeToChangelogFile="true" />
     <include file="parts/0252_innbucks_gl_account_off_balance_sheet.xml" relativeToChangelogFile="true" />
+    <include file="parts/0253_innbucks_gl_closure_types.xml" relativeToChangelogFile="true" />
     <include file="parts/0254_innbucks_loan_prepayment_penalty.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

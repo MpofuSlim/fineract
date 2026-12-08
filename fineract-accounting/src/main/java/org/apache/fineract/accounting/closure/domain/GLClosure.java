@@ -32,6 +32,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.fineract.accounting.closure.api.GLClosureJsonInputParams;
+import org.apache.fineract.accounting.closure.exception.GLClosureTypeException;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
 import org.apache.fineract.infrastructure.core.domain.AbstractAuditableCustom;
 import org.apache.fineract.organisation.office.domain.Office;
@@ -56,8 +57,16 @@ public class GLClosure extends AbstractAuditableCustom {
     @Column(name = "comments", nullable = true, length = 500)
     private String comments;
 
-    public GLClosure(final Office office, final LocalDate closingDate, final String comments) {
+    /**
+     * {@link GLClosureType}: interim, preliminary or final (row 31). Interim on every closure made before types
+     * existed.
+     */
+    @Column(name = "closure_type", nullable = false)
+    private Integer closureType = GLClosureType.INTERIM.getValue();
+
+    public GLClosure(final Office office, final LocalDate closingDate, final String comments, final GLClosureType closureType) {
         this.office = office;
+        this.closureType = closureType.getValue();
         this.deleted = false;
         this.closingDate = closingDate;
         this.comments = StringUtils.defaultIfEmpty(comments, null);
@@ -69,13 +78,41 @@ public class GLClosure extends AbstractAuditableCustom {
     public static GLClosure fromJson(final Office office, final JsonCommand command) {
         final LocalDate closingDate = command.localDateValueOfParameterNamed(GLClosureJsonInputParams.CLOSING_DATE.getValue());
         final String comments = command.stringValueOfParameterNamed(GLClosureJsonInputParams.COMMENTS.getValue());
-        return new GLClosure(office, closingDate, comments);
+        final Integer type = command.integerValueSansLocaleOfParameterNamed(GLClosureJsonInputParams.CLOSURE_TYPE.getValue());
+        return new GLClosure(office, closingDate, comments, type == null ? GLClosureType.INTERIM : requireType(type));
     }
 
     public Map<String, Object> update(final JsonCommand command) {
         final Map<String, Object> actualChanges = new LinkedHashMap<>(5);
         handlePropertyUpdate(command, actualChanges, GLClosureJsonInputParams.COMMENTS.getValue(), this.comments);
+        final String typeParam = GLClosureJsonInputParams.CLOSURE_TYPE.getValue();
+        if (command.isChangeInIntegerSansLocaleParameterNamed(typeParam, this.closureType)) {
+            final GLClosureType to = requireType(command.integerValueSansLocaleOfParameterNamed(typeParam));
+            // a preliminary closure is made final; nothing else changes type (row 31)
+            if (getType() != GLClosureType.PRELIMINARY || to != GLClosureType.FINAL) {
+                throw GLClosureTypeException.changeNotAllowed(getId(), getType().name(), to.name());
+            }
+            this.closureType = to.getValue();
+            actualChanges.put(typeParam, to.getValue());
+        }
         return actualChanges;
+    }
+
+    public GLClosureType getType() {
+        final GLClosureType type = GLClosureType.fromInt(this.closureType);
+        return type == null ? GLClosureType.INTERIM : type;
+    }
+
+    public boolean isFinal() {
+        return getType() == GLClosureType.FINAL;
+    }
+
+    private static GLClosureType requireType(final Integer value) {
+        final GLClosureType type = GLClosureType.fromInt(value);
+        if (type == null) {
+            throw GLClosureTypeException.invalidType(value);
+        }
+        return type;
     }
 
     private void handlePropertyUpdate(final JsonCommand command, final Map<String, Object> actualChanges, final String paramName,

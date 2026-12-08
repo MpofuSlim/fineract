@@ -31,6 +31,7 @@ import org.apache.fineract.accounting.closure.exception.GLClosureInvalidDeleteEx
 import org.apache.fineract.accounting.closure.exception.GLClosureInvalidException;
 import org.apache.fineract.accounting.closure.exception.GLClosureInvalidException.GlClosureInvalidReason;
 import org.apache.fineract.accounting.closure.exception.GLClosureNotFoundException;
+import org.apache.fineract.accounting.closure.exception.GLClosureTypeException;
 import org.apache.fineract.accounting.closure.serialization.GLClosureCommandFromApiJsonDeserializer;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
 import org.apache.fineract.infrastructure.core.data.CommandProcessingResult;
@@ -126,6 +127,9 @@ public class GLClosureWritePlatformServiceJpaRepositoryImpl implements GLClosure
          * check if any closures are present for this branch at a later date than this closure date
          **/
         final LocalDate closureDate = glClosure.getClosingDate();
+        if (glClosure.isFinal()) {
+            throw GLClosureTypeException.finalCannotBeDeleted(glClosureId, closureDate);
+        }
         final GLClosure latestGLClosure = this.glClosureRepository.getLatestGLClosureByBranch(glClosure.getOffice().getId());
         if (DateUtils.isAfter(latestGLClosure.getClosingDate(), closureDate)) {
             throw new GLClosureInvalidDeleteException(latestGLClosure.getOffice().getId(), latestGLClosure.getOffice().getName(),

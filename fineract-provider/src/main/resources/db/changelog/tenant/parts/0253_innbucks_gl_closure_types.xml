@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- GL closure types (BR comparison row 31): interim, preliminary and
+         final. Every closure that exists today is interim (100), which is how
+         every closure has always behaved, so nothing already closed opens. -->
+    <changeSet author="innbucks" id="innbucks-gl-closure-type">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="acc_gl_closure" columnName="closure_type"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="acc_gl_closure">
+            <column name="closure_type" type="INT" defaultValueNumeric="100">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <!-- Who may post a manual adjusting entry into a period that only a
+         preliminary closure has closed. Not a command of its own (it is
+         checked inside the journal entry command), so not maker-checkerable:
+         the journal entry command's own maker-checker applies. -->
+    <changeSet author="innbucks" id="innbucks-permission-POSTADJUSTMENT_JOURNALENTRY">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'POSTADJUSTMENT_JOURNALENTRY'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="POSTADJUSTMENT_JOURNALENTRY"/>
+            <column name="entity_name" value="JOURNALENTRY"/>
+            <column name="action_name" value="POSTADJUSTMENT"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

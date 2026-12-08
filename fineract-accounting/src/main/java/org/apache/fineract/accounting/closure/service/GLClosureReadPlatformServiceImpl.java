@@ -25,6 +25,7 @@ import java.util.Arrays;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.accounting.closure.data.GLClosureData;
+import org.apache.fineract.accounting.closure.domain.GLClosureType;
 import org.apache.fineract.accounting.closure.exception.GLClosureNotFoundException;
 import org.apache.fineract.infrastructure.core.domain.JdbcSupport;
 import org.springframework.dao.EmptyResultDataAccessException;
@@ -44,7 +45,7 @@ public class GLClosureReadPlatformServiceImpl implements GLClosureReadPlatformSe
             return " glClosure.id as id, glClosure.office_id as officeId,office.name as officeName ,glClosure.closing_date as closingDate,"
                     + " glClosure.is_deleted as isDeleted, creatingUser.id as creatingUserId,creatingUser.username as creatingUserName,"
                     + " updatingUser.id as updatingUserId,updatingUser.username as updatingUserName, glClosure.created_date as createdDate,"
-                    + " glClosure.lastmodified_date as updatedDate, glClosure.comments as comments "
+                    + " glClosure.lastmodified_date as updatedDate, glClosure.comments as comments, glClosure.closure_type as closureType "
                     + " from acc_gl_closure as glClosure, m_appuser as creatingUser, m_appuser as updatingUser,m_office as office"
                     + " where glClosure.createdby_id=creatingUser.id and "
                     + " glClosure.lastmodifiedby_id=updatingUser.id and glClosure.office_id=office.id";
@@ -66,8 +67,11 @@ public class GLClosureReadPlatformServiceImpl implements GLClosureReadPlatformSe
             final String lastUpdatedByUserName = rs.getString("updatingUserName");
             final String comments = rs.getString("comments");
 
-            return new GLClosureData(id, officeId, officeName, closingDate, deleted, createdDate, lastUpdatedDate, creatingByUserId,
-                    createdByUserName, lastUpdatedByUserId, lastUpdatedByUserName, comments);
+            final GLClosureData data = new GLClosureData(id, officeId, officeName, closingDate, deleted, createdDate, lastUpdatedDate,
+                    creatingByUserId, createdByUserName, lastUpdatedByUserId, lastUpdatedByUserName, comments);
+            final GLClosureType type = GLClosureType.fromInt(JdbcSupport.getInteger(rs, "closureType"));
+            data.setClosureType((type == null ? GLClosureType.INTERIM : type).toEnumOptionData());
+            return data;
         }
     }
 

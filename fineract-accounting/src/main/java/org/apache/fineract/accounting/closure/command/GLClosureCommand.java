@@ -29,7 +29,7 @@ import org.apache.fineract.infrastructure.core.exception.PlatformApiDataValidati
 /**
  * Immutable command for adding an accounting closure
  */
-public record GLClosureCommand(Long id, Long officeId, LocalDate closingDate, String comments) {
+public record GLClosureCommand(Long id, Long officeId, LocalDate closingDate, String comments, Integer closureType) {
 
     public void validateForCreate() {
 
@@ -56,7 +56,8 @@ public record GLClosureCommand(Long id, Long officeId, LocalDate closingDate, St
 
         baseDataValidator.reset().parameter(GLClosureJsonInputParams.COMMENTS.getValue()).value(this.comments).ignoreIfNull()
                 .notExceedingLengthOf(500);
-        baseDataValidator.reset().anyOfNotNull(this.comments);
+        // closureType counts, so that making a preliminary closure final needs nothing else (row 31)
+        baseDataValidator.reset().anyOfNotNull(this.comments, this.closureType);
 
         if (!dataValidationErrors.isEmpty()) {
             throw new PlatformApiDataValidationException("validation.msg.validation.errors.exist", "Validation errors exist.",
