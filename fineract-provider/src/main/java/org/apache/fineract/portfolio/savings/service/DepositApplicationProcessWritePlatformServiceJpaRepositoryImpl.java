@@ -64,7 +64,9 @@ import org.apache.fineract.portfolio.calendar.domain.CalendarEntityType;
 import org.apache.fineract.portfolio.calendar.domain.CalendarFrequencyType;
 import org.apache.fineract.portfolio.calendar.domain.CalendarInstance;
 import org.apache.fineract.portfolio.calendar.domain.CalendarInstanceRepository;
+import org.apache.fineract.portfolio.calendar.domain.CalendarRepository;
 import org.apache.fineract.portfolio.calendar.domain.CalendarType;
+import org.apache.fineract.portfolio.calendar.exception.CalendarNotFoundException;
 import org.apache.fineract.portfolio.calendar.service.CalendarUtils;
 import org.apache.fineract.portfolio.client.domain.Client;
 import org.apache.fineract.portfolio.client.domain.ClientRepositoryWrapper;
@@ -121,6 +123,7 @@ public class DepositApplicationProcessWritePlatformServiceJpaRepositoryImpl impl
     private final ConfigurationDomainService configurationDomainService;
     private final AccountNumberFormatRepositoryWrapper accountNumberFormatRepository;
     private final BusinessEventNotifierService businessEventNotifierService;
+    private final CalendarRepository calendarRepository;
 
     /*
      * Guaranteed to throw an exception no matter what the data integrity issue is.
@@ -131,13 +134,13 @@ public class DepositApplicationProcessWritePlatformServiceJpaRepositoryImpl impl
         String param = null;
         Object[] msgArgs;
         Throwable checkEx = realCause == null ? dve : realCause;
-        if (checkEx.getMessage().contains("sa_account_no_UNIQUE")) {
+        if (checkEx.getMessage().contains("sa_account_no_UNIQUE") || containsDuplicateAccountNoErrorForPostgreSQL(checkEx)) {
             final String accountNo = command.stringValueOfParameterNamed("accountNo");
             msgCode += ".duplicate.accountNo";
             msg = "Savings account with accountNo " + accountNo + " already exists";
             param = "accountNo";
             msgArgs = new Object[] { accountNo, dve };
-        } else if (checkEx.getMessage().contains("sa_external_id_UNIQUE")) {
+        } else if (checkEx.getMessage().contains("sa_external_id_UNIQUE") || containsDuplicateExternalIdErrorForPostgreSQL(checkEx)) {
             final String externalId = command.stringValueOfParameterNamed("externalId");
             msgCode += ".duplicate.externalId";
             msg = "Savings account with externalId " + externalId + " already exists";
@@ -149,6 +152,16 @@ public class DepositApplicationProcessWritePlatformServiceJpaRepositoryImpl impl
         }
         log.error("Error occured.", dve);
         throw ErrorHandler.getMappable(dve, msgCode, msg, param, msgArgs);
+    }
+
+    // The schema does not name the unique constraints on m_savings_account, so PostgreSQL names them itself:
+    // <table>_<column>_key.
+    private static boolean containsDuplicateAccountNoErrorForPostgreSQL(final Throwable cause) {
+        return cause.getMessage().contains("m_savings_account_account_no_key");
+    }
+
+    private static boolean containsDuplicateExternalIdErrorForPostgreSQL(final Throwable cause) {
+        return cause.getMessage().contains("m_savings_account_external_id_key");
     }
 
     @Transactional
@@ -226,7 +239,9 @@ public class DepositApplicationProcessWritePlatformServiceJpaRepositoryImpl impl
             final RecurringDepositAccount account = (RecurringDepositAccount) this.depositAccountAssembler.assembleFrom(command,
                     submittedBy, DepositAccountType.RECURRING_DEPOSIT);
 
-            this.recurringDepositAccountRepository.save(account);
+            // Flush, so the account has its id: the id is assigned by the INSERT, and with an account number supplied
+            // in the request nothing below would send the INSERT before the answer and the calendar read the id.
+            this.recurringDepositAccountRepository.saveAndFlush(account);
 
             if (account.isAccountNumberRequiresAutoGeneration()) {
                 final AccountNumberFormat accountNumberFormat = this.accountNumberFormatRepository
@@ -305,8 +320,13 @@ public class DepositApplicationProcessWritePlatformServiceJpaRepositoryImpl impl
                             "error.msg.meeting.frequency.not.attached.to.group.to.which.client.belongs.to", defaultUserMessage,
                             account.clientId());
                 }
-                calendarInstance = CalendarInstance.from(parentCalendarInstance.getCalendar(), account.getId(),
-                        CalendarEntityType.SAVINGS.getValue());
+                // The lookup above can be answered from the cache, with a calendar read by an earlier request that JPA does not
+                // manage in this transaction. A new instance pointing at it would write that calendar again as a new row (the
+                // relation cascades PERSIST), so it points at the calendar as this transaction loads it.
+                final Long groupCalendarId = parentCalendarInstance.getCalendar().getId();
+                final Calendar groupCalendar = this.calendarRepository.findById(groupCalendarId)
+                        .orElseThrow(() -> new CalendarNotFoundException(groupCalendarId));
+                calendarInstance = CalendarInstance.from(groupCalendar, account.getId(), CalendarEntityType.SAVINGS.getValue());
             }
         } else {
             LocalDate calendarStartDate = account.depositStartDate();
