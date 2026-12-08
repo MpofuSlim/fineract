@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Two reports for the balance sheet and liquidity (BR comparison rows 43
+         and 281), run through /runreports like every other table report. The
+         SQL differs between PostgreSQL and MySQL only in date arithmetic and
+         month labels, hence one changeset per database. Each report gets its
+         own READ permission, so a role can be granted it without
+         ALL_FUNCTIONS_READ. -->
+    <changeSet author="innbucks" id="innbucks-report-current-and-non-current-split-postgresql" context="postgresql">
+        <insert tableName="stretchy_report">
+            <column name="report_name" value="Current and Non-current Split"/>
+            <column name="report_type" value="Table"/>
+            <column name="report_category" value="Accounting"/>
+            <column name="report_sql" value="select x.side as &quot;Side&quot;, x.product as &quot;Product&quot;, x.currency as &quot;Currency&quot;, count(distinct x.account_id) as &quot;Accounts&quot;, sum(x.current_amount) as &quot;Current (within 12 months)&quot;, sum(x.non_current_amount) as &quot;Non-current (after 12 months)&quot;, sum(x.current_amount + x.non_current_amount) as &quot;Total&quot; from ( select 'Asset: loans' as side, pl.name as product, l.currency_code as currency, l.id as account_id, case when r.duedate &lt;= (cast('${asOn}' as date) + interval '12 months') then (r.principal_amount - coalesce(r.principal_completed_derived, 0) - coalesce(r.principal_writtenoff_derived, 0)) else 0 end as current_amount, case when r.duedate &gt; (cast('${asOn}' as date) + interval '12 months') then (r.principal_amount - coalesce(r.principal_completed_derived, 0) - coalesce(r.principal_writtenoff_derived, 0)) else 0 end as non_current_amount from m_loan l join m_product_loan pl on pl.id = l.product_id join m_loan_repayment_schedule r on r.loan_id = l.id and r.completed_derived = false left join m_client c on c.id = l.client_id left join m_group g on g.id = l.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where l.loan_status_id = 300 and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (l.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select case sa.deposit_type_enum when 200 then 'Liability: fixed deposits' else 'Liability: recurring deposits' end, sp.name, sa.currency_code, sa.id, case when t.maturity_date is null or t.maturity_date &lt;= (cast('${asOn}' as date) + interval '12 months') then coalesce(sa.account_balance_derived, 0) else 0 end, case when t.maturity_date &gt; (cast('${asOn}' as date) + interval '12 months') then coalesce(sa.account_balance_derived, 0) else 0 end from m_savings_account sa join m_savings_product sp on sp.id = sa.product_id join m_deposit_account_term_and_preclosure t on t.savings_account_id = sa.id left join m_client c on c.id = sa.client_id left join m_group g on g.id = sa.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where sa.status_enum = 300 and sa.deposit_type_enum in (200, 300) and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (sa.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select 'Liability: savings', sp.name, sa.currency_code, sa.id, coalesce(sa.account_balance_derived, 0), 0 from m_savings_account sa join m_savings_product sp on sp.id = sa.product_id left join m_client c on c.id = sa.client_id left join m_group g on g.id = sa.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where sa.status_enum = 300 and sa.deposit_type_enum = 100 and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (sa.currency_code = '${currencyId}' or '-1' = '${currencyId}') ) x group by x.side, x.product, x.currency order by x.side, x.product, x.currency"/>
+            <column name="description" value="Loans receivable and deposits as at a date, split into the part due within twelve months (current) and the rest (non-current). Loans: principal still to be repaid, by each instalment's due date; an overdue instalment is current. Fixed and recurring deposits: the balance, by maturity date. Savings: repayable on demand, so current. BR comparison row 43."/>
+            <column name="core_report" valueBoolean="false"/>
+            <column name="use_report" valueBoolean="true"/>
+            <column name="self_service_user_report" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-report-current-and-non-current-split-mysql" context="mysql">
+        <insert tableName="stretchy_report">
+            <column name="report_name" value="Current and Non-current Split"/>
+            <column name="report_type" value="Table"/>
+            <column name="report_category" value="Accounting"/>
+            <column name="report_sql" value="select x.side as &quot;Side&quot;, x.product as &quot;Product&quot;, x.currency as &quot;Currency&quot;, count(distinct x.account_id) as &quot;Accounts&quot;, sum(x.current_amount) as &quot;Current (within 12 months)&quot;, sum(x.non_current_amount) as &quot;Non-current (after 12 months)&quot;, sum(x.current_amount + x.non_current_amount) as &quot;Total&quot; from ( select 'Asset: loans' as side, pl.name as product, l.currency_code as currency, l.id as account_id, case when r.duedate &lt;= date_add('${asOn}', interval 12 month) then (r.principal_amount - coalesce(r.principal_completed_derived, 0) - coalesce(r.principal_writtenoff_derived, 0)) else 0 end as current_amount, case when r.duedate &gt; date_add('${asOn}', interval 12 month) then (r.principal_amount - coalesce(r.principal_completed_derived, 0) - coalesce(r.principal_writtenoff_derived, 0)) else 0 end as non_current_amount from m_loan l join m_product_loan pl on pl.id = l.product_id join m_loan_repayment_schedule r on r.loan_id = l.id and r.completed_derived = false left join m_client c on c.id = l.client_id left join m_group g on g.id = l.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where l.loan_status_id = 300 and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (l.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select case sa.deposit_type_enum when 200 then 'Liability: fixed deposits' else 'Liability: recurring deposits' end, sp.name, sa.currency_code, sa.id, case when t.maturity_date is null or t.maturity_date &lt;= date_add('${asOn}', interval 12 month) then coalesce(sa.account_balance_derived, 0) else 0 end, case when t.maturity_date &gt; date_add('${asOn}', interval 12 month) then coalesce(sa.account_balance_derived, 0) else 0 end from m_savings_account sa join m_savings_product sp on sp.id = sa.product_id join m_deposit_account_term_and_preclosure t on t.savings_account_id = sa.id left join m_client c on c.id = sa.client_id left join m_group g on g.id = sa.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where sa.status_enum = 300 and sa.deposit_type_enum in (200, 300) and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (sa.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select 'Liability: savings', sp.name, sa.currency_code, sa.id, coalesce(sa.account_balance_derived, 0), 0 from m_savings_account sa join m_savings_product sp on sp.id = sa.product_id left join m_client c on c.id = sa.client_id left join m_group g on g.id = sa.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where sa.status_enum = 300 and sa.deposit_type_enum = 100 and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (sa.currency_code = '${currencyId}' or '-1' = '${currencyId}') ) x group by x.side, x.product, x.currency order by x.side, x.product, x.currency"/>
+            <column name="description" value="Loans receivable and deposits as at a date, split into the part due within twelve months (current) and the rest (non-current). Loans: principal still to be repaid, by each instalment's due date; an overdue instalment is current. Fixed and recurring deposits: the balance, by maturity date. Savings: repayable on demand, so current. BR comparison row 43."/>
+            <column name="core_report" valueBoolean="false"/>
+            <column name="use_report" valueBoolean="true"/>
+            <column name="self_service_user_report" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-report-cash-flow-projection-postgresql" context="postgresql">
+        <insert tableName="stretchy_report">
+            <column name="report_name" value="Cash Flow Projection"/>
+            <column name="report_type" value="Table"/>
+            <column name="report_category" value="Accounting"/>
+            <column name="report_sql" value="select x.month as &quot;Month&quot;, x.currency as &quot;Currency&quot;, sum(x.loan_repayments) as &quot;Loan repayments due (in)&quot;, sum(x.rd_instalments) as &quot;Recurring deposit instalments due (in)&quot;, sum(x.deposit_maturities) as &quot;Term deposits maturing (out)&quot;, sum(x.disbursements) as &quot;Loan disbursements planned (out)&quot;, sum(x.loan_repayments + x.rd_instalments - x.deposit_maturities - x.disbursements) as &quot;Net&quot; from ( select to_char(r.duedate, 'YYYY-MM') as month, l.currency_code as currency, (r.principal_amount - coalesce(r.principal_completed_derived, 0) - coalesce(r.principal_writtenoff_derived, 0)) + (coalesce(r.interest_amount, 0) - coalesce(r.interest_completed_derived, 0) - coalesce(r.interest_waived_derived, 0) - coalesce(r.interest_writtenoff_derived, 0)) + (coalesce(r.fee_charges_amount, 0) - coalesce(r.fee_charges_completed_derived, 0) - coalesce(r.fee_charges_waived_derived, 0) - coalesce(r.fee_charges_writtenoff_derived, 0)) + (coalesce(r.penalty_charges_amount, 0) - coalesce(r.penalty_charges_completed_derived, 0) - coalesce(r.penalty_charges_waived_derived, 0) - coalesce(r.penalty_charges_writtenoff_derived, 0)) as loan_repayments, 0 as rd_instalments, 0 as deposit_maturities, 0 as disbursements from m_loan l join m_loan_repayment_schedule r on r.loan_id = l.id and r.completed_derived = false left join m_client c on c.id = l.client_id left join m_group g on g.id = l.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where l.loan_status_id = 300 and r.duedate between '${startDate}' and '${endDate}' and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (l.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select to_char(s.duedate, 'YYYY-MM'), sa.currency_code, 0, s.deposit_amount - coalesce(s.deposit_amount_completed_derived, 0), 0, 0 from m_savings_account sa join m_mandatory_savings_schedule s on s.savings_account_id = sa.id and s.completed_derived = false left join m_client c on c.id = sa.client_id left join m_group g on g.id = sa.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where sa.status_enum = 300 and sa.deposit_type_enum = 300 and s.duedate between '${startDate}' and '${endDate}' and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (sa.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select to_char(t.maturity_date, 'YYYY-MM'), sa.currency_code, 0, 0, case t.on_account_closure_enum when 300 then 0 when 400 then coalesce(t.maturity_amount, 0) - coalesce(t.deposit_amount, 0) else coalesce(t.maturity_amount, 0) end, 0 from m_savings_account sa join m_deposit_account_term_and_preclosure t on t.savings_account_id = sa.id left join m_client c on c.id = sa.client_id left join m_group g on g.id = sa.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where sa.status_enum = 300 and sa.deposit_type_enum in (200, 300) and t.maturity_date between '${startDate}' and '${endDate}' and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (sa.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select to_char(d.expected_disburse_date, 'YYYY-MM'), l.currency_code, 0, 0, 0, d.principal from m_loan l join m_loan_disbursement_detail d on d.loan_id = l.id and d.disbursedon_date is null and d.is_reversed = false left join m_client c on c.id = l.client_id left join m_group g on g.id = l.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where l.loan_status_id in (200, 300) and d.expected_disburse_date between '${startDate}' and '${endDate}' and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (l.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select to_char(l.expected_disbursedon_date, 'YYYY-MM'), l.currency_code, 0, 0, 0, coalesce(l.approved_principal, l.principal_amount_proposed) from m_loan l left join m_client c on c.id = l.client_id left join m_group g on g.id = l.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where l.loan_status_id = 200 and not exists (select 1 from m_loan_disbursement_detail dd where dd.loan_id = l.id) and l.expected_disbursedon_date between '${startDate}' and '${endDate}' and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (l.currency_code = '${currencyId}' or '-1' = '${currencyId}') ) x group by x.month, x.currency order by x.month, x.currency"/>
+            <column name="description" value="Money expected in and out each month between two dates: loan instalments still unpaid (in), recurring deposit instalments still unpaid (in), term deposits maturing and paid out (out; a deposit reinvested in full pays nothing out, one reinvesting the principal pays out the interest), and loan disbursements planned (out: tranches not yet disbursed and approved loans not yet paid out). Instalments already overdue before the start are not included. BR comparison row 281."/>
+            <column name="core_report" valueBoolean="false"/>
+            <column name="use_report" valueBoolean="true"/>
+            <column name="self_service_user_report" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-report-cash-flow-projection-mysql" context="mysql">
+        <insert tableName="stretchy_report">
+            <column name="report_name" value="Cash Flow Projection"/>
+            <column name="report_type" value="Table"/>
+            <column name="report_category" value="Accounting"/>
+            <column name="report_sql" value="select x.month as &quot;Month&quot;, x.currency as &quot;Currency&quot;, sum(x.loan_repayments) as &quot;Loan repayments due (in)&quot;, sum(x.rd_instalments) as &quot;Recurring deposit instalments due (in)&quot;, sum(x.deposit_maturities) as &quot;Term deposits maturing (out)&quot;, sum(x.disbursements) as &quot;Loan disbursements planned (out)&quot;, sum(x.loan_repayments + x.rd_instalments - x.deposit_maturities - x.disbursements) as &quot;Net&quot; from ( select date_format(r.duedate, '%Y-%m') as month, l.currency_code as currency, (r.principal_amount - coalesce(r.principal_completed_derived, 0) - coalesce(r.principal_writtenoff_derived, 0)) + (coalesce(r.interest_amount, 0) - coalesce(r.interest_completed_derived, 0) - coalesce(r.interest_waived_derived, 0) - coalesce(r.interest_writtenoff_derived, 0)) + (coalesce(r.fee_charges_amount, 0) - coalesce(r.fee_charges_completed_derived, 0) - coalesce(r.fee_charges_waived_derived, 0) - coalesce(r.fee_charges_writtenoff_derived, 0)) + (coalesce(r.penalty_charges_amount, 0) - coalesce(r.penalty_charges_completed_derived, 0) - coalesce(r.penalty_charges_waived_derived, 0) - coalesce(r.penalty_charges_writtenoff_derived, 0)) as loan_repayments, 0 as rd_instalments, 0 as deposit_maturities, 0 as disbursements from m_loan l join m_loan_repayment_schedule r on r.loan_id = l.id and r.completed_derived = false left join m_client c on c.id = l.client_id left join m_group g on g.id = l.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where l.loan_status_id = 300 and r.duedate between '${startDate}' and '${endDate}' and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (l.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select date_format(s.duedate, '%Y-%m'), sa.currency_code, 0, s.deposit_amount - coalesce(s.deposit_amount_completed_derived, 0), 0, 0 from m_savings_account sa join m_mandatory_savings_schedule s on s.savings_account_id = sa.id and s.completed_derived = false left join m_client c on c.id = sa.client_id left join m_group g on g.id = sa.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where sa.status_enum = 300 and sa.deposit_type_enum = 300 and s.duedate between '${startDate}' and '${endDate}' and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (sa.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select date_format(t.maturity_date, '%Y-%m'), sa.currency_code, 0, 0, case t.on_account_closure_enum when 300 then 0 when 400 then coalesce(t.maturity_amount, 0) - coalesce(t.deposit_amount, 0) else coalesce(t.maturity_amount, 0) end, 0 from m_savings_account sa join m_deposit_account_term_and_preclosure t on t.savings_account_id = sa.id left join m_client c on c.id = sa.client_id left join m_group g on g.id = sa.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where sa.status_enum = 300 and sa.deposit_type_enum in (200, 300) and t.maturity_date between '${startDate}' and '${endDate}' and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (sa.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select date_format(d.expected_disburse_date, '%Y-%m'), l.currency_code, 0, 0, 0, d.principal from m_loan l join m_loan_disbursement_detail d on d.loan_id = l.id and d.disbursedon_date is null and d.is_reversed = false left join m_client c on c.id = l.client_id left join m_group g on g.id = l.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where l.loan_status_id in (200, 300) and d.expected_disburse_date between '${startDate}' and '${endDate}' and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (l.currency_code = '${currencyId}' or '-1' = '${currencyId}') union all select date_format(l.expected_disbursedon_date, '%Y-%m'), l.currency_code, 0, 0, 0, coalesce(l.approved_principal, l.principal_amount_proposed) from m_loan l left join m_client c on c.id = l.client_id left join m_group g on g.id = l.group_id join m_office o on o.id = coalesce(c.office_id, g.office_id) join m_office mo on mo.id = ${officeId} where l.loan_status_id = 200 and not exists (select 1 from m_loan_disbursement_detail dd where dd.loan_id = l.id) and l.expected_disbursedon_date between '${startDate}' and '${endDate}' and o.hierarchy like concat(mo.hierarchy, '%') and o.hierarchy like concat('${currentUserHierarchy}', '%') and (l.currency_code = '${currencyId}' or '-1' = '${currencyId}') ) x group by x.month, x.currency order by x.month, x.currency"/>
+            <column name="description" value="Money expected in and out each month between two dates: loan instalments still unpaid (in), recurring deposit instalments still unpaid (in), term deposits maturing and paid out (out; a deposit reinvested in full pays nothing out, one reinvesting the principal pays out the interest), and loan disbursements planned (out: tranches not yet disbursed and approved loans not yet paid out). Instalments already overdue before the start are not included. BR comparison row 281."/>
+            <column name="core_report" valueBoolean="false"/>
+            <column name="use_report" valueBoolean="true"/>
+            <column name="self_service_user_report" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-report-current-and-non-current-split-parameters">
+        <insert tableName="stretchy_report_parameter">
+            <column name="report_id" valueComputed="(select id from stretchy_report where report_name = 'Current and Non-current Split')"/>
+            <column name="parameter_id" valueComputed="(select id from stretchy_parameter where parameter_name = 'asOnDate')"/>
+            <column name="report_parameter_name" value="asOn"/>
+        </insert>
+        <insert tableName="stretchy_report_parameter">
+            <column name="report_id" valueComputed="(select id from stretchy_report where report_name = 'Current and Non-current Split')"/>
+            <column name="parameter_id" valueComputed="(select id from stretchy_parameter where parameter_name = 'OfficeIdSelectOne')"/>
+            <column name="report_parameter_name" value="officeId"/>
+        </insert>
+        <insert tableName="stretchy_report_parameter">
+            <column name="report_id" valueComputed="(select id from stretchy_report where report_name = 'Current and Non-current Split')"/>
+            <column name="parameter_id" valueComputed="(select id from stretchy_parameter where parameter_name = 'currencyIdSelectAll')"/>
+            <column name="report_parameter_name" value="currencyId"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-report-cash-flow-projection-parameters">
+        <insert tableName="stretchy_report_parameter">
+            <column name="report_id" valueComputed="(select id from stretchy_report where report_name = 'Cash Flow Projection')"/>
+            <column name="parameter_id" valueComputed="(select id from stretchy_parameter where parameter_name = 'startDateSelect')"/>
+            <column name="report_parameter_name" value="startDate"/>
+        </insert>
+        <insert tableName="stretchy_report_parameter">
+            <column name="report_id" valueComputed="(select id from stretchy_report where report_name = 'Cash Flow Projection')"/>
+            <column name="parameter_id" valueComputed="(select id from stretchy_parameter where parameter_name = 'endDateSelect')"/>
+            <column name="report_parameter_name" value="endDate"/>
+        </insert>
+        <insert tableName="stretchy_report_parameter">
+            <column name="report_id" valueComputed="(select id from stretchy_report where report_name = 'Cash Flow Projection')"/>
+            <column name="parameter_id" valueComputed="(select id from stretchy_parameter where parameter_name = 'OfficeIdSelectOne')"/>
+            <column name="report_parameter_name" value="officeId"/>
+        </insert>
+        <insert tableName="stretchy_report_parameter">
+            <column name="report_id" valueComputed="(select id from stretchy_report where report_name = 'Cash Flow Projection')"/>
+            <column name="parameter_id" valueComputed="(select id from stretchy_parameter where parameter_name = 'currencyIdSelectAll')"/>
+            <column name="report_parameter_name" value="currencyId"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-report-current-and-non-current-split-permission">
+        <insert tableName="m_permission">
+            <column name="grouping" value="report"/>
+            <column name="code" value="READ_Current and Non-current Split"/>
+            <column name="entity_name" value="Current and Non-current Split"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-report-cash-flow-projection-permission">
+        <insert tableName="m_permission">
+            <column name="grouping" value="report"/>
+            <column name="code" value="READ_Cash Flow Projection"/>
+            <column name="entity_name" value="Cash Flow Projection"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
