@@ -282,4 +282,5 @@
     <include file="parts/0261_innbucks_credit_appraisal.xml" relativeToChangelogFile="true" />
     <include file="parts/0262_innbucks_access_and_authority.xml" relativeToChangelogFile="true" />
     <include file="parts/0263_innbucks_multi_currency_ledger.xml" relativeToChangelogFile="true" />
+    <include file="parts/0264_innbucks_credit_arrangements.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>
