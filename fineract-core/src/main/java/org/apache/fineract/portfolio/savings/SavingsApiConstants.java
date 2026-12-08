@@ -60,6 +60,8 @@ public class SavingsApiConstants {
     public static final String COMMAND_HOLD_AMOUNT = "holdAmount";
     public static final String COMMAND_RELEASE_AMOUNT = "releaseAmount";
     public static final String COMMAND_UNBLOCK_ACCOUNT = "unblock";
+    /** Reactivates an inactive or dormant account, by someone allowed to (BR comparison row 76). */
+    public static final String COMMAND_REACTIVATE_ACCOUNT = "reactivate";
     public static final String COMMAND_BLOCK_ACCOUNT = "block";
     public static final String COMMAND_BLOCK_CREDIT = "blockCredit";
     public static final String COMMAND_BLOCK_DEBIT = "blockDebit";
@@ -141,6 +143,10 @@ public class SavingsApiConstants {
     public static final String minBalanceForInterestCalculationParamName = "minBalanceForInterestCalculation";
     /** The most of an account's balance that earns interest on any day: savings products only. */
     public static final String maxBalanceForInterestCalculationParamName = "maxBalanceForInterestCalculation";
+    /** Reactivation of inactive and dormant accounts: savings products with dormancy tracking only. */
+    public static final String reactivationMinTransactionsParamName = "reactivationMinTransactions";
+    public static final String reactivationWindowDaysParamName = "reactivationWindowDays";
+    public static final String reactivationRequiresApprovalParamName = "reactivationRequiresApproval";
     public static final String withdrawBalanceParamName = "withdrawBalance";
     public static final String onHoldFundsParamName = "onHoldFunds";
     public static final String savingsAmountOnHold = "savingsAmountOnHold";
