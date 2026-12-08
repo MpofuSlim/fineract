@@ -20,6 +20,7 @@ package org.apache.fineract.portfolio.account.data.request;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.List;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -43,4 +44,6 @@ public class AccountTransferRequest implements Serializable {
     private String toClientId;
     private String fromAccountId;
     private String fromOfficeId;
+    /** Who signed for the debit, when the from account has an operating mandate: client ids. */
+    private List<Long> signedBy;
 }

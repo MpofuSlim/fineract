@@ -278,4 +278,5 @@
     <include file="parts/0257_innbucks_loan_product_codes.xml" relativeToChangelogFile="true" />
     <include file="parts/0258_innbucks_internal_blacklist.xml" relativeToChangelogFile="true" />
     <include file="parts/0259_innbucks_maturity_and_cashflow_reports.xml" relativeToChangelogFile="true" />
+    <include file="parts/0260_innbucks_joint_accounts_and_mandates.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

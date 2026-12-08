@@ -4274,4 +4274,57 @@ public class CommandWrapperBuilder {
         this.href = "/blacklist/" + entryId + "?command=remove";
         return this;
     }
+
+    /**
+     * Permission CREATE_SAVINGSACCOUNTPARTY: a joint holder, signatory, attorney or mandate holder on a savings
+     * account.
+     */
+    public CommandWrapperBuilder addSavingsAccountParty(final Long accountId) {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "SAVINGSACCOUNTPARTY";
+        this.savingsId = accountId;
+        this.entityId = null;
+        this.href = "/savingsaccounts/" + accountId + "/parties";
+        return this;
+    }
+
+    /** Permission UPDATE_SAVINGSACCOUNTPARTY. */
+    public CommandWrapperBuilder updateSavingsAccountParty(final Long accountId, final Long partyId) {
+        this.actionName = ACTION_UPDATE;
+        this.entityName = "SAVINGSACCOUNTPARTY";
+        this.savingsId = accountId;
+        this.entityId = partyId;
+        this.href = "/savingsaccounts/" + accountId + "/parties/" + partyId;
+        return this;
+    }
+
+    /** Permission REVOKE_SAVINGSACCOUNTPARTY. */
+    public CommandWrapperBuilder revokeSavingsAccountParty(final Long accountId, final Long partyId) {
+        this.actionName = "REVOKE";
+        this.entityName = "SAVINGSACCOUNTPARTY";
+        this.savingsId = accountId;
+        this.entityId = partyId;
+        this.href = "/savingsaccounts/" + accountId + "/parties/" + partyId;
+        return this;
+    }
+
+    /** Permission UPDATE_SAVINGSACCOUNTMANDATE: how many must sign for a debit. */
+    public CommandWrapperBuilder updateSavingsAccountMandate(final Long accountId) {
+        this.actionName = ACTION_UPDATE;
+        this.entityName = "SAVINGSACCOUNTMANDATE";
+        this.savingsId = accountId;
+        this.entityId = accountId;
+        this.href = "/savingsaccounts/" + accountId + "/mandate";
+        return this;
+    }
+
+    /** Permission UPDATE_CLIENTSIGNATURE: which of the client's documents is its specimen signature. */
+    public CommandWrapperBuilder updateClientSignature(final Long clientId) {
+        this.actionName = ACTION_UPDATE;
+        this.entityName = "CLIENTSIGNATURE";
+        this.clientId = clientId;
+        this.entityId = clientId;
+        this.href = "/clients/" + clientId + "/signature";
+        return this;
+    }
 }
