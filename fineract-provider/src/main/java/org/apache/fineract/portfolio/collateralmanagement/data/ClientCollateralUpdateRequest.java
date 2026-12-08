@@ -44,5 +44,11 @@ public class ClientCollateralUpdateRequest implements Serializable {
 
     private BigDecimal quantity;
 
+    /** Absent leaves it as it is; "" clears it. At most 100 characters. */
+    private String referenceNumber;
+
+    /** Absent leaves it as it is; "" clears it. At most 500 characters. */
+    private String location;
+
     private String locale;
 }

@@ -41,9 +41,17 @@ public final class ClientCollateralManagementData {
 
     private final Long id;
 
+    /** Title deed, registration or certificate number; null when none was recorded. */
+    private final String referenceNumber;
+
+    /** Where the collateral is; null when none was recorded. */
+    private final String location;
+
     public static ClientCollateralManagementData instance(final String name, final BigDecimal quantity, final BigDecimal total,
-            final BigDecimal totalCollateral, final Long clientId, final List<LoanTransactionData> loanTransactionData, final Long id) {
-        return new ClientCollateralManagementData(name, quantity, total, totalCollateral, clientId, loanTransactionData, id);
+            final BigDecimal totalCollateral, final Long clientId, final List<LoanTransactionData> loanTransactionData, final Long id,
+            final String referenceNumber, final String location) {
+        return new ClientCollateralManagementData(name, quantity, total, totalCollateral, clientId, loanTransactionData, id,
+                referenceNumber, location);
     }
 
 }

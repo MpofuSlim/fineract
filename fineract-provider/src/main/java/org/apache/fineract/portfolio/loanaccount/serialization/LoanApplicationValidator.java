@@ -877,7 +877,7 @@ public final class LoanApplicationValidator {
         if (!StringUtils.isBlank(loanTypeStr)) {
             final AccountType loanAccountType = AccountType.fromName(loanTypeStr);
             if (loanAccountType.isIndividualAccount()) {
-                Set<LoanCollateralManagement> collateral = this.collateralAssembler.fromParsedJson(element);
+                Set<LoanCollateralManagement> collateral = this.collateralAssembler.checkFromParsedJson(element);
                 if (!collateral.isEmpty()) {
                     BigDecimal totalValue = BigDecimal.ZERO;
                     for (LoanCollateralManagement collateralManagement : collateral) {

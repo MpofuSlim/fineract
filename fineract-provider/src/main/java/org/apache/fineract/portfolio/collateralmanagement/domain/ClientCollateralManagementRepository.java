@@ -30,4 +30,11 @@ public interface ClientCollateralManagementRepository
 
     @Query("select clientCollateral from ClientCollateralManagement clientCollateral where clientCollateral.client=:client")
     List<ClientCollateralManagement> findByClientId(@Param("client") Client client);
+
+    /** Every client collateral of one collateral type carrying this reference key, oldest first. */
+    @Query("select clientCollateral from ClientCollateralManagement clientCollateral"
+            + " where clientCollateral.collateral.id = :collateralId and clientCollateral.referenceKey = :referenceKey"
+            + " order by clientCollateral.id")
+    List<ClientCollateralManagement> findByCollateralAndReferenceKey(@Param("collateralId") Long collateralId,
+            @Param("referenceKey") String referenceKey);
 }

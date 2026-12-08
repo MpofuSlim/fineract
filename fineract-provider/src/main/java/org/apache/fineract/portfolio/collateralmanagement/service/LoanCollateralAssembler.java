@@ -43,7 +43,25 @@ public class LoanCollateralAssembler {
     private final LoanCollateralManagementRepository loanCollateralRepository;
     private final ClientCollateralManagementRepositoryWrapper clientCollateralManagementRepositoryWrapper;
 
+    /**
+     * Builds the pledges a loan request names and takes their quantities out of the clients' collateral. Call it once
+     * per request, from the step that saves the loan.
+     */
     public Set<LoanCollateralManagement> fromParsedJson(final JsonElement element) {
+        return assemble(element, true);
+    }
+
+    /**
+     * Builds the same pledges and refuses a quantity the client does not have, but changes no client collateral. For a
+     * validator: upstream validated with {@link #fromParsedJson}, so every application took the pledged quantity out of
+     * the client's collateral twice (once to validate, once to save), and pledging all of an item (a house, a car: a
+     * quantity of 1) was always refused.
+     */
+    public Set<LoanCollateralManagement> checkFromParsedJson(final JsonElement element) {
+        return assemble(element, false);
+    }
+
+    private Set<LoanCollateralManagement> assemble(final JsonElement element, final boolean takeFromClientCollateral) {
 
         final Set<LoanCollateralManagement> collateralItems = new HashSet<>();
 
@@ -67,7 +85,9 @@ public class LoanCollateralAssembler {
                     if (BigDecimal.ZERO.compareTo(updatedClientQuantity) > 0) {
                         throw new InvalidAmountOfCollateralQuantity(quantity);
                     }
-                    clientCollateral.updateQuantity(updatedClientQuantity);
+                    if (takeFromClientCollateral) {
+                        clientCollateral.updateQuantity(updatedClientQuantity);
+                    }
                     collateralItems.add(LoanCollateralManagement.from(clientCollateral, quantity));
                 } else {
                     LoanCollateralManagement loanCollateralManagement = this.loanCollateralRepository.findById(id)
@@ -80,10 +100,14 @@ public class LoanCollateralAssembler {
                             throw new InvalidAmountOfCollateralQuantity(quantity);
                         }
                     } else {
-                        updatedClientQuantity = quantity;
+                        // The pledge keeps its quantity, so the client's free quantity stays as it is. Upstream set it
+                        // to the pledged quantity here.
+                        updatedClientQuantity = clientCollateral.getQuantity();
                     }
 
-                    clientCollateral.updateQuantity(updatedClientQuantity);
+                    if (takeFromClientCollateral) {
+                        clientCollateral.updateQuantity(updatedClientQuantity);
+                    }
                     collateralItems
                             .add(LoanCollateralManagement.fromExisting(clientCollateral, quantity, loanCollateralManagement.getLoanData(),
                                     loanCollateralManagement.getLoanTransaction(), loanCollateralManagement.getId()));

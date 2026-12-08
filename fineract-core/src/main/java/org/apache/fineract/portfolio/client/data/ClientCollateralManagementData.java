@@ -34,5 +34,9 @@ public final class ClientCollateralManagementData implements Serializable {
     private final BigDecimal unitPrice;
     private final BigDecimal total;
     private final BigDecimal totalCollateral;
+    /** Title deed, registration or certificate number; null when none was recorded. */
+    private final String referenceNumber;
+    /** Where the collateral is; null when none was recorded. */
+    private final String location;
 
 }
