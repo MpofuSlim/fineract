@@ -87,7 +87,9 @@ public enum StandingInstructionType {
         return this.value.equals(StandingInstructionType.TOP_UP.getValue());
     }
 
-    /** A sweep or a top-up: the amount is a target balance, and what moves is worked out from the balances on each run. */
+    /**
+     * A sweep or a top-up: the amount is a target balance, and what moves is worked out from the balances on each run.
+     */
     public boolean isBalanceTarget() {
         return isSweep() || isTopUp();
     }

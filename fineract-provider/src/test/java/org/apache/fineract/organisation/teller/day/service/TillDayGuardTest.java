@@ -91,9 +91,9 @@ class TillDayGuardTest {
     void theBankMovesNoCashOnceTheTillsDayIsCounted() {
         for (final TillDayStatus status : new TillDayStatus[] { TillDayStatus.AWAITING_AUTHORISATION, TillDayStatus.CLOSED }) {
             when(this.store.findDayOn(CASHIER, TODAY)).thenReturn(Optional.of(day(status)));
-            assertThatThrownBy(() -> this.underTest.checkNotClosed(CASHIER)).as("%s", status)
-                    .isInstanceOfSatisfying(TillDayStateException.class,
-                            e -> assertThat(e.getGlobalisationMessageCode()).isEqualTo("error.msg.till.day.till.closed"));
+            assertThatThrownBy(() -> this.underTest.checkNotClosed(CASHIER)).as("%s", status).isInstanceOfSatisfying(
+                    TillDayStateException.class,
+                    e -> assertThat(e.getGlobalisationMessageCode()).isEqualTo("error.msg.till.day.till.closed"));
         }
     }
 

@@ -105,8 +105,8 @@ public class CashTransferStore {
 
     /** What the rules need to know of a transfer, with the hierarchies of its two offices. */
     public record TransferFacts(Long id, CashTransferKind kind, CashTransferStatus status, String currencyCode, BigDecimal amount,
-            Long fromOfficeId, String fromOfficeHierarchy, Long toOfficeId, String toOfficeHierarchy, Long fromCashierId,
-            Long toCashierId, Long bankGlAccountId, String reference, Long sentBy) {
+            Long fromOfficeId, String fromOfficeHierarchy, Long toOfficeId, String toOfficeHierarchy, Long fromCashierId, Long toCashierId,
+            Long bankGlAccountId, String reference, Long sentBy) {
 
         /** Whether either side is in an office the user's office covers. */
         public boolean visibleTo(final String userHierarchy) {
@@ -119,8 +119,7 @@ public class CashTransferStore {
     }
 
     /** A vault's row: its limit, which may be null, and who last set it. */
-    public record VaultLimit(Long officeId, String currencyCode, BigDecimal cashLimit, OffsetDateTime updatedAt,
-            String updatedByUsername) {
+    public record VaultLimit(Long officeId, String currencyCode, BigDecimal cashLimit, OffsetDateTime updatedAt, String updatedByUsername) {
     }
 
     /** A sum for one office and currency. */
@@ -203,12 +202,10 @@ public class CashTransferStore {
 
     /** The limits of one office's vault, by currency. */
     public List<VaultLimit> vaultLimits(final Long officeId) {
-        return this.jdbcTemplate.query(
-                "select v.office_id as officeId, v.currency_code as currencyCode, v.cash_limit as cashLimit, "
-                        + "v.updated_on_utc as updatedOnUtc, u.username as updatedByUsername from m_vault v "
-                        + "left join m_appuser u on u.id = v.updated_by where v.office_id = ? and v.cash_limit is not null "
-                        + "order by v.currency_code",
-                CashTransferStore::vaultLimit, officeId);
+        return this.jdbcTemplate.query("select v.office_id as officeId, v.currency_code as currencyCode, v.cash_limit as cashLimit, "
+                + "v.updated_on_utc as updatedOnUtc, u.username as updatedByUsername from m_vault v "
+                + "left join m_appuser u on u.id = v.updated_by where v.office_id = ? and v.cash_limit is not null "
+                + "order by v.currency_code", CashTransferStore::vaultLimit, officeId);
     }
 
     /** Sets one vault's limit, whether it had a row or not. */
@@ -263,8 +260,9 @@ public class CashTransferStore {
      * the entry that reversed it are both counted, and cancel out.
      */
     public BigDecimal ledgerBalance(final Long glAccountId, final Long officeId, final String currencyCode) {
-        final BigDecimal balance = this.jdbcTemplate.queryForObject("select coalesce(sum(" + SIGNED_AMOUNT
-                + "), 0) from acc_gl_journal_entry je where je.account_id = ? and je.office_id = ? and je.currency_code = ?",
+        final BigDecimal balance = this.jdbcTemplate.queryForObject(
+                "select coalesce(sum(" + SIGNED_AMOUNT
+                        + "), 0) from acc_gl_journal_entry je where je.account_id = ? and je.office_id = ? and je.currency_code = ?",
                 BigDecimal.class, glAccountId, officeId, currencyCode);
         return balance == null ? BigDecimal.ZERO : balance;
     }

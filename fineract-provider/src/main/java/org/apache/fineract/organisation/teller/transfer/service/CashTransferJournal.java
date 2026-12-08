@@ -35,8 +35,8 @@ import org.apache.fineract.organisation.teller.transfer.exception.CashTransferSt
 import org.springframework.stereotype.Component;
 
 /**
- * Books a step of a cash transfer in the ledger. Each step is one balanced transaction in one office, so every
- * office's books balance on their own; the cash-in-transit account carries the amount between the two steps.
+ * Books a step of a cash transfer in the ledger. Each step is one balanced transaction in one office, so every office's
+ * books balance on their own; the cash-in-transit account carries the amount between the two steps.
  */
 @Component
 @RequiredArgsConstructor

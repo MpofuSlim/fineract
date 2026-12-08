@@ -40,8 +40,8 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Component;
 
 /**
- * Every statement that reads or writes m_bulk_transfer and m_bulk_transfer_item, and what a bulk transfer needs to
- * know of the accounts it moves money between. Plain SQL with bound parameters, so it runs unchanged on PostgreSQL and
+ * Every statement that reads or writes m_bulk_transfer and m_bulk_transfer_item, and what a bulk transfer needs to know
+ * of the accounts it moves money between. Plain SQL with bound parameters, so it runs unchanged on PostgreSQL and
  * MySQL. The money itself moves through the account transfer service, never here.
  */
 @Component
@@ -86,12 +86,14 @@ public class BulkTransferStore {
     }
 
     public Optional<SourceFacts> findSource(final Long accountId) {
-        return this.jdbcTemplate.query("select sa.id, sa.account_no, sa.currency_code, sa.client_id, o.id as office_id, o.hierarchy "
-                + "from m_savings_account sa left join m_client c on c.id = sa.client_id left join m_group g on g.id = sa.group_id "
-                + "join m_office o on o.id = coalesce(c.office_id, g.office_id) where sa.id = ?",
-                (rs, rowNum) -> new SourceFacts(rs.getLong("id"), rs.getString("account_no"), rs.getString("currency_code"),
-                        JdbcSupport.getLong(rs, "client_id"), rs.getLong("office_id"), rs.getString("hierarchy")),
-                accountId).stream().findFirst();
+        return this.jdbcTemplate
+                .query("select sa.id, sa.account_no, sa.currency_code, sa.client_id, o.id as office_id, o.hierarchy "
+                        + "from m_savings_account sa left join m_client c on c.id = sa.client_id left join m_group g on g.id = sa.group_id "
+                        + "join m_office o on o.id = coalesce(c.office_id, g.office_id) where sa.id = ?",
+                        (rs, rowNum) -> new SourceFacts(rs.getLong("id"), rs.getString("account_no"), rs.getString("currency_code"),
+                                JdbcSupport.getLong(rs, "client_id"), rs.getLong("office_id"), rs.getString("hierarchy")),
+                        accountId)
+                .stream().findFirst();
     }
 
     /**
@@ -145,9 +147,10 @@ public class BulkTransferStore {
     /** Records which account transfer carried one payment of a bulk transfer. */
     public void insertItem(final Long bulkTransferId, final int legNo, final PortfolioAccountType toAccountType, final Long toAccountId,
             final BigDecimal amount, final String description, final Long accountTransferId) {
-        this.jdbcTemplate.update("insert into m_bulk_transfer_item (bulk_transfer_id, leg_no, to_account_type, to_account_id, amount, "
-                + "description, account_transfer_details_id) values (?, ?, ?, ?, ?, ?, ?)", bulkTransferId, legNo,
-                toAccountType.getValue(), toAccountId, amount, description, accountTransferId);
+        this.jdbcTemplate.update(
+                "insert into m_bulk_transfer_item (bulk_transfer_id, leg_no, to_account_type, to_account_id, amount, "
+                        + "description, account_transfer_details_id) values (?, ?, ?, ?, ?, ?, ?)",
+                bulkTransferId, legNo, toAccountType.getValue(), toAccountId, amount, description, accountTransferId);
     }
 
     // ---- reading ---------------------------------------------------------------------------------------------------
@@ -165,8 +168,7 @@ public class BulkTransferStore {
     public List<BulkTransferItemData> items(final Long bulkTransferId) {
         return this.jdbcTemplate.query("select i.leg_no, i.to_account_type, i.to_account_id, i.amount, i.description, "
                 + "i.account_transfer_details_id, sa.account_no as savings_account_no, l.account_no as loan_account_no, t.is_reversed "
-                + "from m_bulk_transfer_item i "
-                + "left join m_savings_account sa on i.to_account_type = 2 and sa.id = i.to_account_id "
+                + "from m_bulk_transfer_item i " + "left join m_savings_account sa on i.to_account_type = 2 and sa.id = i.to_account_id "
                 + "left join m_loan l on i.to_account_type = 1 and l.id = i.to_account_id "
                 + "left join m_account_transfer_transaction t on t.account_transfer_details_id = i.account_transfer_details_id "
                 + "where i.bulk_transfer_id = ? order by i.leg_no", (rs, rowNum) -> {

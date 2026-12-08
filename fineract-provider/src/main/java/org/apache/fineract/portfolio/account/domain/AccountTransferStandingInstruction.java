@@ -259,7 +259,8 @@ public class AccountTransferStandingInstruction extends AbstractPersistableCusto
         }
         if (type.isBalanceTarget()
                 && (this.accountTransferDetails.fromSavingsAccount() == null || this.accountTransferDetails.toSavingsAccount() == null)) {
-            baseDataValidator.reset().parameter(instructionTypeParamName).value(this.instructionType).failWithCode("needs.two.savings.accounts");
+            baseDataValidator.reset().parameter(instructionTypeParamName).value(this.instructionType)
+                    .failWithCode("needs.two.savings.accounts");
         }
 
         if (type.isFixedAmoutTransfer() || type.isBalanceTarget()) {

@@ -67,7 +67,8 @@ public class TillDayReadPlatformServiceImpl implements TillDayReadPlatformServic
                     balance.openingCash(), balance.expectedCash(), balance.declaredCash(), balance.difference())).toList()).build();
         }
 
-        // open: what the till should hold now, in every currency the organisation works in and any the day was opened in
+        // open: what the till should hold now, in every currency the organisation works in and any the day was opened
+        // in
         final Map<String, BigDecimal> opening = new LinkedHashMap<>();
         this.transferStore.organisationCurrencies().forEach(currencyCode -> opening.put(currencyCode, BigDecimal.ZERO));
         stored.forEach(balance -> opening.put(balance.currencyCode(), balance.openingCash()));

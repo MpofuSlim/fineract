@@ -88,14 +88,14 @@ class CashTransferCommandValidatorTest {
         assertThat(vaults.reference()).isEqualTo("SEAL-1");
         assertThat(vaults.carrier()).isEqualTo("Fawcett");
 
-        final DispatchRequest fromBank = this.underTest.validateDispatch("{\"kind\":\"bankToVault\",\"toOfficeId\":3,\"bankGlAccountId\":31"
-                + MONEY, CURRENCIES);
+        final DispatchRequest fromBank = this.underTest
+                .validateDispatch("{\"kind\":\"bankToVault\",\"toOfficeId\":3,\"bankGlAccountId\":31" + MONEY, CURRENCIES);
         assertThat(fromBank.fromOfficeId()).isNull();
         assertThat(fromBank.toOfficeId()).isEqualTo(3L);
         assertThat(fromBank.bankGlAccountId()).isEqualTo(31L);
 
-        final DispatchRequest toBank = this.underTest.validateDispatch("{\"kind\":\"vaultToBank\",\"fromOfficeId\":2,\"bankGlAccountId\":31"
-                + MONEY, CURRENCIES);
+        final DispatchRequest toBank = this.underTest
+                .validateDispatch("{\"kind\":\"vaultToBank\",\"fromOfficeId\":2,\"bankGlAccountId\":31" + MONEY, CURRENCIES);
         assertThat(toBank.fromOfficeId()).isEqualTo(2L);
         assertThat(toBank.toOfficeId()).isNull();
 
@@ -130,14 +130,17 @@ class CashTransferCommandValidatorTest {
     @Test
     void theCurrencyIsOneInUseAndTheAmountIsAboveZero() {
         final String sides = "{\"kind\":\"vaultToVault\",\"fromOfficeId\":2,\"toOfficeId\":3";
-        assertInvalid(() -> this.underTest.validateDispatch(sides + ",\"currencyCode\":\"EUR\",\"amount\":10,\"locale\":\"en\"}", CURRENCIES),
+        assertInvalid(
+                () -> this.underTest.validateDispatch(sides + ",\"currencyCode\":\"EUR\",\"amount\":10,\"locale\":\"en\"}", CURRENCIES),
                 "validation.msg.cash.transfer.currencyCode.is.not.a.currency.in.use");
         assertInvalid(() -> this.underTest.validateDispatch(sides + ",\"amount\":10,\"locale\":\"en\"}", CURRENCIES),
                 "validation.msg.cash.transfer.currencyCode.cannot.be.blank");
         assertInvalid(() -> this.underTest.validateDispatch(sides + ",\"currencyCode\":\"USD\",\"locale\":\"en\"}", CURRENCIES),
                 "validation.msg.cash.transfer.amount.cannot.be.blank");
-        assertInvalid(() -> this.underTest.validateDispatch(sides + ",\"currencyCode\":\"USD\",\"amount\":0,\"locale\":\"en\"}", CURRENCIES));
-        assertInvalid(() -> this.underTest.validateDispatch(sides + ",\"currencyCode\":\"USD\",\"amount\":-5,\"locale\":\"en\"}", CURRENCIES));
+        assertInvalid(
+                () -> this.underTest.validateDispatch(sides + ",\"currencyCode\":\"USD\",\"amount\":0,\"locale\":\"en\"}", CURRENCIES));
+        assertInvalid(
+                () -> this.underTest.validateDispatch(sides + ",\"currencyCode\":\"USD\",\"amount\":-5,\"locale\":\"en\"}", CURRENCIES));
     }
 
     @Test
@@ -208,14 +211,14 @@ class CashTransferCommandValidatorTest {
         assertInvalid(() -> this.underTest.validateVaultLimits("{}", CURRENCIES));
         assertInvalid(() -> this.underTest.validateVaultLimits("{\"limits\":\"USD\"}", CURRENCIES));
         assertInvalid(() -> this.underTest.validateVaultLimits("{\"limits\":[\"USD\"],\"locale\":\"en\"}", CURRENCIES));
-        assertInvalid(() -> this.underTest.validateVaultLimits("{\"limits\":[{\"currencyCode\":\"EUR\",\"cashLimit\":10}],\"locale\":\"en\"}",
-                CURRENCIES));
+        assertInvalid(() -> this.underTest
+                .validateVaultLimits("{\"limits\":[{\"currencyCode\":\"EUR\",\"cashLimit\":10}],\"locale\":\"en\"}", CURRENCIES));
         assertInvalid(() -> this.underTest.validateVaultLimits(
                 "{\"limits\":[{\"currencyCode\":\"USD\",\"cashLimit\":10},{\"currencyCode\":\"USD\",\"cashLimit\":20}],\"locale\":\"en\"}",
                 CURRENCIES));
         assertInvalid(() -> this.underTest.validateVaultLimits("{\"limits\":[{\"currencyCode\":\"USD\"}],\"locale\":\"en\"}", CURRENCIES));
-        assertInvalid(() -> this.underTest.validateVaultLimits("{\"limits\":[{\"currencyCode\":\"USD\",\"cashLimit\":0}],\"locale\":\"en\"}",
-                CURRENCIES));
+        assertInvalid(() -> this.underTest
+                .validateVaultLimits("{\"limits\":[{\"currencyCode\":\"USD\",\"cashLimit\":0}],\"locale\":\"en\"}", CURRENCIES));
         assertInvalid(() -> this.underTest.validateVaultLimits(
                 "{\"limits\":[{\"currencyCode\":\"USD\",\"cashLimit\":10,\"transactionLimit\":5}],\"locale\":\"en\"}", CURRENCIES));
         assertThatThrownBy(() -> this.underTest.validateVaultLimits("{\"limits\":[],\"officeId\":4}", CURRENCIES))

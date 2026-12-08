@@ -320,13 +320,14 @@ public class TellerManagementReadPlatformServiceImpl implements TellerManagement
         final CashierTransactionMapper ctm = new CashierTransactionMapper();
 
         // The cashier's own movements belong to this allocation through cashier_id, so they are not windowed by date: a
-        // settle or cash-out recorded at any time - after midnight on the last day included - must still reduce the till.
+        // settle or cash-out recorded at any time - after midnight on the last day included - must still reduce the
+        // till.
         // (Windowing created_date, a timestamp, by the allocation's DATEs is what used to drop the last day.) Customer
         // transactions reach a cashier only through the staff member, so those are windowed, by transaction_date - a
         // plain DATE - on exactly the allocation's dates.
         String sql = "SELECT * FROM (SELECT " + ctm.cashierTxnSchema() + " WHERE txn.cashier_id = ? AND txn.currency_code = ?)"
-                + " cashier_txns "
-                + " union (select " + ctm.savingsTxnSchema() + " where sav_txn.is_reversed = false and c.id = ? and sav.currency_code = ? "
+                + " cashier_txns " + " union (select " + ctm.savingsTxnSchema()
+                + " where sav_txn.is_reversed = false and c.id = ? and sav.currency_code = ? "
                 + "and sav_txn.transaction_date between c.start_date and c.end_date "
                 + " and renum.enum_value in ('deposit','withdrawal fee', 'Pay Charge', 'withdrawal', 'Annual Fee', 'Waive Charge', 'Interest Posting', 'Overdraft Interest') "
                 + " and (sav_txn.payment_detail_id IS NULL OR payType.is_cash_payment = true) AND acnttrans.id IS NULL ) "

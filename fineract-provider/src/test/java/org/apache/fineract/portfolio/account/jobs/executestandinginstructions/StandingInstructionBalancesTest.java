@@ -92,9 +92,11 @@ class StandingInstructionBalancesTest {
         when(balances.savingsBalance(12L)).thenReturn(Optional.of(balance("1500", "1500")));
         when(balances.savingsBalance(88L)).thenReturn(Optional.of(balance("200", "200")));
 
-        assertThat(tasklet.balanceTargetAmount(StandingInstructionType.SWEEP, new BigDecimal("1000"), 12L, 88L)).isEqualByComparingTo("500");
+        assertThat(tasklet.balanceTargetAmount(StandingInstructionType.SWEEP, new BigDecimal("1000"), 12L, 88L))
+                .isEqualByComparingTo("500");
         verify(balances, never()).savingsBalance(88L);
-        assertThat(tasklet.balanceTargetAmount(StandingInstructionType.TOP_UP, new BigDecimal("1000"), 12L, 88L)).isEqualByComparingTo("800");
+        assertThat(tasklet.balanceTargetAmount(StandingInstructionType.TOP_UP, new BigDecimal("1000"), 12L, 88L))
+                .isEqualByComparingTo("800");
         // a sweep with no target recorded leaves nothing behind
         assertThat(tasklet.balanceTargetAmount(StandingInstructionType.SWEEP, null, 12L, 88L)).isEqualByComparingTo("1500");
 
