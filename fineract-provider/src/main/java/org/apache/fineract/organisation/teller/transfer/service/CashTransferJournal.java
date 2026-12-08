@@ -93,7 +93,8 @@ public class CashTransferJournal {
         if (!account.isDetailAccount()) {
             throw CashTransferStateException.accountNotUsable(account.getId(), "it is a header account");
         }
-        return account.requireOnBalanceSheet("a cash transfer");
+        account.requireOnBalanceSheet("a cash transfer");
+        return account;
     }
 
     /**

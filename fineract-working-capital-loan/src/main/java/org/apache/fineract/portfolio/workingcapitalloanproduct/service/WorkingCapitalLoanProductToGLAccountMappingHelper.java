@@ -278,7 +278,8 @@ public class WorkingCapitalLoanProductToGLAccountMappingHelper {
     }
 
     private GLAccount getAccountByIdAndType(final String paramName, final List<GLAccountType> expectedAccountTypes, final Long accountId) {
-        final GLAccount glAccount = this.accountRepositoryWrapper.findOneWithNotFoundDetection(accountId).requireOnBalanceSheet(paramName);
+        final GLAccount glAccount = this.accountRepositoryWrapper.findOneWithNotFoundDetection(accountId);
+        glAccount.requireOnBalanceSheet(paramName);
         final List<Integer> expectedValues = expectedAccountTypes.stream().map(GLAccountType::getValue).toList();
         if (!expectedValues.contains(glAccount.getType())) {
             throw new ProductToGLAccountMappingInvalidException(paramName, glAccount.getName(), accountId,
