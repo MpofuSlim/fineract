@@ -34,6 +34,7 @@ import org.apache.fineract.infrastructure.businessdate.service.BusinessDateReadP
 import org.apache.fineract.infrastructure.cache.domain.CacheType;
 import org.apache.fineract.infrastructure.cache.service.CacheWritePlatformService;
 import org.apache.fineract.infrastructure.configuration.domain.ConfigurationDomainService;
+import org.apache.fineract.infrastructure.core.data.ApiGlobalErrorResponse;
 import org.apache.fineract.infrastructure.core.domain.FineractPlatformTenant;
 import org.apache.fineract.infrastructure.core.serialization.ToApiJsonSerializer;
 import org.apache.fineract.infrastructure.core.service.ThreadLocalContextUtil;
@@ -79,6 +80,10 @@ public class TenantAwareBasicAuthenticationFilter extends BasicAuthenticationFil
 
     @Setter
     private RequestMatcher requestMatcher = AnyRequestMatcher.INSTANCE;
+
+    /** Refuses addresses that may not reach the API; none means every address may. */
+    @Setter
+    private RequestAccessGuard accessGuard;
 
     public TenantAwareBasicAuthenticationFilter(final AuthenticationManager authenticationManager,
             final AuthenticationEntryPoint authenticationEntryPoint, ToApiJsonSerializer<PlatformRequestLog> toApiJsonSerializer,
@@ -148,6 +153,19 @@ public class TenantAwareBasicAuthenticationFilter extends BasicAuthenticationFil
                         }
                         TenantAwareBasicAuthenticationFilter.FIRST_REQUEST_PROCESSED = true;
                     }
+
+                    if (this.accessGuard != null) {
+                        // before any credential is read: a refused address learns nothing about a password
+                        final RequestAccessGuard.Refusal refusal = this.accessGuard.check(request);
+                        if (refusal != null) {
+                            SecurityContextHolder.getContext().setAuthentication(null);
+                            response.setStatus(refusal.status());
+                            response.setContentType("application/json");
+                            response.getWriter().write(ApiGlobalErrorResponse
+                                    .create(refusal.status(), refusal.code(), refusal.message(), refusal.message()).toJson());
+                            return;
+                        }
+                    }
                 }
 
                 super.doFilterInternal(request, response, filterChain);
@@ -159,6 +177,9 @@ public class TenantAwareBasicAuthenticationFilter extends BasicAuthenticationFil
             response.addHeader("WWW-Authenticate", "Basic realm=\"" + "Fineract Platform API" + "\"");
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
         } finally {
+            if (this.accessGuard != null) {
+                this.accessGuard.clear();
+            }
             ThreadLocalContextUtil.reset();
             task.stop();
             final PlatformRequestLog msg = PlatformRequestLog.from(task, request);

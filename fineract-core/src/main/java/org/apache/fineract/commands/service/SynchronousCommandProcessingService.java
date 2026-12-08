@@ -41,6 +41,7 @@ import org.apache.fineract.commands.domain.CommandSource;
 import org.apache.fineract.commands.domain.CommandWrapper;
 import org.apache.fineract.commands.exception.CommandResultPersistenceException;
 import org.apache.fineract.commands.exception.UnsupportedCommandException;
+import org.apache.fineract.commands.exception.UserLimitExceededException;
 import org.apache.fineract.commands.handler.NewCommandSourceHandler;
 import org.apache.fineract.commands.provider.CommandHandlerProvider;
 import org.apache.fineract.infrastructure.configuration.domain.ConfigurationDomainService;
@@ -153,6 +154,11 @@ public class SynchronousCommandProcessingService implements CommandProcessingSer
             result = commandSourceService.processCommand(findCommandHandler(wrapper), command, commandSource, user, isApprovedByChecker);
         } catch (Throwable t) { // NOSONAR
             RuntimeException mappable = ErrorHandler.getMappable(t);
+            if (approvingParkedCommand && mappable instanceof UserLimitExceededException) {
+                // the checker's own limit is below it: it stays in the inbox, unchanged, for a checker whose limit
+                // covers it
+                throw mappable;
+            }
             ErrorInfo errorInfo = commandSourceService.generateErrorInfo(mappable);
             Integer statusCode = errorInfo.getStatusCode();
             commandSource.setResultStatusCode(statusCode);

@@ -1,0 +1,549 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <!-- Access and authority. The address allow-list and the ranges a user is
+         held to (m_ip_access_rule: no user = the tenant's allow-list), blocked
+         addresses and failed sign-ins counted per address (m_ip_block), API keys
+         (m_api_key: the key's SHA-256 and prefix, never the key), the access log
+         (m_access_log: sign-ins, refusals, and who read which record), posting
+         limits on users and roles (m_user_limit) and client exposure limits
+         (m_client_exposure_limit). Times are UTC. -->
+    <changeSet author="innbucks" id="innbucks-ip-access-tables">
+        <createTable tableName="m_ip_access_rule">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="cidr" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="appuser_id" type="BIGINT">
+                <constraints foreignKeyName="fk_ip_access_rule_user" references="m_appuser(id)" deleteCascade="true"/>
+            </column>
+            <column name="description" type="VARCHAR(200)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_ip_access_rule_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_ip_access_rule" indexName="idx_ip_access_rule_user">
+            <column name="appuser_id"/>
+        </createIndex>
+        <createTable tableName="m_ip_block">
+            <column name="ip" type="VARCHAR(45)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="failure_count" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="window_started_at" type="TIMESTAMP"/>
+            <column name="last_username" type="VARCHAR(100)"/>
+            <column name="blocked_at" type="TIMESTAMP"/>
+            <column name="blocked_until" type="TIMESTAMP"/>
+            <column name="block_reason" type="VARCHAR(200)"/>
+            <column name="blocked_by" type="BIGINT">
+                <constraints foreignKeyName="fk_ip_block_blocked_by" references="m_appuser(id)"/>
+            </column>
+            <column name="unblocked_at" type="TIMESTAMP"/>
+            <column name="unblocked_by" type="BIGINT">
+                <constraints foreignKeyName="fk_ip_block_unblocked_by" references="m_appuser(id)"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_ip_block" indexName="idx_ip_block_blocked_at">
+            <column name="blocked_at"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-api-key-table">
+        <createTable tableName="m_api_key">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="appuser_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_api_key_user" references="m_appuser(id)"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_prefix" type="VARCHAR(12)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_hash" type="VARCHAR(64)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_api_key_hash"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_api_key_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expires_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="revoked_at" type="TIMESTAMP"/>
+            <column name="revoked_by" type="BIGINT">
+                <constraints foreignKeyName="fk_api_key_revoked_by" references="m_appuser(id)"/>
+            </column>
+            <column name="revoke_reason" type="VARCHAR(200)"/>
+            <column name="last_used_at" type="TIMESTAMP"/>
+            <column name="last_used_ip" type="VARCHAR(45)"/>
+            <column name="replaced_by_id" type="BIGINT">
+                <constraints foreignKeyName="fk_api_key_replaced_by" references="m_api_key(id)"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_api_key" indexName="idx_api_key_user">
+            <column name="appuser_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-access-log-table">
+        <createTable tableName="m_access_log">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="occurred_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="event_type" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- no foreign key: the log outlives the users it names -->
+            <column name="appuser_id" type="BIGINT"/>
+            <column name="username" type="VARCHAR(100)"/>
+            <column name="ip" type="VARCHAR(45)"/>
+            <column name="user_agent" type="VARCHAR(200)"/>
+            <column name="entity_type" type="VARCHAR(40)"/>
+            <column name="entity_ref" type="VARCHAR(100)"/>
+            <column name="detail" type="VARCHAR(500)"/>
+        </createTable>
+        <createIndex tableName="m_access_log" indexName="idx_access_log_occurred">
+            <column name="occurred_at"/>
+        </createIndex>
+        <createIndex tableName="m_access_log" indexName="idx_access_log_entity">
+            <column name="entity_type"/>
+            <column name="entity_ref"/>
+        </createIndex>
+        <createIndex tableName="m_access_log" indexName="idx_access_log_user">
+            <column name="appuser_id"/>
+        </createIndex>
+        <createIndex tableName="m_access_log" indexName="idx_access_log_ip">
+            <column name="ip"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-limit-tables">
+        <!-- scope_type ROLE or USER, scope_id the role's or the user's id -->
+        <createTable tableName="m_user_limit">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="scope_type" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="scope_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="limit_type" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="max_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="BIGINT">
+                <constraints foreignKeyName="fk_user_limit_updated_by" references="m_appuser(id)"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_user_limit" columnNames="scope_type, scope_id, limit_type, currency_code"
+                             constraintName="uq_user_limit"/>
+        <createTable tableName="m_client_exposure_limit">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- 1 person, 2 entity; null: every client -->
+            <column name="legal_form_id" type="INT"/>
+            <column name="max_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="BIGINT">
+                <constraints foreignKeyName="fk_exposure_limit_updated_by" references="m_appuser(id)"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-access-config-sequence" context="postgresql">
+        <sql>
+            SELECT SETVAL('c_configuration_id_seq', COALESCE(MAX(id), 0)+1, false ) FROM c_configuration;
+        </sql>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-access-config-ip-allow-list">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'ip-allow-list'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="ip-allow-list"/>
+            <column name="value" valueNumeric="0"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="false"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="When enabled, the API answers only addresses on the allow-list (GET /ipaccess) and internal addresses. Enabling it is refused while the list is empty or leaves out the address of whoever enables it."/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-access-config-ip-auto-block">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'ip-auto-block'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="ip-auto-block"/>
+            <column name="value" valueNumeric="20"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="When enabled, an address is blocked once this many sign-ins from it fail within ip-auto-block-window-minutes. Internal addresses and addresses on the allow-list are never blocked automatically."/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-access-config-ip-auto-block-window-minutes">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'ip-auto-block-window-minutes'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="ip-auto-block-window-minutes"/>
+            <column name="value" valueNumeric="15"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="The window, in minutes, in which failed sign-ins from one address are counted towards blocking it."/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-access-config-ip-auto-block-minutes">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'ip-auto-block-minutes'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="ip-auto-block-minutes"/>
+            <column name="value" valueNumeric="60"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="How long, in minutes, an address blocked for failed sign-ins stays blocked; 0 keeps it blocked until someone unblocks it."/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-access-config-access-log-reads">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'access-log-reads'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="access-log-reads"/>
+            <column name="value" valueNumeric="0"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="When enabled, the access log records who reads which client, group, account or loan, runs which report and searches for what."/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-access-config-access-log-read-dedup-minutes">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'access-log-read-dedup-minutes'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="access-log-read-dedup-minutes"/>
+            <column name="value" valueNumeric="15"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="A user reading the same record again within this many minutes is not logged again; 0 logs every read."/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-access-config-api-key-max-days">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'api-key-max-days'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="api-key-max-days"/>
+            <column name="value" valueNumeric="365"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="The longest life, in days, an API key may be issued with."/>
+        </insert>
+    </changeSet>
+
+    <!-- Permissions. No role holds any of them until an operator grants it
+         (ALL_FUNCTIONS holders already can). -->
+    <changeSet author="innbucks" id="innbucks-access-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="READ_IPACCESSRULE"/>
+            <column name="entity_name" value="IPACCESSRULE"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="CREATE_IPACCESSRULE"/>
+            <column name="entity_name" value="IPACCESSRULE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="CREATE_IPACCESSRULE_CHECKER"/>
+            <column name="entity_name" value="IPACCESSRULE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="DELETE_IPACCESSRULE"/>
+            <column name="entity_name" value="IPACCESSRULE"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="DELETE_IPACCESSRULE_CHECKER"/>
+            <column name="entity_name" value="IPACCESSRULE"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="READ_IPBLOCK"/>
+            <column name="entity_name" value="IPBLOCK"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="CREATE_IPBLOCK"/>
+            <column name="entity_name" value="IPBLOCK"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="CREATE_IPBLOCK_CHECKER"/>
+            <column name="entity_name" value="IPBLOCK"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="DELETE_IPBLOCK"/>
+            <column name="entity_name" value="IPBLOCK"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="DELETE_IPBLOCK_CHECKER"/>
+            <column name="entity_name" value="IPBLOCK"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="READ_APIKEY"/>
+            <column name="entity_name" value="APIKEY"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="CREATE_APIKEY"/>
+            <column name="entity_name" value="APIKEY"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="CREATE_APIKEY_CHECKER"/>
+            <column name="entity_name" value="APIKEY"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="ROTATE_APIKEY"/>
+            <column name="entity_name" value="APIKEY"/>
+            <column name="action_name" value="ROTATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="ROTATE_APIKEY_CHECKER"/>
+            <column name="entity_name" value="APIKEY"/>
+            <column name="action_name" value="ROTATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="REVOKE_APIKEY"/>
+            <column name="entity_name" value="APIKEY"/>
+            <column name="action_name" value="REVOKE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="REVOKE_APIKEY_CHECKER"/>
+            <column name="entity_name" value="APIKEY"/>
+            <column name="action_name" value="REVOKE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="READ_ACCESSLOG"/>
+            <column name="entity_name" value="ACCESSLOG"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="READ_USERLIMIT"/>
+            <column name="entity_name" value="USERLIMIT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="CREATE_USERLIMIT"/>
+            <column name="entity_name" value="USERLIMIT"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="CREATE_USERLIMIT_CHECKER"/>
+            <column name="entity_name" value="USERLIMIT"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="UPDATE_USERLIMIT"/>
+            <column name="entity_name" value="USERLIMIT"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="UPDATE_USERLIMIT_CHECKER"/>
+            <column name="entity_name" value="USERLIMIT"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="DELETE_USERLIMIT"/>
+            <column name="entity_name" value="USERLIMIT"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="DELETE_USERLIMIT_CHECKER"/>
+            <column name="entity_name" value="USERLIMIT"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_CLIENTEXPOSURELIMIT"/>
+            <column name="entity_name" value="CLIENTEXPOSURELIMIT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CLIENTEXPOSURELIMIT"/>
+            <column name="entity_name" value="CLIENTEXPOSURELIMIT"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CLIENTEXPOSURELIMIT_CHECKER"/>
+            <column name="entity_name" value="CLIENTEXPOSURELIMIT"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CLIENTEXPOSURELIMIT"/>
+            <column name="entity_name" value="CLIENTEXPOSURELIMIT"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CLIENTEXPOSURELIMIT_CHECKER"/>
+            <column name="entity_name" value="CLIENTEXPOSURELIMIT"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_CLIENTEXPOSURELIMIT"/>
+            <column name="entity_name" value="CLIENTEXPOSURELIMIT"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_CLIENTEXPOSURELIMIT_CHECKER"/>
+            <column name="entity_name" value="CLIENTEXPOSURELIMIT"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

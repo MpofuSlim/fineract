@@ -23,6 +23,7 @@ import static org.apache.fineract.commands.domain.CommandProcessingResultType.PR
 import static org.apache.fineract.commands.domain.CommandProcessingResultType.UNDER_PROCESSING;
 import static org.mockito.ArgumentMatchers.any;
 
+import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.util.Optional;
 import org.apache.fineract.batch.exception.ErrorInfo;
@@ -30,6 +31,7 @@ import org.apache.fineract.commands.domain.CommandSource;
 import org.apache.fineract.commands.domain.CommandSourceRepository;
 import org.apache.fineract.commands.domain.CommandWrapper;
 import org.apache.fineract.commands.exception.RollbackTransactionNotApprovedException;
+import org.apache.fineract.commands.exception.UserLimitExceededException;
 import org.apache.fineract.commands.handler.NewCommandSourceHandler;
 import org.apache.fineract.infrastructure.codes.exception.CodeNotFoundException;
 import org.apache.fineract.infrastructure.configuration.domain.ConfigurationDomainService;
@@ -50,6 +52,7 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
+import org.springframework.test.util.ReflectionTestUtils;
 
 public class CommandSourceServiceTest {
 
@@ -179,6 +182,94 @@ public class CommandSourceServiceTest {
 
         Assertions.assertSame(result, underTest.processCommand(handler, command, commandSource, Mockito.mock(AppUser.class), true));
         Assertions.assertEquals(PROCESSED.getValue(), commandSource.getStatus());
+    }
+
+    // ----- posting limits
+
+    @Test
+    public void commandAboveItsMakersLimitWaitsForAChecker() {
+        CommandSource commandSource = parkableCommandSource();
+        NewCommandSourceHandler handler = Mockito.mock(NewCommandSourceHandler.class);
+        JsonCommand command = JsonCommand.from("{}");
+        Mockito.when(handler.processCommand(command))
+                .thenReturn(new CommandProcessingResultBuilder().withOfficeId(7L).withEntityId(1L).build());
+        CommandPostingGuard guard = Mockito.mock(CommandPostingGuard.class);
+        Mockito.when(guard.check(any(), any(), any())).thenReturn(breach(true));
+        ReflectionTestUtils.setField(underTest, "postingGuard", guard);
+
+        Assertions.assertThrows(RollbackTransactionNotApprovedException.class,
+                () -> underTest.processCommand(handler, command, commandSource, Mockito.mock(AppUser.class), false));
+
+        Assertions.assertEquals(AWAITING_APPROVAL.getValue(), commandSource.getStatus());
+        Assertions.assertEquals(7L, commandSource.getOfficeId());
+    }
+
+    @Test
+    public void commandAboveItsMakersLimitThatCannotWaitIsRefused() {
+        CommandSource commandSource = parkableCommandSource();
+        NewCommandSourceHandler handler = Mockito.mock(NewCommandSourceHandler.class);
+        JsonCommand command = JsonCommand.from("{}");
+        Mockito.when(handler.processCommand(command)).thenReturn(new CommandProcessingResultBuilder().withEntityId(1L).build());
+        CommandPostingGuard guard = Mockito.mock(CommandPostingGuard.class);
+        Mockito.when(guard.check(any(), any(), any())).thenReturn(breach(false));
+        ReflectionTestUtils.setField(underTest, "postingGuard", guard);
+
+        UserLimitExceededException exception = Assertions.assertThrows(UserLimitExceededException.class,
+                () -> underTest.processCommand(handler, command, commandSource, Mockito.mock(AppUser.class), false));
+        Assertions.assertEquals("error.msg.user.limit.exceeded", exception.getGlobalisationMessageCode());
+        Assertions.assertEquals(UNDER_PROCESSING.getValue(), commandSource.getStatus());
+    }
+
+    @Test
+    public void checkerApprovesOnlyWithinTheirOwnLimit() {
+        CommandSource commandSource = parkableCommandSource();
+        NewCommandSourceHandler handler = Mockito.mock(NewCommandSourceHandler.class);
+        JsonCommand command = JsonCommand.from("{}");
+        Mockito.when(handler.processCommand(command)).thenReturn(new CommandProcessingResultBuilder().withEntityId(1L).build());
+        CommandPostingGuard guard = Mockito.mock(CommandPostingGuard.class);
+        Mockito.when(guard.check(any(), any(), any())).thenReturn(breach(true));
+        ReflectionTestUtils.setField(underTest, "postingGuard", guard);
+
+        UserLimitExceededException exception = Assertions.assertThrows(UserLimitExceededException.class,
+                () -> underTest.processCommand(handler, command, commandSource, Mockito.mock(AppUser.class), true));
+        Assertions.assertTrue(exception.getDefaultUserMessage().startsWith("Approving this is above your withdrawal limit of 1000"),
+                exception.getDefaultUserMessage());
+    }
+
+    @Test
+    public void commandParkedByMakerCheckerIsMeasuredOnlyWhenApproved() {
+        CommandSource commandSource = parkableCommandSource();
+        NewCommandSourceHandler handler = Mockito.mock(NewCommandSourceHandler.class);
+        JsonCommand command = JsonCommand.from("{}");
+        Mockito.when(handler.processCommand(command)).thenReturn(new CommandProcessingResultBuilder().withEntityId(1L).build());
+        Mockito.when(configurationDomainService.isMakerCheckerEnabledForTask("CREATE_CLIENT")).thenReturn(true);
+        CommandPostingGuard guard = Mockito.mock(CommandPostingGuard.class);
+        ReflectionTestUtils.setField(underTest, "postingGuard", guard);
+
+        Assertions.assertThrows(RollbackTransactionNotApprovedException.class,
+                () -> underTest.processCommand(handler, command, commandSource, Mockito.mock(AppUser.class), false));
+        Mockito.verifyNoInteractions(guard);
+    }
+
+    @Test
+    public void commandParkedForItsLimitIsCheckedWhenApproved() {
+        CommandSource commandSource = parkableCommandSource();
+        commandSource.markAsAwaitingApproval();
+        NewCommandSourceHandler handler = Mockito.mock(NewCommandSourceHandler.class);
+        JsonCommand command = JsonCommand.from("{}");
+        CommandProcessingResult result = new CommandProcessingResultBuilder().withEntityId(1L).build();
+        Mockito.when(handler.processCommand(command)).thenReturn(result);
+        CommandPostingGuard guard = Mockito.mock(CommandPostingGuard.class);
+        ReflectionTestUtils.setField(underTest, "postingGuard", guard);
+        AppUser checker = Mockito.mock(AppUser.class);
+
+        Assertions.assertSame(result, underTest.processCommand(handler, command, commandSource, checker, true));
+        Assertions.assertEquals(PROCESSED.getValue(), commandSource.getStatus());
+        Assertions.assertSame(checker, commandSource.getChecker());
+    }
+
+    private static CommandPostingGuard.LimitBreach breach(final boolean parkable) {
+        return new CommandPostingGuard.LimitBreach("WITHDRAWAL", "USD", new BigDecimal("2500"), new BigDecimal("1000"), parkable);
     }
 
     private static CommandSource parkableCommandSource() {
