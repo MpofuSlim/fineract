@@ -18,6 +18,7 @@
  */
 package org.apache.fineract.accounting.closure.domain;
 
+import java.time.LocalDate;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -27,4 +28,17 @@ public interface GLClosureRepository extends JpaRepository<GLClosure, Long>, Jpa
 
     @Query("select closure from GLClosure closure where closure.closingDate = (select max(closure1.closingDate) from GLClosure closure1 where closure1.office.id=:officeId)  and closure.office.id= :officeId")
     GLClosure getLatestGLClosureByBranch(@Param("officeId") Long officeId);
+
+    /** The closure that closed a date in an office: the earliest one on or after it, or none (row 31). */
+    @Query("select closure from GLClosure closure where closure.office.id = :officeId and closure.closingDate = (select min(closure1.closingDate) from GLClosure closure1 where closure1.office.id = :officeId and closure1.closingDate >= :date)")
+    GLClosure getClosureCovering(@Param("officeId") Long officeId, @Param("date") LocalDate date);
+
+    /** Whether a final closure on or after a date exists in an office (row 31). */
+    @Query("select count(closure) from GLClosure closure where closure.office.id = :officeId and closure.closureType = 300 and closure.closingDate >= :date")
+    long countFinalOnOrAfter(@Param("officeId") Long officeId, @Param("date") LocalDate date);
+
+    // EclipseLink's JPQL refuses "select count(x) > 0", so the boolean is worked out here
+    default boolean existsFinalOnOrAfter(final Long officeId, final LocalDate date) {
+        return countFinalOnOrAfter(officeId, date) > 0;
+    }
 }

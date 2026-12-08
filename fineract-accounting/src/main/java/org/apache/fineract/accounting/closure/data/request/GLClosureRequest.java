@@ -21,8 +21,8 @@ package org.apache.fineract.accounting.closure.data.request;
 import java.io.Serial;
 import java.io.Serializable;
 
-public record GLClosureRequest(Long id, Long officeId, String closingDate, String comments, String dateFormat,
-        String locale) implements Serializable {
+public record GLClosureRequest(Long id, Long officeId, String closingDate, String comments, String dateFormat, String locale,
+        Integer closureType) implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;

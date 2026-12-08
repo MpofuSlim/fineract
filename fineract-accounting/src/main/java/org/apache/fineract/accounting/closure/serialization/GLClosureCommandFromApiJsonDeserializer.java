@@ -61,6 +61,8 @@ public final class GLClosureCommandFromApiJsonDeserializer extends AbstractFromA
         final LocalDate closingDate = this.fromApiJsonHelper.extractLocalDateNamed(GLClosureJsonInputParams.CLOSING_DATE.getValue(),
                 element);
 
-        return new GLClosureCommand(id, officeId, closingDate, comments);
+        final Integer closureType = this.fromApiJsonHelper.extractIntegerSansLocaleNamed(GLClosureJsonInputParams.CLOSURE_TYPE.getValue(),
+                element);
+        return new GLClosureCommand(id, officeId, closingDate, comments, closureType);
     }
 }

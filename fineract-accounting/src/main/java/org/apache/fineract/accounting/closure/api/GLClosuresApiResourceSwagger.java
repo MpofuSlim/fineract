@@ -20,6 +20,7 @@ package org.apache.fineract.accounting.closure.api;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
+import org.apache.fineract.infrastructure.core.data.EnumOptionData;
 
 /**
  * Swagger response and request schemas for GL Closures.
@@ -61,6 +62,7 @@ final class GLClosuresApiResourceSwagger {
         public String lastUpdatedByUsername;
         @Schema(example = "closed")
         public String comments;
+        public EnumOptionData closureType;
 
     }
 
@@ -77,6 +79,8 @@ final class GLClosuresApiResourceSwagger {
         public LocalDate closingDate;
         @Schema(example = "The accountants are heading for a Caribbean vacation")
         public String comments;
+        @Schema(example = "200", description = "100 interim (default), 200 preliminary, 300 final. On update, only 200 -> 300.")
+        public Integer closureType;
         @Schema(example = "en")
         public String locale;
         @Schema(example = "dd MMMM yyyy")
@@ -105,6 +109,8 @@ final class GLClosuresApiResourceSwagger {
 
         @Schema(example = "All transactions verified by Johnny Cash")
         public String comments;
+        @Schema(example = "200", description = "100 interim (default), 200 preliminary, 300 final. On update, only 200 -> 300.")
+        public Integer closureType;
     }
 
     @Schema(description = "PutGlClosuresResponse")
