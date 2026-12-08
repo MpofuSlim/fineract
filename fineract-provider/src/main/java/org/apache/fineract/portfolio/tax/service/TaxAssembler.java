@@ -69,6 +69,7 @@ public class TaxAssembler {
         GLAccount debitGlAccount = null;
         if (debitAccountId != null) {
             debitGlAccount = this.glAccountRepositoryWrapper.findOneWithNotFoundDetection(debitAccountId);
+            debitGlAccount.requireOnBalanceSheet(TaxApiConstants.debitAccountIdParamName);
             if (!debitGlAccount.getType().equals(debitAccountType) || debitGlAccount.isHeaderAccount()) {
                 baseDataValidator.parameter(TaxApiConstants.debitAccountIdParamName).value(debitAccountId)
                         .failWithCode("not.a.valid.account");
@@ -85,6 +86,7 @@ public class TaxAssembler {
         GLAccount creditGlAccount = null;
         if (creditAccountId != null) {
             creditGlAccount = this.glAccountRepositoryWrapper.findOneWithNotFoundDetection(creditAccountId);
+            creditGlAccount.requireOnBalanceSheet(TaxApiConstants.creditAccountIdParamName);
             if (!creditGlAccount.getType().equals(creditAccountType) || creditGlAccount.isHeaderAccount()) {
                 baseDataValidator.parameter(TaxApiConstants.creditAccountIdParamName).value(creditAccountId)
                         .failWithCode("not.a.valid.account");

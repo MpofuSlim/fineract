@@ -32,7 +32,7 @@ import org.apache.fineract.infrastructure.core.exception.PlatformApiDataValidati
  */
 
 public record GLAccountCommand(Long id, String name, Long parentId, String glCode, Boolean disabled, Boolean manualEntriesAllowed,
-        Integer type, Integer usage, String description, Long tagId) {
+        Integer type, Integer usage, String description, Long tagId, Boolean offBalanceSheet) {
 
     public void validateForCreate() {
 
@@ -93,7 +93,9 @@ public record GLAccountCommand(Long id, String name, Long parentId, String glCod
 
         baseDataValidator.reset().parameter(GLAccountJsonInputParams.DISABLED.getValue()).value(this.disabled).ignoreIfNull();
 
-        baseDataValidator.reset().anyOfNotNull(this.name, this.glCode, this.parentId, this.type, this.description, this.disabled);
+        // offBalanceSheet counts, so that sending it alone reaches the rule that it cannot change (row 38)
+        baseDataValidator.reset().anyOfNotNull(this.name, this.glCode, this.parentId, this.type, this.description, this.disabled,
+                this.offBalanceSheet);
 
         if (!dataValidationErrors.isEmpty()) {
             throw new PlatformApiDataValidationException("validation.msg.validation.errors.exist", "Validation errors exist.",

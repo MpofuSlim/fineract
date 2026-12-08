@@ -60,6 +60,7 @@ public class FinancialActivityAccountWritePlatformServiceImpl implements Financi
                     .integerValueSansLocaleOfParameterNamed(FinancialActivityAccountsJsonInputParams.FINANCIAL_ACTIVITY_ID.getValue());
             final Long accountId = command.longValueOfParameterNamed(FinancialActivityAccountsJsonInputParams.GL_ACCOUNT_ID.getValue());
             final GLAccount glAccount = glAccountRepositoryWrapper.findOneWithNotFoundDetection(accountId);
+            glAccount.requireOnBalanceSheet("a financial activity mapping");
             FinancialActivityAccount financialActivityAccount = FinancialActivityAccount.createNew(glAccount, financialActivityId);
 
             validateFinancialActivityAndAccountMapping(financialActivityAccount);
@@ -100,6 +101,7 @@ public class FinancialActivityAccountWritePlatformServiceImpl implements Financi
             if (changes.containsKey(FinancialActivityAccountsJsonInputParams.GL_ACCOUNT_ID.getValue())) {
                 final Long accountId = command.longValueOfParameterNamed(FinancialActivityAccountsJsonInputParams.GL_ACCOUNT_ID.getValue());
                 final GLAccount glAccount = glAccountRepositoryWrapper.findOneWithNotFoundDetection(accountId);
+                glAccount.requireOnBalanceSheet("a financial activity mapping");
                 financialActivityAccount.updateGlAccount(glAccount);
             }
 

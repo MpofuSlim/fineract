@@ -58,6 +58,8 @@ final class GLAccountsApiResourceSwagger {
 
         @Schema(example = "true")
         public Boolean manualEntriesAllowed;
+        @Schema(example = "false")
+        public Boolean offBalanceSheet;
 
         public EnumOptionData type;
         public EnumOptionData usage;
@@ -86,6 +88,8 @@ final class GLAccountsApiResourceSwagger {
 
         @Schema(example = "true")
         public Boolean manualEntriesAllowed;
+        @Schema(example = "false")
+        public Boolean offBalanceSheet;
 
         public EnumOptionData type;
         public EnumOptionData usage;
@@ -118,6 +122,8 @@ final class GLAccountsApiResourceSwagger {
 
         @Schema(example = "true")
         public Boolean manualEntriesAllowed;
+        @Schema(example = "false")
+        public Boolean offBalanceSheet;
 
         @Schema(example = "1")
         public Integer type;
@@ -162,6 +168,8 @@ final class GLAccountsApiResourceSwagger {
 
         @Schema(example = "true")
         public Boolean manualEntriesAllowed;
+        @Schema(example = "false")
+        public Boolean offBalanceSheet;
 
         @Schema(example = "1")
         public Integer type;

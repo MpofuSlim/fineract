@@ -47,6 +47,8 @@ public class GLAccountData implements Serializable {
     private String glCode;
     private Boolean disabled;
     private Boolean manualEntriesAllowed;
+    /** A memorandum account kept off the balance sheet (row 38). */
+    private Boolean offBalanceSheet;
     private EnumOptionData type;
     private EnumOptionData usage;
     private String description;
