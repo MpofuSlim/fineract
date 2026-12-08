@@ -270,4 +270,5 @@
     <include file="parts/0249_innbucks_bulk_transfers.xml" relativeToChangelogFile="true" />
     <include file="parts/0250_innbucks_savings_max_interest_balance.xml" relativeToChangelogFile="true" />
     <include file="parts/0251_innbucks_savings_reactivation.xml" relativeToChangelogFile="true" />
+    <include file="parts/0253_innbucks_gl_closure_types.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

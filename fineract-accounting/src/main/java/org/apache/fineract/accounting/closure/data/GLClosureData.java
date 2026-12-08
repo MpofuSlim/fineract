@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import lombok.Data;
+import org.apache.fineract.infrastructure.core.data.EnumOptionData;
 import org.apache.fineract.organisation.office.data.OfficeData;
 
 /**
@@ -51,4 +52,6 @@ public class GLClosureData implements Serializable {
     private final String comments;
 
     private Collection<OfficeData> allowedOffices = new ArrayList<>();
+    /** Interim, preliminary or final (row 31). */
+    private EnumOptionData closureType;
 }

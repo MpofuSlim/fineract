@@ -32,6 +32,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.fineract.accounting.closure.domain.ClosedPeriodPolicy;
 import org.apache.fineract.accounting.closure.domain.GLClosure;
 import org.apache.fineract.accounting.closure.domain.GLClosureRepository;
 import org.apache.fineract.accounting.financialactivityaccount.domain.FinancialActivityAccount;
@@ -154,7 +155,7 @@ public class JournalEntryWritePlatformServiceJpaRepositoryImpl implements Journa
             final Long accountRuleId = command.longValueOfParameterNamed(JournalEntryJsonInputParams.ACCOUNTING_RULE.getValue());
             final String currencyCode = command.stringValueOfParameterNamed(JournalEntryJsonInputParams.CURRENCY_CODE.getValue());
 
-            validateBusinessRulesForJournalEntries(journalEntryCommand);
+            validateBusinessRulesForJournalEntries(journalEntryCommand, true);
 
             /** Capture payment details **/
             final Map<String, Object> changes = new LinkedHashMap<>();
@@ -623,7 +624,12 @@ public class JournalEntryWritePlatformServiceJpaRepositoryImpl implements Journa
         }
     }
 
-    private void validateBusinessRulesForJournalEntries(final JournalEntryCommand command) {
+    /**
+     * @param adjustmentsAllowed
+     *            whether this entry may be an adjusting entry in a period a preliminary closure closed (row 31): true
+     *            for a manual journal entry, false for opening balances
+     */
+    private void validateBusinessRulesForJournalEntries(final JournalEntryCommand command, final boolean adjustmentsAllowed) {
         // check if date of Journal entry is valid
         final LocalDate transactionDate = command.getTransactionDate();
         // shouldn't be in the future
@@ -633,7 +639,8 @@ public class JournalEntryWritePlatformServiceJpaRepositoryImpl implements Journa
         // shouldn't be before an accounting closure
         final GLClosure latestGLClosure = this.glClosureRepository.getLatestGLClosureByBranch(command.getOfficeId());
         if (latestGLClosure != null) {
-            if (!DateUtils.isBefore(latestGLClosure.getClosingDate(), transactionDate)) {
+            if (!DateUtils.isBefore(latestGLClosure.getClosingDate(), transactionDate)
+                    && !isAdjustmentIntoPreliminaryClosure(command.getOfficeId(), transactionDate, adjustmentsAllowed)) {
                 throw new JournalEntryInvalidException(GlJournalEntryInvalidReason.ACCOUNTING_CLOSED, latestGLClosure.getClosingDate(),
                         null, null);
             }
@@ -649,6 +656,24 @@ public class JournalEntryWritePlatformServiceJpaRepositoryImpl implements Journa
         }
 
         checkDebitAndCreditAmounts(credits, debits);
+    }
+
+    /**
+     * An adjusting entry into a period that only a preliminary closure has closed, by a user allowed to post one (row
+     * 31).
+     */
+    private boolean isAdjustmentIntoPreliminaryClosure(final Long officeId, final LocalDate transactionDate,
+            final boolean adjustmentsAllowed) {
+        if (!adjustmentsAllowed) {
+            return false;
+        }
+        final GLClosure covering = this.glClosureRepository.getClosureCovering(officeId, transactionDate);
+        if (covering == null) {
+            return false;
+        }
+        return ClosedPeriodPolicy.allowsAdjustment(covering.getType(),
+                this.glClosureRepository.existsFinalOnOrAfter(officeId, transactionDate),
+                this.context.authenticatedUser().hasAnyPermission("ALL_FUNCTIONS", "POSTADJUSTMENT_JOURNALENTRY"));
     }
 
     private void saveAllDebitOrCreditEntries(final JournalEntryCommand command, final Office office, final PaymentDetail paymentDetail,
@@ -721,7 +746,7 @@ public class JournalEntryWritePlatformServiceJpaRepositoryImpl implements Journa
             final Office office = this.officeRepositoryWrapper.findOneWithNotFoundDetection(officeId);
             final String currencyCode = command.stringValueOfParameterNamed(JournalEntryJsonInputParams.CURRENCY_CODE.getValue());
 
-            validateBusinessRulesForJournalEntries(journalEntryCommand);
+            validateBusinessRulesForJournalEntries(journalEntryCommand, false);
 
             /**
              * revert old journal entries
