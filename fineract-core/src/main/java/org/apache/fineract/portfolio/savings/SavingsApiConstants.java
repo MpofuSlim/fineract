@@ -60,6 +60,8 @@ public class SavingsApiConstants {
     public static final String COMMAND_HOLD_AMOUNT = "holdAmount";
     public static final String COMMAND_RELEASE_AMOUNT = "releaseAmount";
     public static final String COMMAND_UNBLOCK_ACCOUNT = "unblock";
+    /** Reactivates an inactive or dormant account, by someone allowed to (BR comparison row 76). */
+    public static final String COMMAND_REACTIVATE_ACCOUNT = "reactivate";
     public static final String COMMAND_BLOCK_ACCOUNT = "block";
     public static final String COMMAND_BLOCK_CREDIT = "blockCredit";
     public static final String COMMAND_BLOCK_DEBIT = "blockDebit";

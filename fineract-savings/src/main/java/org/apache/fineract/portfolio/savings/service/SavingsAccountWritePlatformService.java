@@ -102,6 +102,9 @@ public interface SavingsAccountWritePlatformService {
 
     CommandProcessingResult unblockAccount(Long savingsId);
 
+    /** Reactivates an inactive or dormant account, within its product's reactivation rules. */
+    CommandProcessingResult reactivateAccount(Long savingsId, JsonCommand command);
+
     CommandProcessingResult holdAmount(Long savingsId, JsonCommand command);
 
     CommandProcessingResult blockCredits(Long savingsId, JsonCommand command);

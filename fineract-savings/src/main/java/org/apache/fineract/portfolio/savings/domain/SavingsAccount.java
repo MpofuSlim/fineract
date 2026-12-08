@@ -114,6 +114,7 @@ import org.apache.fineract.portfolio.savings.exception.InsufficientAccountBalanc
 import org.apache.fineract.portfolio.savings.exception.SavingsAccountBlockedException;
 import org.apache.fineract.portfolio.savings.exception.SavingsAccountCreditsBlockedException;
 import org.apache.fineract.portfolio.savings.exception.SavingsAccountDebitsBlockedException;
+import org.apache.fineract.portfolio.savings.exception.SavingsAccountReactivationException;
 import org.apache.fineract.portfolio.savings.exception.SavingsAccountTransactionNotFoundException;
 import org.apache.fineract.portfolio.savings.exception.SavingsActivityPriorToClientTransferException;
 import org.apache.fineract.portfolio.savings.exception.SavingsOfficerAssignmentDateException;
@@ -318,6 +319,17 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
 
     @Transient
     protected boolean accountNumberRequiresAutoGeneration = false;
+    /** Set for one deposit or withdrawal that must leave an inactive or dormant account as it is. */
+    @Transient
+    private boolean holdDormantState;
+
+    /** When someone last reactivated the account with the reactivate command; null if never. */
+    @Column(name = "reactivated_on_date")
+    private LocalDate reactivatedOnDate;
+
+    @ManyToOne(optional = true, fetch = FetchType.LAZY)
+    @JoinColumn(name = "reactivated_on_userid", nullable = true)
+    private AppUser reactivatedBy;
     @Transient
     protected SavingsAccountTransactionSummaryWrapper savingsAccountTransactionSummaryWrapper;
     @Transient
@@ -1191,10 +1203,13 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
             addTransaction(transaction);
         }
 
-        if (this.sub_status.equals(SavingsAccountSubStatusEnum.INACTIVE.getValue())
-                || this.sub_status.equals(SavingsAccountSubStatusEnum.DORMANT.getValue())) {
+        // a deposit or withdrawal reactivates the account unless its product's rules say not yet
+        // (SavingsAccountReactivationRule)
+        if (!this.holdDormantState && (this.sub_status.equals(SavingsAccountSubStatusEnum.INACTIVE.getValue())
+                || this.sub_status.equals(SavingsAccountSubStatusEnum.DORMANT.getValue()))) {
             this.sub_status = SavingsAccountSubStatusEnum.NONE.getValue();
         }
+        this.holdDormantState = false;
 
         if (backdatedTxnsAllowedTill) {
             this.summary.updateSummaryWithPivotConfig(this.currency, this.savingsAccountTransactionSummaryWrapper, transaction,
@@ -1327,10 +1342,13 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
             addTransaction(transaction);
         }
 
-        if (this.sub_status.equals(SavingsAccountSubStatusEnum.INACTIVE.getValue())
-                || this.sub_status.equals(SavingsAccountSubStatusEnum.DORMANT.getValue())) {
+        // a deposit or withdrawal reactivates the account unless its product's rules say not yet
+        // (SavingsAccountReactivationRule)
+        if (!this.holdDormantState && (this.sub_status.equals(SavingsAccountSubStatusEnum.INACTIVE.getValue())
+                || this.sub_status.equals(SavingsAccountSubStatusEnum.DORMANT.getValue()))) {
             this.sub_status = SavingsAccountSubStatusEnum.NONE.getValue();
         }
+        this.holdDormantState = false;
         if (backdatedTxnsAllowedTill) {
             this.summary.updateSummaryWithPivotConfig(this.currency, this.savingsAccountTransactionSummaryWrapper, transaction,
                     this.savingsAccountTransactions);
@@ -3598,6 +3616,45 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
         actualChanges.put(SavingsApiConstants.subStatusParamName, SavingsEnumerations.subStatus(this.sub_status));
 
         return actualChanges;
+    }
+
+    /**
+     * @return whether the account is active and inactive or dormant, i.e. something to reactivate
+     */
+    public boolean isInactiveOrDormant() {
+        return SavingsAccountStatusType.ACTIVE.hasStateOf(getStatus())
+                && (this.sub_status.equals(SavingsAccountSubStatusEnum.INACTIVE.getValue())
+                        || this.sub_status.equals(SavingsAccountSubStatusEnum.DORMANT.getValue()));
+    }
+
+    public String subStatusName() {
+        return SavingsAccountSubStatusEnum.fromInt(this.sub_status).name();
+    }
+
+    /** The next deposit or withdrawal leaves the account inactive or dormant (its product's reactivation rules). */
+    public void holdDormantStateForNextTransaction() {
+        this.holdDormantState = true;
+    }
+
+    /**
+     * Reactivates an inactive or dormant account. The caller has checked the product's rules.
+     */
+    public Map<String, Object> reactivate(final LocalDate date, final AppUser user) {
+        if (!isInactiveOrDormant()) {
+            throw SavingsAccountReactivationException.notDormant(getId(), subStatusName());
+        }
+        final Map<String, Object> changes = new LinkedHashMap<>();
+        changes.put(SavingsApiConstants.subStatusParamName + "Before", SavingsEnumerations.subStatus(this.sub_status));
+        this.sub_status = SavingsAccountSubStatusEnum.NONE.getValue();
+        this.reactivatedOnDate = date;
+        this.reactivatedBy = user;
+        changes.put(SavingsApiConstants.subStatusParamName, SavingsEnumerations.subStatus(this.sub_status));
+        changes.put("reactivatedOnDate", date.toString());
+        return changes;
+    }
+
+    public LocalDate getReactivatedOnDate() {
+        return this.reactivatedOnDate;
     }
 
     public Map<String, Object> unblock() {
