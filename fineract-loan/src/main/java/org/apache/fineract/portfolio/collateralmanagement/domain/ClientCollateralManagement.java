@@ -29,6 +29,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import lombok.Getter;
@@ -56,6 +57,21 @@ public class ClientCollateralManagement extends AbstractPersistableCustom<Long> 
     @Getter
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "clientCollateralManagement", fetch = FetchType.LAZY)
     private Set<LoanCollateralManagement> loanCollateralManagementSet = new HashSet<>();
+
+    /** Title deed, registration or certificate number, as entered (trimmed). Optional. */
+    @Getter
+    @Column(name = "reference_number", length = 100)
+    private String referenceNumber;
+
+    /** {@link #referenceKeyOf(String)} of the reference number: what the duplicate check compares. */
+    @Getter
+    @Column(name = "reference_key", length = 100)
+    private String referenceKey;
+
+    /** Where the collateral is: an address, a farm, a yard, coordinates. Optional, free text. */
+    @Getter
+    @Column(name = "location", length = 500)
+    private String location;
 
     public ClientCollateralManagement() {
 
@@ -85,6 +101,39 @@ public class ClientCollateralManagement extends AbstractPersistableCustom<Long> 
     public static ClientCollateralManagement createNew(final BigDecimal quantity, final Client client,
             final CollateralManagementDomain collateral) {
         return new ClientCollateralManagement(quantity, client, collateral);
+    }
+
+    public static ClientCollateralManagement createNew(final BigDecimal quantity, final Client client,
+            final CollateralManagementDomain collateral, final String referenceNumber, final String location) {
+        final ClientCollateralManagement item = new ClientCollateralManagement(quantity, client, collateral);
+        item.changeReferenceNumber(referenceNumber);
+        item.changeLocation(location);
+        return item;
+    }
+
+    /**
+     * The reference number with surrounding and inner whitespace removed and letters upper-cased, or null when there is
+     * none. Punctuation is kept: "DT 1234/2019" and "dt1234/2019" are one asset, "DT1234-2019" is another.
+     */
+    public static String referenceKeyOf(final String referenceNumber) {
+        if (referenceNumber == null) {
+            return null;
+        }
+        final String key = referenceNumber.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        return key.isEmpty() ? null : key;
+    }
+
+    /** Sets the reference number; null or blank clears it. */
+    public void changeReferenceNumber(final String referenceNumber) {
+        final String trimmed = referenceNumber == null ? null : referenceNumber.trim();
+        this.referenceNumber = trimmed == null || trimmed.isEmpty() ? null : trimmed;
+        this.referenceKey = referenceKeyOf(this.referenceNumber);
+    }
+
+    /** Sets the location; null or blank clears it. */
+    public void changeLocation(final String location) {
+        final String trimmed = location == null ? null : location.trim();
+        this.location = trimmed == null || trimmed.isEmpty() ? null : trimmed;
     }
 
     public Map<String, Object> update(JsonCommand command) {

@@ -226,7 +226,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
                 clientCollateralManagementDataSet.add(new ClientCollateralManagementData(clientCollateralManagement.getId(),
                         clientCollateralManagement.getCollaterals().getName(), clientCollateralManagement.getQuantity(),
                         clientCollateralManagement.getCollaterals().getPctToBase(),
-                        clientCollateralManagement.getCollaterals().getBasePrice(), total, totalCollateral));
+                        clientCollateralManagement.getCollaterals().getBasePrice(), total, totalCollateral,
+                        clientCollateralManagement.getReferenceNumber(), clientCollateralManagement.getLocation()));
             }
 
             final String clientGroupsSql = "select " + this.clientGroupsMapper.parentGroupsSchema();

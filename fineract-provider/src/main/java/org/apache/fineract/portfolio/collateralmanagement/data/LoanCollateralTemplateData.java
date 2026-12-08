@@ -37,10 +37,17 @@ public final class LoanCollateralTemplateData {
 
     private String name;
 
+    /** Title deed, registration or certificate number, so the officer picks the right item; null when none. */
+    private String referenceNumber;
+
+    /** Where the collateral is; null when none. */
+    private String location;
+
     public static LoanCollateralTemplateData instanceOf(final ClientCollateralManagement clientCollateralManagement) {
         return new LoanCollateralTemplateData(clientCollateralManagement.getId(),
                 clientCollateralManagement.getCollaterals().getBasePrice(), clientCollateralManagement.getCollaterals().getPctToBase(),
-                clientCollateralManagement.getQuantity(), clientCollateralManagement.getCollaterals().getName());
+                clientCollateralManagement.getQuantity(), clientCollateralManagement.getCollaterals().getName(),
+                clientCollateralManagement.getReferenceNumber(), clientCollateralManagement.getLocation());
     }
 
 }

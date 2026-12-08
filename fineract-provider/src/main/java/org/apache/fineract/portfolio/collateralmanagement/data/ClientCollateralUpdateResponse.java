@@ -46,6 +46,12 @@ public class ClientCollateralUpdateResponse implements Serializable {
 
         private BigDecimal quantity;
 
+        /** The new reference number when it changed; "" when it was cleared. */
+        private String referenceNumber;
+
+        /** The new location when it changed; "" when it was cleared. */
+        private String location;
+
         private String locale;
     }
 }

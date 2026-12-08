@@ -21,6 +21,7 @@ package org.apache.fineract.portfolio.collateralmanagement.service;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.infrastructure.core.data.ApiParameterError;
 import org.apache.fineract.infrastructure.core.data.DataValidatorBuilder;
@@ -38,19 +39,26 @@ import org.apache.fineract.portfolio.collateralmanagement.domain.ClientCollatera
 import org.apache.fineract.portfolio.collateralmanagement.domain.CollateralManagementDomain;
 import org.apache.fineract.portfolio.collateralmanagement.domain.CollateralManagementRepositoryWrapper;
 import org.apache.fineract.portfolio.collateralmanagement.exception.ClientCollateralCannotBeDeletedException;
-import org.apache.fineract.portfolio.collateralmanagement.exception.ClientCollateralNotFoundException;
 import org.apache.fineract.portfolio.collateralmanagement.exception.CollateralNotFoundException;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanCollateralManagement;
 
 @RequiredArgsConstructor
 public class ClientCollateralManagementWriteServiceImpl implements ClientCollateralManagementWriteService {
 
+    /** Longest reference number accepted (the column is VARCHAR(100)). */
+    static final int REFERENCE_NUMBER_MAX_LENGTH = 100;
+    /** Longest location accepted (the column is VARCHAR(500)). */
+    static final int LOCATION_MAX_LENGTH = 500;
+
     private final ClientCollateralManagementRepositoryWrapper clientCollateralManagementRepositoryWrapper;
     private final CollateralManagementRepositoryWrapper collateralManagementRepositoryWrapper;
     private final ClientRepositoryWrapper clientRepositoryWrapper;
 
+    private static final String RESOURCE = "client-collateral";
     private static final String COLLATERAL_ID = "collateralId";
     private static final String QUANTITY = "quantity";
+    private static final String REFERENCE_NUMBER = "referenceNumber";
+    private static final String LOCATION = "location";
 
     @Override
     public ClientCollateralCreateResponse createClientCollateralProduct(final ClientCollateralCreateRequest request) {
@@ -60,7 +68,8 @@ public class ClientCollateralManagementWriteServiceImpl implements ClientCollate
         final CollateralManagementDomain collateralManagementData = this.collateralManagementRepositoryWrapper
                 .getCollateral(request.getCollateralId());
         final ClientCollateralManagement clientCollateralManagement = ClientCollateralManagement.createNew(request.getQuantity(), client,
-                collateralManagementData);
+                collateralManagementData, request.getReferenceNumber(), request.getLocation());
+        refuseReferenceHeldByAnotherClient(clientCollateralManagement, client.getId());
         this.clientCollateralManagementRepositoryWrapper.saveAndFlush(clientCollateralManagement);
 
         return ClientCollateralCreateResponse.builder().resourceId(clientCollateralManagement.getId()).clientId(request.getClientId())
@@ -69,23 +78,36 @@ public class ClientCollateralManagementWriteServiceImpl implements ClientCollate
 
     @Override
     public ClientCollateralUpdateResponse updateClientCollateralProduct(final ClientCollateralUpdateRequest request) {
-        validateForUpdate(request);
-
         final ClientCollateralManagement collateral = this.clientCollateralManagementRepositoryWrapper
                 .getCollateral(request.getCollateralId());
-        final BigDecimal oldQuantity = collateral.getQuantity();
+        validateForUpdate(request, collateral);
+
+        final ClientCollateralUpdateResponse.Changes.ChangesBuilder changes = ClientCollateralUpdateResponse.Changes.builder();
         boolean changed = false;
-        if (request.getQuantity() != null && request.getQuantity().compareTo(oldQuantity) != 0) {
+
+        if (request.getQuantity() != null && request.getQuantity().compareTo(collateral.getQuantity()) != 0) {
             collateral.updateQuantity(request.getQuantity());
+            changes.quantity(request.getQuantity()).locale(request.getLocale());
+            changed = true;
+        }
+        if (request.getReferenceNumber() != null
+                && !Objects.equals(blankToNull(request.getReferenceNumber()), collateral.getReferenceNumber())) {
+            collateral.changeReferenceNumber(request.getReferenceNumber());
+            refuseReferenceHeldByAnotherClient(collateral, collateral.getClient().getId());
+            changes.referenceNumber(collateral.getReferenceNumber() == null ? "" : collateral.getReferenceNumber());
+            changed = true;
+        }
+        if (request.getLocation() != null && !Objects.equals(blankToNull(request.getLocation()), collateral.getLocation())) {
+            collateral.changeLocation(request.getLocation());
+            changes.location(collateral.getLocation() == null ? "" : collateral.getLocation());
             changed = true;
         }
         this.clientCollateralManagementRepositoryWrapper.updateClientCollateralProduct(collateral);
 
         ClientCollateralUpdateResponse.ClientCollateralUpdateResponseBuilder builder = ClientCollateralUpdateResponse.builder()
-                .resourceId(request.getCollateralId()).clientId(request.getClientId());
+                .resourceId(request.getCollateralId()).clientId(collateral.getClient().getId());
         if (changed) {
-            builder.changes(
-                    ClientCollateralUpdateResponse.Changes.builder().quantity(request.getQuantity()).locale(request.getLocale()).build());
+            builder.changes(changes.build());
         }
         return builder.build();
     }
@@ -100,9 +122,35 @@ public class ClientCollateralManagementWriteServiceImpl implements ClientCollate
         return ClientCollateralDeleteResponse.builder().resourceId(request.getCollateralId()).build();
     }
 
+    /**
+     * One asset cannot be recorded for two clients: a reference number another client already holds under the same
+     * collateral type is refused (the same title deed pledged by two borrowers). The same client may record it again,
+     * for example for a second charge on a property. Only the reference key is compared, so letter case and spaces do
+     * not matter. A reference under a different collateral type is a different asset.
+     */
+    private void refuseReferenceHeldByAnotherClient(final ClientCollateralManagement item, final Long clientId) {
+        if (item.getReferenceKey() == null || item.getCollaterals() == null) {
+            return;
+        }
+        final List<ClientCollateralManagement> holders = this.clientCollateralManagementRepositoryWrapper
+                .findByCollateralAndReferenceKey(item.getCollaterals().getId(), item.getReferenceKey());
+        for (final ClientCollateralManagement holder : holders) {
+            if (!Objects.equals(holder.getId(), item.getId()) && !Objects.equals(holder.getClient().getId(), clientId)) {
+                final String message = "Reference number " + item.getReferenceNumber() + " is already recorded on collateral "
+                        + holder.getId() + " of client " + holder.getClient().getId()
+                        + " for the same collateral type. If the asset changed hands, delete that record first.";
+                // Five arguments on purpose: with four strings Java picks the overload whose third string is the
+                // user message and fourth the parameter name.
+                throw new PlatformApiDataValidationException(List.of(ApiParameterError.parameterError(
+                        "validation.msg.client-collateral.referenceNumber.already.held.by.another.client", message, message,
+                        REFERENCE_NUMBER, item.getReferenceNumber(), holder.getId(), holder.getClient().getId())));
+            }
+        }
+    }
+
     private void validateForCreation(final ClientCollateralCreateRequest request) {
         final List<ApiParameterError> dataValidationErrors = new ArrayList<>();
-        final DataValidatorBuilder baseDataValidator = new DataValidatorBuilder(dataValidationErrors).resource("client-collateral");
+        final DataValidatorBuilder baseDataValidator = new DataValidatorBuilder(dataValidationErrors).resource(RESOURCE);
 
         if (request.getCollateralId() == null) {
             baseDataValidator.reset().parameter(COLLATERAL_ID).failWithCode("parameter.collateralId.not.exists");
@@ -113,43 +161,53 @@ public class ClientCollateralManagementWriteServiceImpl implements ClientCollate
         } else {
             baseDataValidator.reset().parameter(QUANTITY).value(request.getQuantity()).notNull().positiveAmount();
         }
+        validateLengths(baseDataValidator, request.getReferenceNumber(), request.getLocation());
 
         if (!dataValidationErrors.isEmpty()) {
             throw new PlatformApiDataValidationException(dataValidationErrors);
         }
     }
 
-    private void validateForUpdate(final ClientCollateralUpdateRequest request) {
+    private void validateForUpdate(final ClientCollateralUpdateRequest request,
+            final ClientCollateralManagement clientCollateralManagement) {
         final List<ApiParameterError> dataValidationErrors = new ArrayList<>();
-        final DataValidatorBuilder baseDataValidator = new DataValidatorBuilder(dataValidationErrors).resource("client-collateral");
+        final DataValidatorBuilder baseDataValidator = new DataValidatorBuilder(dataValidationErrors).resource(RESOURCE);
 
-        if (request.getQuantity() == null) {
-            baseDataValidator.reset().parameter(QUANTITY).failWithCode("parameter..quantity.not.exists");
-        } else {
+        if (request.getQuantity() == null && request.getReferenceNumber() == null && request.getLocation() == null) {
+            // Nothing to change. Upstream required quantity on every update; it is now one of three.
+            baseDataValidator.reset().parameter(QUANTITY).failWithCode("parameter.quantity.not.exists");
+        }
+
+        if (request.getQuantity() != null) {
             baseDataValidator.reset().parameter(QUANTITY).value(request.getQuantity()).notNull().positiveAmount();
-        }
 
-        final ClientCollateralManagement clientCollateralManagement = this.clientCollateralManagementRepositoryWrapper
-                .getCollateral(request.getCollateralId());
+            BigDecimal totalQuantity = BigDecimal.ZERO;
+            if (!clientCollateralManagement.getLoanCollateralManagementSet().isEmpty()) {
+                for (LoanCollateralManagement loanCollateralManagement : clientCollateralManagement.getLoanCollateralManagementSet()) {
+                    totalQuantity = totalQuantity.add(loanCollateralManagement.getQuantity());
+                }
+            }
 
-        if (clientCollateralManagement == null) {
-            throw new ClientCollateralNotFoundException(request.getCollateralId());
-        }
-
-        BigDecimal totalQuantity = BigDecimal.ZERO;
-        if (!clientCollateralManagement.getLoanCollateralManagementSet().isEmpty()) {
-            for (LoanCollateralManagement loanCollateralManagement : clientCollateralManagement.getLoanCollateralManagementSet()) {
-                totalQuantity = totalQuantity.add(loanCollateralManagement.getQuantity());
+            if (totalQuantity.compareTo(request.getQuantity()) >= 0) {
+                baseDataValidator.reset().parameter(QUANTITY).value(request.getQuantity()).notLessThanMin(totalQuantity);
             }
         }
-
-        if (totalQuantity.compareTo(request.getQuantity()) >= 0) {
-            baseDataValidator.reset().parameter(QUANTITY).value(request.getQuantity()).notLessThanMin(totalQuantity);
-        }
+        validateLengths(baseDataValidator, request.getReferenceNumber(), request.getLocation());
 
         if (!dataValidationErrors.isEmpty()) {
             throw new PlatformApiDataValidationException(dataValidationErrors);
         }
+    }
+
+    private static void validateLengths(final DataValidatorBuilder baseDataValidator, final String referenceNumber, final String location) {
+        baseDataValidator.reset().parameter(REFERENCE_NUMBER).value(referenceNumber).ignoreIfNull()
+                .notExceedingLengthOf(REFERENCE_NUMBER_MAX_LENGTH);
+        baseDataValidator.reset().parameter(LOCATION).value(location).ignoreIfNull().notExceedingLengthOf(LOCATION_MAX_LENGTH);
+    }
+
+    private static String blankToNull(final String value) {
+        final String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private void validateForDeletion(final ClientCollateralManagement clientCollateralManagement, final Long clientCollateralId) {
