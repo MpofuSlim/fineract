@@ -33,6 +33,8 @@ public interface LoanCollateralManagementMapper {
     @Mapping(target = "quantity", source = "quantity")
     @Mapping(target = "total", ignore = true)
     @Mapping(target = "totalCollateral", ignore = true)
+    @Mapping(target = "referenceNumber", source = "clientCollateralManagement.referenceNumber")
+    @Mapping(target = "location", source = "clientCollateralManagement.location")
     LoanCollateralManagementData map(LoanCollateralManagement loanCollateralManagement);
 
     Set<LoanCollateralManagementData> map(Set<LoanCollateralManagement> loanCollateralManagements);

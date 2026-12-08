@@ -65,14 +65,21 @@ public class ClientCollateralManagementRepositoryWrapper {
             BigDecimal quantity = clientCollateralManagement.getQuantity();
             BigDecimal total = clientCollateralManagement.getTotal();
             BigDecimal totalCollateralValue = clientCollateralManagement.getTotalCollateral(total);
-            if (prodId != null && clientCollateralManagement.getCollaterals().getCurrency().getCode().equals(currency)) {
+            // Without a product every collateral of the client is listed; with one, only those in the product's
+            // currency (the ones a loan of that product can take). Upstream listed nothing when prodId was absent.
+            if (prodId == null || clientCollateralManagement.getCollaterals().getCurrency().getCode().equals(currency)) {
                 clientCollateralManagementDataSet
                         .add(ClientCollateralManagementData.instance(clientCollateralManagement.getCollaterals().getName(), quantity, total,
-                                totalCollateralValue, clientId, null, clientCollateralManagement.getId()));
+                                totalCollateralValue, clientId, null, clientCollateralManagement.getId(),
+                                clientCollateralManagement.getReferenceNumber(), clientCollateralManagement.getLocation()));
             }
         }
 
         return clientCollateralManagementDataSet;
+    }
+
+    public List<ClientCollateralManagement> findByCollateralAndReferenceKey(final Long collateralId, final String referenceKey) {
+        return this.clientCollateralManagementRepository.findByCollateralAndReferenceKey(collateralId, referenceKey);
     }
 
     public ClientCollateralManagement getCollateral(final Long collateralId) {

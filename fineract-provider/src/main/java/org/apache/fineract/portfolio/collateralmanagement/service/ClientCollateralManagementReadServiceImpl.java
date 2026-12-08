@@ -88,6 +88,7 @@ public class ClientCollateralManagementReadServiceImpl implements ClientCollater
 
         return ClientCollateralManagementData.instance(clientCollateralManagement.getCollaterals().getName(),
                 clientCollateralManagement.getQuantity(), total, totalCollateral, clientCollateralManagement.getClient().getId(),
-                loanTransactionDataList, clientCollateralManagement.getId());
+                loanTransactionDataList, clientCollateralManagement.getId(), clientCollateralManagement.getReferenceNumber(),
+                clientCollateralManagement.getLocation());
     }
 }

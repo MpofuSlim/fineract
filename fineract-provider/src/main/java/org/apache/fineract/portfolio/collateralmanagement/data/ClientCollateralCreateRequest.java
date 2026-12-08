@@ -43,5 +43,11 @@ public class ClientCollateralCreateRequest implements Serializable {
 
     private Long collateralId;
 
+    /** Title deed, registration or certificate number. Optional, at most 100 characters. */
+    private String referenceNumber;
+
+    /** Where the collateral is. Optional, at most 500 characters. */
+    private String location;
+
     private String locale;
 }

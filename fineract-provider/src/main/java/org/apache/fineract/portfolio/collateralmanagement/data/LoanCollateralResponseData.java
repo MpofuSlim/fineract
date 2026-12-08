@@ -38,14 +38,22 @@ public final class LoanCollateralResponseData {
 
     private Long clientCollateralId;
 
+    /** The pledged item's title deed, registration or certificate number; null when none. */
+    private String referenceNumber;
+
+    /** Where the pledged item is; null when none. */
+    private String location;
+
     public static LoanCollateralResponseData instanceOf(final LoanCollateralManagement loanCollateralManagement, final BigDecimal total,
             final BigDecimal totalCollateral) {
         return new LoanCollateralResponseData(loanCollateralManagement.getId(), loanCollateralManagement.getQuantity(), total,
-                totalCollateral, loanCollateralManagement.getClientCollateralManagement().getId());
+                totalCollateral, loanCollateralManagement.getClientCollateralManagement().getId(),
+                loanCollateralManagement.getClientCollateralManagement().getReferenceNumber(),
+                loanCollateralManagement.getClientCollateralManagement().getLocation());
     }
 
     public LoanCollateralManagementData toCommand() {
-        return new LoanCollateralManagementData(this.clientCollateralId, this.quantity, this.total, this.totalCollateral,
-                this.collateralId);
+        return new LoanCollateralManagementData(this.clientCollateralId, this.quantity, this.total, this.totalCollateral, this.collateralId,
+                this.referenceNumber, this.location);
     }
 }

@@ -35,4 +35,10 @@ public class LoanCollateralManagementData {
     private BigDecimal totalCollateral;
 
     private Long id;
+
+    /** The pledged item's title deed, registration or certificate number; read-only, null when none. */
+    private String referenceNumber;
+
+    /** Where the pledged item is; read-only, null when none. */
+    private String location;
 }
