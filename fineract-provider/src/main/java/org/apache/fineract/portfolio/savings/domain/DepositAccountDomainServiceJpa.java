@@ -405,7 +405,7 @@ public class DepositAccountDomainServiceJpa implements DepositAccountDomainServi
         CalendarInstance parentCalendarInstance = this.calendarInstanceRepository.findByEntityIdAndEntityTypeIdAndCalendarTypeId(
                 account.getId(), CalendarEntityType.SAVINGS.getValue(), CalendarType.COLLECTION.getValue());
         if (account.isCalendarInherited()) {
-            calendarInstance = CalendarInstance.from(parentCalendarInstance.getCalendar(), account.getId(),
+            calendarInstance = CalendarInstance.from(parentCalendarInstance.getCalendar(), reinvestedDeposit.getId(),
                     CalendarEntityType.SAVINGS.getValue());
         } else {
             LocalDate calendarStartDate = reinvestedDeposit.depositStartDate();
