@@ -328,4 +328,33 @@ public class DepositAccountTermAndPreClosure extends AbstractPersistableCustom<L
     public Long getTransferToSavingsAccountId() {
         return transferToSavingsAccountId;
     }
+
+    /**
+     * Amends what happens at maturity on an active deposit (BR comparison row 101). Moves no money. A null argument
+     * leaves that value as it is. A maturity instruction other than transfer to savings clears the transfer account,
+     * which only that instruction uses.
+     *
+     * @return the values that changed, keyed by their API names
+     */
+    public Map<String, Object> amendMaturityInstructions(final Integer newOnAccountClosureType, final Long newTransferToSavingsAccountId,
+            final Boolean newTransferInterestToLinkedAccount) {
+        final Map<String, Object> changes = new LinkedHashMap<>();
+        if (newOnAccountClosureType != null && !newOnAccountClosureType.equals(this.onAccountClosureType)) {
+            this.onAccountClosureType = DepositAccountOnClosureType.fromInt(newOnAccountClosureType).getValue();
+            changes.put(maturityInstructionIdParamName, this.onAccountClosureType);
+        }
+        if (newTransferToSavingsAccountId != null && !newTransferToSavingsAccountId.equals(this.transferToSavingsAccountId)) {
+            this.transferToSavingsAccountId = newTransferToSavingsAccountId;
+            changes.put(transferToSavingsIdParamName, newTransferToSavingsAccountId);
+        }
+        if (this.transferToSavingsAccountId != null && !isTransferToSavingsOnClosure()) {
+            this.transferToSavingsAccountId = null;
+            changes.put(transferToSavingsIdParamName, null);
+        }
+        if (newTransferInterestToLinkedAccount != null && newTransferInterestToLinkedAccount != this.transferInterestToLinkedAccount) {
+            this.transferInterestToLinkedAccount = newTransferInterestToLinkedAccount;
+            changes.put(transferInterestToSavingsParamName, newTransferInterestToLinkedAccount);
+        }
+        return changes;
+    }
 }

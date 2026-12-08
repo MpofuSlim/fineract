@@ -792,6 +792,25 @@ public class FixedDepositAccount extends SavingsAccount {
         return this.accountTermAndPreClosure.getTransferToSavingsAccountId();
     }
 
+    /** Amends what happens at maturity on an active deposit; see DepositAccountTermAndPreClosure. Moves no money. */
+    public Map<String, Object> amendMaturityInstructions(final Integer onAccountClosureType, final Long transferToSavingsAccountId,
+            final Boolean transferInterestToLinkedAccount) {
+        return this.accountTermAndPreClosure.amendMaturityInstructions(onAccountClosureType, transferToSavingsAccountId,
+                transferInterestToLinkedAccount);
+    }
+
+    public Integer depositPeriod() {
+        return this.accountTermAndPreClosure.depositPeriod();
+    }
+
+    public Integer depositPeriodFrequency() {
+        return this.accountTermAndPreClosure.depositPeriodFrequency();
+    }
+
+    public boolean isTransferInterestToLinkedAccount() {
+        return this.accountTermAndPreClosure.isTransferInterestToLinkedAccount();
+    }
+
     public FixedDepositAccount reInvest(BigDecimal depositAmount, ExternalId externalId) {
 
         final DepositAccountTermAndPreClosure newAccountTermAndPreClosure = this.accountTermAndPreClosure.copy(depositAmount);

@@ -355,7 +355,7 @@ public class FixedDepositAccountsApiResource {
     @Path("{accountId}")
     @Consumes({ MediaType.APPLICATION_JSON })
     @Produces({ MediaType.APPLICATION_JSON })
-    @Operation(summary = "Approve fixed deposit application | Undo approval fixed deposit application | Reject fixed deposit application | Withdraw fixed deposit application | Activate a fixed deposit account | Close a fixed deposit account | Premature Close a fixed deposit account | Calculate Premature amount on Fixed deposit account | Calculate Interest on Fixed Deposit Account | Post Interest on Fixed Deposit Account", description = "Approve fixed deposit application:\n\n"
+    @Operation(summary = "Approve fixed deposit application | Undo approval fixed deposit application | Reject fixed deposit application | Withdraw fixed deposit application | Activate a fixed deposit account | Close a fixed deposit account | Premature Close a fixed deposit account | Calculate Premature amount on Fixed deposit account | Calculate Interest on Fixed Deposit Account | Post Interest on Fixed Deposit Account | Amend a fixed deposit account | Rebook a fixed deposit account", description = "Approve fixed deposit application:\n\n"
             + "Approves fixed deposit application so long as its in 'Submitted and pending approval' state.\n\n"
             + "Undo approval fixed deposit application:\n\n"
             + "Will move 'approved' fixed deposit application back to 'Submitted and pending approval' state.\n\n"
@@ -373,6 +373,10 @@ public class FixedDepositAccountsApiResource {
             + "Calculates interest earned on a fixed deposit account based on todays date. It does not attempt to post or credit the interest on the account. That is responsibility of the Post Interest API that will likely be called by overnight process.\n\n"
             + "Post Interest on Fixed Deposit Account:\n\n"
             + "Calculates and Posts interest earned on a fixed deposit account based on today's date and whether an interest posting or crediting event is due.\n\n"
+            + "Amend an active fixed deposit (command=amend):\n\n"
+            + "Changes what happens at maturity, without moving money: maturityInstructionId (100 withdraw, 200 transfer to savings, 300 reinvest principal and interest, 400 reinvest principal), transferToSavingsId (an active savings account of the same client in the deposit's currency; only with maturity instruction 200), transferInterestToSavings (needs a linked savings account), and an optional note. Needs AMEND_FIXEDDEPOSITACCOUNT.\n\n"
+            + "Rebook an active fixed deposit (command=rebook):\n\n"
+            + "Closes the deposit early into a savings account of the same client (toSavingsAccountId, else the deposit's linked account) and opens a new fixed deposit from it in the same transaction: rebookedOnDate (today), depositAmount (default: everything the early closure paid out), depositPeriod and depositPeriodFrequencyId (default: the old term), productId (default: the same product), note. The early closure pays what a premature close would, penalty included; the new deposit takes the product's current rate for its term. Needs REBOOK_FIXEDDEPOSITACCOUNT.\n\n"
             + "Showing request/response for Calculate Interest on Fixed Deposit Account", operationId = "handleCommandsFixedDepositAccount")
     @RequestBody(required = true, content = @Content(schema = @Schema(implementation = FixedDepositAccountsApiResourceSwagger.PostFixedDepositAccountsAccountIdRequest.class)))
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = FixedDepositAccountsApiResourceSwagger.PostFixedDepositAccountsAccountIdResponse.class)))
@@ -415,6 +419,12 @@ public class FixedDepositAccountsApiResource {
         } else if (is(commandParam, "prematureClose")) {
             final CommandWrapper commandRequest = builder.prematureCloseFixedDepositAccount(accountId).build();
             result = this.commandsSourceWritePlatformService.logCommandSource(commandRequest);
+        } else if (is(commandParam, "amend")) {
+            final CommandWrapper commandRequest = builder.amendFixedDepositAccount(accountId).build();
+            result = this.commandsSourceWritePlatformService.logCommandSource(commandRequest);
+        } else if (is(commandParam, "rebook")) {
+            final CommandWrapper commandRequest = builder.rebookFixedDepositAccount(accountId).build();
+            result = this.commandsSourceWritePlatformService.logCommandSource(commandRequest);
         } else if (is(commandParam, "calculatePrematureAmount")) {
             final JsonElement parsedQuery = this.fromJsonHelper.parse(apiRequestBodyAsJson);
             final JsonQuery query = JsonQuery.from(apiRequestBodyAsJson, parsedQuery, this.fromJsonHelper);
@@ -428,7 +438,7 @@ public class FixedDepositAccountsApiResource {
         if (result == null) {
             throw new UnrecognizedQueryParamException("command", commandParam,
                     new Object[] { "reject", "withdrawnByApplicant", "approve", "undoapproval", "activate", "calculateInterest",
-                            "postInterest", "close", "prematureClose", "calculatePrematureAmount" });
+                            "postInterest", "close", "prematureClose", "calculatePrematureAmount", "amend", "rebook" });
         }
 
         return this.toApiJsonSerializer.serialize(result);
