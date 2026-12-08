@@ -16,6 +16,24 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+/**
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
 package org.apache.fineract.useradministration.limits;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -59,7 +77,8 @@ class PostingLimitGuardTest {
     @Test
     void aWithdrawalAboveTheUsersLimitIsABreach() {
         limit("WITHDRAWAL", "USD", "1000");
-        final LimitBreach breach = guard.check(source("SAVINGSACCOUNT", "WITHDRAWAL"), savings(4L, "{\"transactionAmount\":1500}"), teller);
+        final LimitBreach breach = guard.check(source("SAVINGSACCOUNT", "WITHDRAWAL"), savings(4L, "{\"transactionAmount\":1500}"), null,
+                teller);
         assertEquals("WITHDRAWAL", breach.limitType());
         assertEquals(0, new BigDecimal("1500").compareTo(breach.amount()));
         assertEquals(true, breach.parkable());
@@ -68,14 +87,14 @@ class PostingLimitGuardTest {
     @Test
     void aWithdrawalAtTheLimitOrWithNoLimitPasses() {
         limit("WITHDRAWAL", "USD", "1000");
-        assertNull(guard.check(source("SAVINGSACCOUNT", "WITHDRAWAL"), savings(4L, "{\"transactionAmount\":1000}"), teller));
-        assertNull(guard.check(source("SAVINGSACCOUNT", "DEPOSIT"), savings(4L, "{\"transactionAmount\":99999}"), teller));
+        assertNull(guard.check(source("SAVINGSACCOUNT", "WITHDRAWAL"), savings(4L, "{\"transactionAmount\":1000}"), null, teller));
+        assertNull(guard.check(source("SAVINGSACCOUNT", "DEPOSIT"), savings(4L, "{\"transactionAmount\":99999}"), null, teller));
     }
 
     @Test
     void commandsThatPostNothingAreNotMeasured() {
-        assertNull(guard.check(source("CLIENT", "CREATE"), JsonCommand.from("{}"), teller));
-        assertNull(guard.check(source("SAVINGSACCOUNT", "CLOSE"), savings(4L, "{}"), teller));
+        assertNull(guard.check(source("CLIENT", "CREATE"), JsonCommand.from("{}"), null, teller));
+        assertNull(guard.check(source("SAVINGSACCOUNT", "CLOSE"), savings(4L, "{}"), null, teller));
     }
 
     @Test
@@ -83,7 +102,7 @@ class PostingLimitGuardTest {
         limit("TRANSFER", "USD", "500");
         final String json = "{\"fromAccountId\":4,\"transfers\":[{\"toAccountId\":5,\"transferAmount\":300},"
                 + "{\"toAccountId\":6,\"transferAmount\":\"250\"}]}";
-        final LimitBreach breach = guard.check(source("BULKTRANSFER", "CREATE"), command(json, null, null, null), teller);
+        final LimitBreach breach = guard.check(source("BULKTRANSFER", "CREATE"), command(json, null, null, null), null, teller);
         assertEquals(0, new BigDecimal("550").compareTo(breach.amount()));
     }
 
@@ -92,7 +111,7 @@ class PostingLimitGuardTest {
         limit("JOURNAL_ENTRY", "ZWG", "100");
         final String json = "{\"currencyCode\":\"ZWG\",\"credits\":[{\"glAccountId\":1,\"amount\":80},{\"glAccountId\":2,\"amount\":40}],"
                 + "\"debits\":[{\"glAccountId\":3,\"amount\":120}]}";
-        final LimitBreach breach = guard.check(source("JOURNALENTRY", "CREATE"), command(json, null, null, null), teller);
+        final LimitBreach breach = guard.check(source("JOURNALENTRY", "CREATE"), command(json, null, null, null), null, teller);
         assertEquals("ZWG", breach.currencyCode());
         assertEquals(0, new BigDecimal("120").compareTo(breach.amount()));
     }
@@ -107,7 +126,7 @@ class PostingLimitGuardTest {
                 BigDecimal.ZERO, new BigDecimal("9000"))));
 
         final ClientExposureExceededException exception = assertThrows(ClientExposureExceededException.class,
-                () -> guard.check(source("LOAN", "APPROVE"), command("{}", 3L, null, 3L), teller));
+                () -> guard.check(source("LOAN", "APPROVE"), command("{}", 3L, null, 3L), null, teller));
         assertEquals("error.msg.client.exposure.limit.exceeded", exception.getGlobalisationMessageCode());
         verify(store).lockClient(11L);
     }
@@ -118,8 +137,8 @@ class PostingLimitGuardTest {
                 BigDecimal.ZERO)));
         when(store.exposureLimitFor(eq("USD"), any())).thenReturn(Optional.empty());
         limit("LOAN_APPROVAL", "USD", "4500");
-        assertNull(guard.check(source("LOAN", "APPROVE"), command("{\"approvedLoanAmount\":4000}", 3L, null, 3L), teller));
-        final LimitBreach breach = guard.check(source("LOAN", "APPROVE"), command("{\"approvedLoanAmount\":4800}", 3L, null, 3L), teller);
+        assertNull(guard.check(source("LOAN", "APPROVE"), command("{\"approvedLoanAmount\":4000}", 3L, null, 3L), null, teller));
+        final LimitBreach breach = guard.check(source("LOAN", "APPROVE"), command("{\"approvedLoanAmount\":4800}", 3L, null, 3L), null, teller);
         assertEquals("LOAN_APPROVAL", breach.limitType());
     }
 

@@ -1,0 +1,449 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <!-- Multi-currency ledger. Exchange rates (m_exchange_rate: what the bank
+         buys and sells a currency at, from a moment) and accounting rates
+         (m_accounting_rate: what the books translate a currency to the base
+         currency at, from a date), both append-only; the one currency a GL
+         account may be bound to (acc_gl_account.currency_code); the FX position
+         account per currency (m_fx_position_account); conversions between
+         savings accounts in different currencies (m_fx_conversion); and
+         revaluation runs with their lines (m_revaluation_run,
+         m_revaluation_line). Times are UTC. -->
+    <changeSet author="innbucks" id="innbucks-fx-rate-tables">
+        <createTable tableName="m_exchange_rate">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="base_currency" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quote_currency" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="effective_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="buy_rate" type="DECIMAL(30,10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sell_rate" type="DECIMAL(30,10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="mid_rate" type="DECIMAL(30,10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source" type="VARCHAR(100)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_exchange_rate_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_exchange_rate" columnNames="base_currency, quote_currency, effective_at"
+                             constraintName="uq_exchange_rate_pair_effective_at"/>
+        <createTable tableName="m_accounting_rate">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rate_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rate" type="DECIMAL(30,10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_accounting_rate_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_accounting_rate" columnNames="currency_code, rate_date"
+                             constraintName="uq_accounting_rate_currency_date"/>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-fx-gl-currency">
+        <addColumn tableName="acc_gl_account">
+            <column name="currency_code" type="VARCHAR(3)"/>
+        </addColumn>
+        <createTable tableName="m_fx_position_account">
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="gl_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_fx_position_account_gl" references="acc_gl_account(id)"/>
+            </column>
+            <column name="updated_by" type="BIGINT">
+                <constraints foreignKeyName="fk_fx_position_account_updated_by" references="m_appuser(id)"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-fx-conversion">
+        <createTable tableName="m_fx_conversion">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="from_savings_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_fx_conversion_from" references="m_savings_account(id)"/>
+            </column>
+            <column name="to_savings_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_fx_conversion_to" references="m_savings_account(id)"/>
+            </column>
+            <column name="from_currency" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="to_currency" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="from_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="to_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="side" type="VARCHAR(4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rate" type="DECIMAL(30,10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="mid_rate" type="DECIMAL(30,10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="mid_to_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="spread" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="spread_base" type="DECIMAL(19,6)"/>
+            <column name="base_currency" type="VARCHAR(3)"/>
+            <column name="exchange_rate_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_fx_conversion_rate" references="m_exchange_rate(id)"/>
+            </column>
+            <column name="withdrawal_txn_id" type="BIGINT">
+                <constraints foreignKeyName="fk_fx_conversion_withdrawal" references="m_savings_account_transaction(id)"/>
+            </column>
+            <column name="deposit_txn_id" type="BIGINT">
+                <constraints foreignKeyName="fk_fx_conversion_deposit" references="m_savings_account_transaction(id)"/>
+            </column>
+            <column name="transaction_id" type="VARCHAR(50)"/>
+            <column name="transaction_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_fx_conversion_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_fx_conversion" indexName="idx_fx_conversion_from">
+            <column name="from_savings_id"/>
+        </createIndex>
+        <createIndex tableName="m_fx_conversion" indexName="idx_fx_conversion_to">
+            <column name="to_savings_id"/>
+        </createIndex>
+        <createIndex tableName="m_fx_conversion" indexName="idx_fx_conversion_date">
+            <column name="transaction_date"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-fx-revaluation">
+        <createTable tableName="m_revaluation_run">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="as_of_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="base_currency" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="gain_gl_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_revaluation_run_gain" references="acc_gl_account(id)"/>
+            </column>
+            <column name="loss_gl_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_revaluation_run_loss" references="acc_gl_account(id)"/>
+            </column>
+            <column name="transaction_id" type="VARCHAR(50)"/>
+            <column name="line_count" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_gain" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_loss" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_revaluation_run_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reversed_at" type="TIMESTAMP"/>
+            <column name="reversed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_revaluation_run_reversed_by" references="m_appuser(id)"/>
+            </column>
+        </createTable>
+        <createTable tableName="m_revaluation_line">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="run_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_revaluation_line_run" references="m_revaluation_run(id)"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_revaluation_line_office" references="m_office(id)"/>
+            </column>
+            <column name="gl_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_revaluation_line_gl" references="acc_gl_account(id)"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="foreign_balance" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="closing_rate" type="DECIMAL(30,10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="historical_base" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="prior_adjustments" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_base" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="difference" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_revaluation_line" indexName="idx_revaluation_line_run">
+            <column name="run_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-fx-config-sequence" context="postgresql">
+        <sql>
+            SELECT SETVAL('c_configuration_id_seq', COALESCE(MAX(id), 0)+1, false ) FROM c_configuration;
+        </sql>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-fx-config-accounting-base-currency">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'accounting-base-currency'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="accounting-base-currency"/>
+            <column name="value" valueNumeric="0"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="false"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="The currency the books are reported in (string value, e.g. USD), when enabled. Accounting rates translate other currencies into it. It can only change while there are no accounting rates."/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-fx-config-fx-spread-income-gl-account">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'fx-spread-income-gl-account'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="fx-spread-income-gl-account"/>
+            <column name="value" valueNumeric="0"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="false"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="The income GL account (value: its id) the spread on FX conversions is credited to, when enabled. Conversions with a spread between accounts that keep books are refused until it is set."/>
+        </insert>
+    </changeSet>
+
+    <!-- Permissions. No role holds any of them until an operator grants it
+         (ALL_FUNCTIONS holders already can). Setting rates, binding a GL account
+         to a currency, the position accounts and revaluations are dual control
+         when maker-checker is switched on; conversions are not. -->
+    <changeSet author="innbucks" id="innbucks-fx-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_EXCHANGERATE"/>
+            <column name="entity_name" value="EXCHANGERATE"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_EXCHANGERATE"/>
+            <column name="entity_name" value="EXCHANGERATE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_EXCHANGERATE_CHECKER"/>
+            <column name="entity_name" value="EXCHANGERATE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_ACCOUNTINGRATE"/>
+            <column name="entity_name" value="ACCOUNTINGRATE"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_ACCOUNTINGRATE"/>
+            <column name="entity_name" value="ACCOUNTINGRATE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_ACCOUNTINGRATE_CHECKER"/>
+            <column name="entity_name" value="ACCOUNTINGRATE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_GLACCOUNTCURRENCY"/>
+            <column name="entity_name" value="GLACCOUNTCURRENCY"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_GLACCOUNTCURRENCY_CHECKER"/>
+            <column name="entity_name" value="GLACCOUNTCURRENCY"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_FXPOSITION"/>
+            <column name="entity_name" value="FXPOSITION"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_FXPOSITION"/>
+            <column name="entity_name" value="FXPOSITION"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_FXPOSITION_CHECKER"/>
+            <column name="entity_name" value="FXPOSITION"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_FXPOSITION"/>
+            <column name="entity_name" value="FXPOSITION"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_FXPOSITION_CHECKER"/>
+            <column name="entity_name" value="FXPOSITION"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_FXCONVERSION"/>
+            <column name="entity_name" value="FXCONVERSION"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_FXCONVERSION"/>
+            <column name="entity_name" value="FXCONVERSION"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_FXCONVERSION_CHECKER"/>
+            <column name="entity_name" value="FXCONVERSION"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_REVALUATION"/>
+            <column name="entity_name" value="REVALUATION"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_REVALUATION"/>
+            <column name="entity_name" value="REVALUATION"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_REVALUATION_CHECKER"/>
+            <column name="entity_name" value="REVALUATION"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="REVERSE_REVALUATION"/>
+            <column name="entity_name" value="REVALUATION"/>
+            <column name="action_name" value="REVERSE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="REVERSE_REVALUATION_CHECKER"/>
+            <column name="entity_name" value="REVALUATION"/>
+            <column name="action_name" value="REVERSE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
