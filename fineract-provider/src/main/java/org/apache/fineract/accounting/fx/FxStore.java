@@ -255,15 +255,18 @@ public class FxStore {
 
     // ----- savings accounts
 
+    /**
+     * A savings account, with the GL account a savings-to-savings transfer passes through: the organisation's liability
+     * transfer financial activity account.
+     */
     public record SavingsFacts(Long id, String accountNo, Long officeId, String currencyCode, Long productId, int accountingType,
             Long suspenseGlId) {
     }
 
     public Optional<SavingsFacts> savings(final Long savingsId) {
         return this.jdbcTemplate.query("select s.id, s.account_no, coalesce(c.office_id, g.office_id) as office_id, s.currency_code, "
-                + "s.product_id, p.accounting_type, (select m.gl_account_id from acc_product_mapping m where m.product_id = s.product_id and "
-                + "m.product_type = 2 and m.financial_account_type = 10 and m.payment_type is null and m.charge_id is null limit 1) as "
-                + "suspense_gl from m_savings_account s join m_savings_product p on p.id = s.product_id left join m_client c on "
+                + "s.product_id, p.accounting_type, (select a.gl_account_id from acc_gl_financial_activity_account a where "
+                + "a.financial_activity_type = 200) as suspense_gl from m_savings_account s join m_savings_product p on p.id = s.product_id left join m_client c on "
                 + "c.id = s.client_id left join m_group g on g.id = s.group_id where s.id = ?",
                 (rs, n) -> new SavingsFacts(rs.getLong("id"), rs.getString("account_no"), JdbcSupport.getLong(rs, "office_id"),
                         rs.getString("currency_code"), rs.getLong("product_id"), rs.getInt("accounting_type"),

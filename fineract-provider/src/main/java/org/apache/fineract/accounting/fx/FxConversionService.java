@@ -64,9 +64,9 @@ import org.springframework.stereotype.Service;
 /**
  * Converting money between two savings accounts in different currencies at the bank's buy or sell rate. The account
  * paid from is debited and the account paid to is credited as an account transfer, each in its own currency; when the
- * products keep books, each currency is then moved between the product's transfer suspense account and that currency's
- * FX position account, and the spread (what the customer received less than at the mid rate) is credited to FX spread
- * income.
+ * products keep books, each currency is then moved between the liability transfer account (which an account transfer
+ * passes through) and that currency's FX position account, and the spread (what the customer received less than at the
+ * mid rate) is credited to FX spread income.
  */
 @Service
 @RequiredArgsConstructor
@@ -172,9 +172,9 @@ public class FxConversionService {
         Long positionTo = null;
         Long spreadIncome = null;
         if (books) {
-            if (from.suspenseGlId() == null || to.suspenseGlId() == null) {
-                throw new GeneralPlatformDomainRuleException("error.msg.fxconversion.no.suspense.account",
-                        "Map a transfers-in-suspense " + "account on both products first.");
+            if (from.suspenseGlId() == null) {
+                throw new GeneralPlatformDomainRuleException("error.msg.fxconversion.no.liability.transfer.account",
+                        "Map the liability " + "transfer financial activity account first: savings-to-savings transfers pass through it.");
             }
             positionFrom = position(from.currencyCode());
             positionTo = position(to.currencyCode());
