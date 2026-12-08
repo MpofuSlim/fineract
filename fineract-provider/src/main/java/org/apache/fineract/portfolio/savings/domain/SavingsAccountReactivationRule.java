@@ -89,8 +89,7 @@ public class SavingsAccountReactivationRule {
      *         counted
      */
     int transactionsInWindow(final Long accountId, final LocalDate upTo, final int windowDays) {
-        final Integer count = this.jdbcTemplate.queryForObject(COUNT_SQL, Integer.class, accountId, upTo.minusDays(windowDays - 1L),
-                upTo);
+        final Integer count = this.jdbcTemplate.queryForObject(COUNT_SQL, Integer.class, accountId, upTo.minusDays(windowDays - 1L), upTo);
         return count == null ? 0 : count;
     }
 }

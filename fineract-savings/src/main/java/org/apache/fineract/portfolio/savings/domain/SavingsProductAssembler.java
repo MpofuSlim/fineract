@@ -47,6 +47,9 @@ import static org.apache.fineract.portfolio.savings.SavingsApiConstants.namePara
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.nominalAnnualInterestRateOverdraftParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.nominalAnnualInterestRateParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.overdraftLimitParamName;
+import static org.apache.fineract.portfolio.savings.SavingsApiConstants.reactivationMinTransactionsParamName;
+import static org.apache.fineract.portfolio.savings.SavingsApiConstants.reactivationRequiresApprovalParamName;
+import static org.apache.fineract.portfolio.savings.SavingsApiConstants.reactivationWindowDaysParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.shortNameParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.taxGroupIdParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.withHoldTaxParamName;
@@ -203,6 +206,9 @@ public class SavingsProductAssembler {
                 daysToEscheat);
         product.updateMaxBalanceForInterestCalculation(
                 command.bigDecimalValueOfParameterNamedDefaultToNullIfZero(maxBalanceForInterestCalculationParamName));
+        product.updateReactivationRules(command.integerValueSansLocaleOfParameterNamed(reactivationMinTransactionsParamName),
+                command.integerValueSansLocaleOfParameterNamed(reactivationWindowDaysParamName),
+                command.booleanObjectValueOfParameterNamed(reactivationRequiresApprovalParamName));
         return product;
     }
 

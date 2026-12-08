@@ -81,6 +81,16 @@ public final class SavingsProductData implements Serializable {
     @Getter
     @Setter
     private BigDecimal maxBalanceForInterestCalculation;
+    /** How an inactive or dormant account is reactivated (row 76); see SavingsProduct. */
+    @Getter
+    @Setter
+    private Integer reactivationMinTransactions;
+    @Getter
+    @Setter
+    private Integer reactivationWindowDays;
+    @Getter
+    @Setter
+    private Boolean reactivationRequiresApproval;
     private final BigDecimal nominalAnnualInterestRateOverdraft;
     private final BigDecimal minOverdraftForInterestCalculation;
     private final boolean withHoldTax;
@@ -192,6 +202,9 @@ public final class SavingsProductData implements Serializable {
                 product.isDormancyTrackingActive, product.daysToInactive, product.daysToDormancy, product.daysToEscheat,
                 product.accountMappingForPayment);
         copy.maxBalanceForInterestCalculation = product.maxBalanceForInterestCalculation;
+        copy.reactivationMinTransactions = product.reactivationMinTransactions;
+        copy.reactivationWindowDays = product.reactivationWindowDays;
+        copy.reactivationRequiresApproval = product.reactivationRequiresApproval;
         return copy;
     }
 
@@ -226,6 +239,9 @@ public final class SavingsProductData implements Serializable {
                 existingProduct.withHoldTax, existingProduct.taxGroup, taxGroupOptions, existingProduct.isDormancyTrackingActive,
                 existingProduct.daysToInactive, existingProduct.daysToDormancy, existingProduct.daysToEscheat, accountMappingForPayment);
         copy.maxBalanceForInterestCalculation = existingProduct.maxBalanceForInterestCalculation;
+        copy.reactivationMinTransactions = existingProduct.reactivationMinTransactions;
+        copy.reactivationWindowDays = existingProduct.reactivationWindowDays;
+        copy.reactivationRequiresApproval = existingProduct.reactivationRequiresApproval;
         return copy;
     }
 
@@ -264,6 +280,9 @@ public final class SavingsProductData implements Serializable {
                 existingProduct.isDormancyTrackingActive, existingProduct.daysToInactive, existingProduct.daysToDormancy,
                 existingProduct.daysToEscheat, existingProduct.accountMappingForPayment);
         copy.maxBalanceForInterestCalculation = existingProduct.maxBalanceForInterestCalculation;
+        copy.reactivationMinTransactions = existingProduct.reactivationMinTransactions;
+        copy.reactivationWindowDays = existingProduct.reactivationWindowDays;
+        copy.reactivationRequiresApproval = existingProduct.reactivationRequiresApproval;
         return copy;
     }
 

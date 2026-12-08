@@ -143,6 +143,10 @@ public class SavingsApiConstants {
     public static final String minBalanceForInterestCalculationParamName = "minBalanceForInterestCalculation";
     /** The most of an account's balance that earns interest on any day: savings products only. */
     public static final String maxBalanceForInterestCalculationParamName = "maxBalanceForInterestCalculation";
+    /** Reactivation of inactive and dormant accounts: savings products with dormancy tracking only. */
+    public static final String reactivationMinTransactionsParamName = "reactivationMinTransactions";
+    public static final String reactivationWindowDaysParamName = "reactivationWindowDays";
+    public static final String reactivationRequiresApprovalParamName = "reactivationRequiresApproval";
     public static final String withdrawBalanceParamName = "withdrawBalance";
     public static final String onHoldFundsParamName = "onHoldFunds";
     public static final String savingsAmountOnHold = "savingsAmountOnHold";

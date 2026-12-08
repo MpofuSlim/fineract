@@ -1292,6 +1292,17 @@ public class SavingsAccountReadPlatformServiceImpl implements SavingsAccountRead
 
     }
 
+    /**
+     * The day an account was last active, for the dormancy job: its latest deposit or withdrawal, else the day it was
+     * activated, unless it was reactivated since (row 76). Without the reactivation date a reactivated account with no
+     * new transaction would be marked inactive again at the job's next run.
+     */
+    private static final String LAST_ACTIVITY = "(select CASE WHEN sa.reactivated_on_date IS NOT NULL"
+            + " AND sa.reactivated_on_date > COALESCE(max(sat.transaction_date), sa.activatedon_date)"
+            + " THEN sa.reactivated_on_date ELSE COALESCE(max(sat.transaction_date), sa.activatedon_date) END"
+            + " from m_savings_account_transaction as sat where sat.is_reversed = false and sat.is_reversal = false"
+            + " and sat.transaction_type_enum in (1,2) and sat.savings_account_id = sa.id)";
+
     @Override
     public List<Long> retrieveSavingsIdsPendingInactive(LocalDate tenantLocalDate) {
         List<Long> ret = null;
@@ -1300,10 +1311,7 @@ public class SavingsAccountReadPlatformServiceImpl implements SavingsAccountRead
         sql.append(" inner join m_savings_product as sp on (sa.product_id = sp.id and sp.is_dormancy_tracking_active = true) ");
         sql.append(" where sa.status_enum = 300 ");
         sql.append(" and sa.sub_status_enum = 0 ");
-        String compareDate = "(select COALESCE(max(sat.transaction_date), sa.activatedon_date) "
-                + "from m_savings_account_transaction as sat where sat.is_reversed = false and sat.is_reversal = false"
-                + " and sat.transaction_type_enum in (1,2) and sat.savings_account_id = sa.id)";
-        sql.append(" and ").append(sqlGenerator.dateDiff("?", compareDate)).append(" >= sp.days_to_inactive ");
+        sql.append(" and ").append(sqlGenerator.dateDiff("?", LAST_ACTIVITY)).append(" >= sp.days_to_inactive ");
 
         try {
             ret = this.jdbcTemplate.queryForList(sql.toString(), new Object[] { tenantLocalDate }, Long.class);
@@ -1324,9 +1332,7 @@ public class SavingsAccountReadPlatformServiceImpl implements SavingsAccountRead
         sql.append(" inner join m_savings_product as sp on (sa.product_id = sp.id and sp.is_dormancy_tracking_active = true) ");
         sql.append(" where sa.status_enum = 300 ");
         sql.append(" and sa.sub_status_enum = 100 ");
-        sql.append(" and " + sqlGenerator.dateDiff("?",
-                "(select COALESCE(max(sat.transaction_date),sa.activatedon_date) from m_savings_account_transaction as sat where sat.is_reversed = false and sat.is_reversal = false and sat.transaction_type_enum in (1,2) and sat.savings_account_id = sa.id)")
-                + " ");
+        sql.append(" and ").append(sqlGenerator.dateDiff("?", LAST_ACTIVITY)).append(" ");
         sql.append(" >= sp.days_to_dormancy ");
 
         try {
@@ -1348,9 +1354,7 @@ public class SavingsAccountReadPlatformServiceImpl implements SavingsAccountRead
         sql.append(" inner join m_savings_product as sp on (sa.product_id = sp.id and sp.is_dormancy_tracking_active = true) ");
         sql.append(" where sa.status_enum = 300 ");
         sql.append(" and sa.sub_status_enum = 200 ");
-        sql.append(" and " + sqlGenerator.dateDiff("?",
-                "(select COALESCE(max(sat.transaction_date),sa.activatedon_date) from m_savings_account_transaction as sat where sat.is_reversed = false and sat.is_reversal = false and sat.transaction_type_enum in (1,2) and sat.savings_account_id = sa.id)")
-                + " ");
+        sql.append(" and ").append(sqlGenerator.dateDiff("?", LAST_ACTIVITY)).append(" ");
         sql.append(" >= sp.days_to_escheat ");
 
         try {

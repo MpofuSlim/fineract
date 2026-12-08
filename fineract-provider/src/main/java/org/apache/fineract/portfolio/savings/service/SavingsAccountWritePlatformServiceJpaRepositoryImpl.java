@@ -147,8 +147,6 @@ public class SavingsAccountWritePlatformServiceJpaRepositoryImpl implements Savi
 
     private final PlatformSecurityContext context;
     private final SavingsAccountDataValidator fromApiJsonDeserializer;
-    private final SavingsAccountReactivationRule reactivationRule;
-    private final FromJsonHelper fromJsonHelper;
     private final SavingsAccountRepositoryWrapper savingAccountRepositoryWrapper;
     private final StaffRepositoryWrapper staffRepository;
     private final SavingsAccountTransactionRepository savingsAccountTransactionRepository;
@@ -175,6 +173,8 @@ public class SavingsAccountWritePlatformServiceJpaRepositoryImpl implements Savi
     private final SavingsAccountInterestPostingService savingsAccountInterestPostingService;
     private final ExternalIdFactory externalIdFactory;
     private final ErrorHandler errorHandler;
+    private final SavingsAccountReactivationRule reactivationRule;
+    private final FromJsonHelper fromJsonHelper;
 
     @Transactional
     @Override
@@ -1858,10 +1858,12 @@ public class SavingsAccountWritePlatformServiceJpaRepositoryImpl implements Savi
         this.reactivationRule.checkCanReactivate(account, today);
 
         final Map<String, Object> changes = account.reactivate(today, user);
+        this.savingAccountRepositoryWrapper.saveAndFlush(account);
         if (note != null) {
+            // on the account, where the console shows its notes, beside who reactivated it and when
+            this.noteRepository.save(Note.savingNote(account, note));
             changes.put("note", note);
         }
-        this.savingAccountRepositoryWrapper.saveAndFlush(account);
         return new CommandProcessingResultBuilder() //
                 .withCommandId(command.commandId()) //
                 .withEntityId(savingsId) //
