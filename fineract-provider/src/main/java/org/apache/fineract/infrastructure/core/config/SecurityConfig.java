@@ -40,6 +40,16 @@ import org.apache.fineract.infrastructure.instancemode.filter.FineractInstanceMo
 import org.apache.fineract.infrastructure.jobs.filter.LoanCOBApiFilter;
 import org.apache.fineract.infrastructure.jobs.filter.LoanCOBFilterHelper;
 import org.apache.fineract.infrastructure.jobs.filter.ProgressiveLoanModelCheckerFilter;
+import org.apache.fineract.infrastructure.security.access.AccessEventListener;
+import org.apache.fineract.infrastructure.security.access.AccessLogStore;
+import org.apache.fineract.infrastructure.security.access.AddressRestrictedPreAuthenticationChecks;
+import org.apache.fineract.infrastructure.security.access.ApiKeyAuthenticationProvider;
+import org.apache.fineract.infrastructure.security.access.ApiKeyStore;
+import org.apache.fineract.infrastructure.security.access.FineractAuthenticationConverter;
+import org.apache.fineract.infrastructure.security.access.FineractBasicAuthenticationEntryPoint;
+import org.apache.fineract.infrastructure.security.access.IpAccessGuard;
+import org.apache.fineract.infrastructure.security.access.IpAccessStore;
+import org.apache.fineract.infrastructure.security.access.ReadAccessAuditFilter;
 import org.apache.fineract.infrastructure.security.data.PlatformRequestLog;
 import org.apache.fineract.infrastructure.security.filter.TenantAwareBasicAuthenticationFilter;
 import org.apache.fineract.infrastructure.security.filter.TwoFactorAuthenticationFilter;
@@ -60,7 +70,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.DefaultAuthenticationEventPublisher;
 import org.springframework.security.authentication.ProviderManager;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.Customizer;
@@ -68,6 +77,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsChecker;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -130,6 +140,17 @@ public class SecurityConfig {
     private PlatformUserDetailsChecker platformUserDetailsChecker;
     @Autowired
     private LoginAttemptEventListener loginAttemptEventListener;
+    // the access controls (address rules, API keys, access log); absent in unit tests that build this class by hand
+    @Autowired(required = false)
+    private IpAccessGuard ipAccessGuard;
+    @Autowired(required = false)
+    private IpAccessStore ipAccessStore;
+    @Autowired(required = false)
+    private AccessLogStore accessLogStore;
+    @Autowired(required = false)
+    private AccessEventListener accessEventListener;
+    @Autowired(required = false)
+    private ApiKeyStore apiKeyStore;
 
     private static PathPatternParser caseInsensitivePathPatternParser() {
         PathPatternParser parser = new PathPatternParser();
@@ -412,6 +433,9 @@ public class SecurityConfig {
                 .addFilterAfter(requestResponseFilter(), ExceptionTranslationFilter.class)
                 .addFilterAfter(correlationHeaderFilter(), RequestResponseFilter.class)
                 .addFilterAfter(fineractInstanceModeApiFilter(), CorrelationHeaderFilter.class);
+        if (ipAccessStore != null && accessLogStore != null) {
+            http.addFilterAfter(new ReadAccessAuditFilter(ipAccessStore, accessLogStore), CorrelationHeaderFilter.class);
+        }
 
         if (loanCOBFilterHelper != null) {
             http.addFilterAfter(loanCOBApiFilter(), FineractInstanceModeApiFilter.class).addFilterAfter(idempotencyStoreFilter(),
@@ -479,23 +503,36 @@ public class SecurityConfig {
                 userNotificationService, basicAuthTenantDetailsService, businessDateReadPlatformService);
 
         filter.setRequestMatcher(API_MATCHER.matcher("/api/**"));
+        filter.setAuthenticationConverter(new FineractAuthenticationConverter());
+        if (ipAccessGuard != null) {
+            filter.setAccessGuard(ipAccessGuard);
+        }
         return filter;
     }
 
     @Bean
     public BasicAuthenticationEntryPoint basicAuthenticationEntryPoint() {
-        BasicAuthenticationEntryPoint basicAuthenticationEntryPoint = new BasicAuthenticationEntryPoint();
+        BasicAuthenticationEntryPoint basicAuthenticationEntryPoint = new FineractBasicAuthenticationEntryPoint();
         basicAuthenticationEntryPoint.setRealmName("Fineract Platform API");
         return basicAuthenticationEntryPoint;
     }
 
     @Bean(name = "customAuthenticationProvider")
-    public DaoAuthenticationProvider authProvider() {
-        DaoAuthenticationProvider authProvider = new TemporaryPasswordAwareAuthenticationProvider();
+    public TemporaryPasswordAwareAuthenticationProvider authProvider() {
+        TemporaryPasswordAwareAuthenticationProvider authProvider = new TemporaryPasswordAwareAuthenticationProvider();
         authProvider.setUserDetailsService(userDetailsService);
         authProvider.setPasswordEncoder(passwordEncoder());
         authProvider.setPostAuthenticationChecks(platformUserDetailsChecker);
+        authProvider.setPreAuthenticationChecks(preAuthenticationChecks(authProvider.preAuthenticationChecks()));
         return authProvider;
+    }
+
+    /** Spring's account status checks, then the address ranges the user is held to, if any. */
+    private UserDetailsChecker preAuthenticationChecks(final UserDetailsChecker accountStatusChecks) {
+        if (ipAccessStore == null || accessLogStore == null) {
+            return accountStatusChecks;
+        }
+        return new AddressRestrictedPreAuthenticationChecks(accountStatusChecks, ipAccessStore, accessLogStore);
     }
 
     @Bean
@@ -505,15 +542,23 @@ public class SecurityConfig {
 
     @Bean
     public AuthenticationManager authenticationManagerBean() throws Exception {
-        ProviderManager providerManager = new ProviderManager(authProvider());
+        final TemporaryPasswordAwareAuthenticationProvider passwords = authProvider();
+        // an API key is held to the same checks before the credential as a password: account status, address ranges
+        ProviderManager providerManager = apiKeyStore == null ? new ProviderManager(passwords)
+                : new ProviderManager(passwords,
+                        new ApiKeyAuthenticationProvider(apiKeyStore, userDetailsService, passwords.preAuthenticationChecks()));
         providerManager.setEraseCredentialsAfterAuthentication(false);
         // Without a publisher ProviderManager uses a no-op one, so no AuthenticationSuccess/Failure event ever reached
         // LoginAttemptEventListener and the login-retry lockout could never fire. Spring Security's exception-to-event
         // mapping, delivered straight to the listener on the authenticating thread: through the application context,
         // the asynchronous multicaster would queue a FineractEvent pool task on every API request (Spring Security's
         // DelegatingApplicationListener runs asynchronously) and run listeners without the tenant.
-        providerManager
-                .setAuthenticationEventPublisher(new DefaultAuthenticationEventPublisher(loginAttemptEventListener::onAuthenticationEvent));
+        providerManager.setAuthenticationEventPublisher(new DefaultAuthenticationEventPublisher(event -> {
+            loginAttemptEventListener.onAuthenticationEvent(event);
+            if (accessEventListener != null) {
+                accessEventListener.onAuthenticationEvent(event);
+            }
+        }));
         return providerManager;
     }
 

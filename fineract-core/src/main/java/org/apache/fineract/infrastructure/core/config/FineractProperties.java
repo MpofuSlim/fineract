@@ -521,6 +521,7 @@ public class FineractProperties {
         private FineractSecurityHsts hsts;
         private FineractSecurityOAuth2Properties oauth2;
         private CorsProperties cors;
+        private FineractSecurityIpAccess ipAccess = new FineractSecurityIpAccess();
 
         public void set2fa(FineractSecurityTwoFactorAuth twoFactor) {
             this.twoFactor = twoFactor;
@@ -575,6 +576,21 @@ public class FineractProperties {
         public static class FineractSecurityHsts {
 
             private boolean enabled;
+        }
+
+        /**
+         * How the address of an API caller is read. {@code trustedProxies}: the proxies in front of Fineract (addresses
+         * or CIDR ranges); only a request arriving from one of them has its X-Forwarded-For read, right to left,
+         * skipping them. {@code internalNetworks}: addresses inside the deployment; the tenant's address allow-list
+         * does not apply to them and they are never blocked automatically.
+         */
+        @Getter
+        @Setter
+        public static class FineractSecurityIpAccess {
+
+            private List<String> trustedProxies = new ArrayList<>();
+            private List<String> internalNetworks = new ArrayList<>(
+                    List.of("127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"));
         }
     }
 

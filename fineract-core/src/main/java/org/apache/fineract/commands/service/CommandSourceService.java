@@ -31,6 +31,7 @@ import org.apache.fineract.commands.domain.CommandSourceRepository;
 import org.apache.fineract.commands.domain.CommandWrapper;
 import org.apache.fineract.commands.exception.CommandNotFoundException;
 import org.apache.fineract.commands.exception.RollbackTransactionNotApprovedException;
+import org.apache.fineract.commands.exception.UserLimitExceededException;
 import org.apache.fineract.commands.handler.NewCommandSourceHandler;
 import org.apache.fineract.infrastructure.configuration.domain.ConfigurationDomainService;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
@@ -40,6 +41,7 @@ import org.apache.fineract.infrastructure.core.exception.GeneralPlatformDomainRu
 import org.apache.fineract.infrastructure.core.exception.IdempotentCommandProcessUnderProcessingException;
 import org.apache.fineract.infrastructure.core.serialization.FromJsonHelper;
 import org.apache.fineract.useradministration.domain.AppUser;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.NonNull;
 import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.stereotype.Component;
@@ -63,6 +65,10 @@ public class CommandSourceService {
     private final CommandSourceRepository commandSourceRepository;
     private final ErrorHandler errorHandler;
     private final FromJsonHelper fromApiJsonHelper;
+
+    /** The posting limits; absent where no implementation is deployed (and in unit tests). */
+    @Autowired(required = false)
+    private CommandPostingGuard postingGuard;
 
     @NonNull
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.REPEATABLE_READ)
@@ -137,6 +143,16 @@ public class CommandSourceService {
 
         String permission = commandSource.getPermissionCode();
         boolean isMakerChecker = configurationDomainService.isMakerCheckerEnabledForTask(permission);
+        final boolean parkedForChecker = (isMakerChecker || result.isRollbackTransaction())
+                && !(isApprovedByChecker || user.isCheckerSuperUser());
+        if (!parkedForChecker) {
+            // it takes effect now: within the limits of the user who makes it take effect, or it waits for a checker
+            checkPostingLimits(command, commandSource, user, isApprovedByChecker, result);
+        }
+        if (isApprovedByChecker && !(isMakerChecker || result.isRollbackTransaction())) {
+            // parked for being above its maker's limit, not by maker-checker: it is checked all the same
+            commandSource.markAsChecked(user);
+        }
         if (isMakerChecker || result.isRollbackTransaction()) {
             if (isApprovedByChecker || user.isCheckerSuperUser()) {
                 commandSource.markAsChecked(user);
@@ -153,6 +169,28 @@ public class CommandSourceService {
             }
         }
         return result;
+    }
+
+    /**
+     * A posting above the limit of the user who makes it take effect waits for a checker whose limit covers it, as if
+     * maker-checker were on for it; refused instead when that user is the checker approving it, or when it cannot wait
+     * (its permission does not allow maker-checker, or the command is sanitised).
+     */
+    private void checkPostingLimits(final JsonCommand command, final CommandSource commandSource, final AppUser user,
+            final boolean isApprovedByChecker, final CommandProcessingResult result) {
+        if (this.postingGuard == null) {
+            return;
+        }
+        final CommandPostingGuard.LimitBreach breach = this.postingGuard.check(commandSource, command, user);
+        if (breach == null) {
+            return;
+        }
+        if (isApprovedByChecker || !breach.parkable() || commandSource.isSanitized()) {
+            throw new UserLimitExceededException(breach, isApprovedByChecker);
+        }
+        commandSource.markAsAwaitingApproval();
+        commandSource.updateOfficeForAudit(result);
+        throw new RollbackTransactionNotApprovedException(commandSource.getId(), commandSource.getResourceId());
     }
 
     private void sanitizeJson(@NonNull CommandSource commandSource, Set<String> sanitizeKeys) {

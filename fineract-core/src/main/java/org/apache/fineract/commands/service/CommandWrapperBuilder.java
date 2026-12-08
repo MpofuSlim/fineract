@@ -4403,4 +4403,121 @@ public class CommandWrapperBuilder {
         this.href = "/clients/" + clientId + "/creditscores";
         return this;
     }
+
+    /** Permission CREATE_IPACCESSRULE: a range on the address allow-list, or one a user is held to. */
+    public CommandWrapperBuilder createIpAccessRule() {
+        this.actionName = "CREATE";
+        this.entityName = "IPACCESSRULE";
+        this.entityId = null;
+        this.href = "/ipaccess/rules";
+        return this;
+    }
+
+    /** Permission DELETE_IPACCESSRULE. */
+    public CommandWrapperBuilder deleteIpAccessRule(final Long ruleId) {
+        this.actionName = "DELETE";
+        this.entityName = "IPACCESSRULE";
+        this.entityId = ruleId;
+        this.href = "/ipaccess/rules/" + ruleId;
+        return this;
+    }
+
+    /** Permission CREATE_IPBLOCK: blocks an address by hand. */
+    public CommandWrapperBuilder blockIp() {
+        this.actionName = "CREATE";
+        this.entityName = "IPBLOCK";
+        this.entityId = null;
+        this.href = "/ipaccess/blocks";
+        return this;
+    }
+
+    /** Permission DELETE_IPBLOCK: unblocks an address, however it was blocked. */
+    public CommandWrapperBuilder unblockIp() {
+        this.actionName = "DELETE";
+        this.entityName = "IPBLOCK";
+        this.entityId = null;
+        this.href = "/ipaccess/blocks";
+        return this;
+    }
+
+    /** Permission CREATE_APIKEY: issues a key that acts as the user. */
+    public CommandWrapperBuilder createApiKey(final Long userId) {
+        this.actionName = "CREATE";
+        this.entityName = "APIKEY";
+        this.entityId = userId;
+        this.href = "/users/" + userId + "/apikeys";
+        return this;
+    }
+
+    /** Permission ROTATE_APIKEY: a new key replaces the old one, which stops after a grace period. */
+    public CommandWrapperBuilder rotateApiKey(final Long apiKeyId) {
+        this.actionName = "ROTATE";
+        this.entityName = "APIKEY";
+        this.entityId = apiKeyId;
+        this.href = "/apikeys/" + apiKeyId;
+        return this;
+    }
+
+    /** Permission REVOKE_APIKEY: the key stops at once. */
+    public CommandWrapperBuilder revokeApiKey(final Long apiKeyId) {
+        this.actionName = "REVOKE";
+        this.entityName = "APIKEY";
+        this.entityId = apiKeyId;
+        this.href = "/apikeys/" + apiKeyId;
+        return this;
+    }
+
+    /** Permission CREATE_USERLIMIT: a posting limit on a user or a role. */
+    public CommandWrapperBuilder createUserLimit() {
+        this.actionName = "CREATE";
+        this.entityName = "USERLIMIT";
+        this.entityId = null;
+        this.href = "/userlimits";
+        return this;
+    }
+
+    /** Permission UPDATE_USERLIMIT. */
+    public CommandWrapperBuilder updateUserLimit(final Long limitId) {
+        this.actionName = "UPDATE";
+        this.entityName = "USERLIMIT";
+        this.entityId = limitId;
+        this.href = "/userlimits/" + limitId;
+        return this;
+    }
+
+    /** Permission DELETE_USERLIMIT. */
+    public CommandWrapperBuilder deleteUserLimit(final Long limitId) {
+        this.actionName = "DELETE";
+        this.entityName = "USERLIMIT";
+        this.entityId = limitId;
+        this.href = "/userlimits/" + limitId;
+        return this;
+    }
+
+    /** Permission CREATE_CLIENTEXPOSURELIMIT: the most a client may owe or draw in a currency. */
+    public CommandWrapperBuilder createClientExposureLimit() {
+        this.actionName = "CREATE";
+        this.entityName = "CLIENTEXPOSURELIMIT";
+        this.entityId = null;
+        this.href = "/clientexposurelimits";
+        return this;
+    }
+
+    /** Permission UPDATE_CLIENTEXPOSURELIMIT. */
+    public CommandWrapperBuilder updateClientExposureLimit(final Long limitId) {
+        this.actionName = "UPDATE";
+        this.entityName = "CLIENTEXPOSURELIMIT";
+        this.entityId = limitId;
+        this.href = "/clientexposurelimits/" + limitId;
+        return this;
+    }
+
+    /** Permission DELETE_CLIENTEXPOSURELIMIT. */
+    public CommandWrapperBuilder deleteClientExposureLimit(final Long limitId) {
+        this.actionName = "DELETE";
+        this.entityName = "CLIENTEXPOSURELIMIT";
+        this.entityId = limitId;
+        this.href = "/clientexposurelimits/" + limitId;
+        return this;
+    }
 }

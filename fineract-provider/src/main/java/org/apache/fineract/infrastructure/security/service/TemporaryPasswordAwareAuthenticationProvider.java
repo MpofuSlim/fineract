@@ -24,11 +24,20 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsChecker;
 
 /**
  * Supports authentication with either the permanent password or a non-expired temporary password.
  */
 public class TemporaryPasswordAwareAuthenticationProvider extends DaoAuthenticationProvider {
+
+    /**
+     * The checks made before the password: Spring's own (locked, disabled, expired) and whatever was composed with
+     * them.
+     */
+    public UserDetailsChecker preAuthenticationChecks() {
+        return getPreAuthenticationChecks();
+    }
 
     @Override
     protected void additionalAuthenticationChecks(final UserDetails userDetails, final UsernamePasswordAuthenticationToken authentication)
