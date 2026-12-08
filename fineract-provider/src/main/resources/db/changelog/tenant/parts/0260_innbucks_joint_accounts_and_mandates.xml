@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <!-- Joint accounts, signatories, powers of attorney and third-party
+         mandates on savings accounts (BR comparison rows 50, 52, 67, 86).
+         The account's client stays its primary holder. Everyone else on the
+         account is a party: a joint holder, an authorised signatory, an
+         attorney (who signs in place of one holder) or a mandate holder (who
+         may transact alone up to a limit). A revoked party keeps its row, with
+         who revoked it, when and why, so the table is also the history. -->
+    <changeSet author="innbucks" id="innbucks-savings-account-party-table">
+        <createTable tableName="m_savings_account_party">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="savings_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_savings_party_account" references="m_savings_account(id)"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_savings_party_client" references="m_client(id)"/>
+            </column>
+            <column name="party_role" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="for_client_id" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_party_for_client" references="m_client(id)"/>
+            </column>
+            <column name="max_amount" type="DECIMAL(19,6)"/>
+            <column name="valid_from" type="DATE"/>
+            <column name="valid_to" type="DATE"/>
+            <column name="document_reference" type="VARCHAR(100)"/>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="added_by" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_party_added_by" references="m_appuser(id)"/>
+            </column>
+            <column name="added_on_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="revoked_by" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_party_revoked_by" references="m_appuser(id)"/>
+            </column>
+            <column name="revoked_on_date" type="DATE"/>
+            <column name="revoke_reason" type="VARCHAR(500)"/>
+        </createTable>
+        <createIndex tableName="m_savings_account_party" indexName="idx_savings_party_account">
+            <column name="savings_account_id"/>
+        </createIndex>
+        <createIndex tableName="m_savings_account_party" indexName="idx_savings_party_client">
+            <column name="client_id"/>
+        </createIndex>
+    </changeSet>
+    <!-- An account's operating mandate: how many signatures a debit needs.
+         ANY_ONE, ANY_N (required_count of them) or ALL of the holders; with
+         above_amount set, the rule applies only above it and one signature
+         does below. An account with no row is not governed: debits name no
+         signers, as before. -->
+    <changeSet author="innbucks" id="innbucks-savings-account-mandate-table">
+        <createTable tableName="m_savings_account_mandate">
+            <column name="savings_account_id" type="BIGINT">
+                <constraints primaryKey="true" nullable="false" foreignKeyName="fk_savings_mandate_account" references="m_savings_account(id)"/>
+            </column>
+            <column name="signing_rule" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="required_count" type="INT"/>
+            <column name="above_amount" type="DECIMAL(19,6)"/>
+            <column name="set_by" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_mandate_set_by" references="m_appuser(id)"/>
+            </column>
+            <column name="set_on_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <!-- A client's specimen signature: a document of the client's, marked as
+         the one tellers compare against. Changing it keeps the old row as
+         REPLACED, so what was on file when is never lost. -->
+    <changeSet author="innbucks" id="innbucks-client-signature-table">
+        <createTable tableName="m_client_signature">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_client_signature_client" references="m_client(id)"/>
+            </column>
+            <column name="document_id" type="INT">
+                <constraints nullable="false" foreignKeyName="fk_client_signature_document" references="m_document(id)"/>
+            </column>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="set_by" type="BIGINT">
+                <constraints foreignKeyName="fk_client_signature_set_by" references="m_appuser(id)"/>
+            </column>
+            <column name="set_on_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="replaced_by" type="BIGINT">
+                <constraints foreignKeyName="fk_client_signature_replaced_by" references="m_appuser(id)"/>
+            </column>
+            <column name="replaced_on_date" type="DATE"/>
+        </createTable>
+        <createIndex tableName="m_client_signature" indexName="idx_client_signature_client">
+            <column name="client_id"/>
+        </createIndex>
+    </changeSet>
+    <!-- Adding, changing and revoking a party, setting an account's mandate,
+         and changing a client's specimen signature. Each can be put under
+         maker-checker. Reading them needs READ_SAVINGSACCOUNT or READ_CLIENT. -->
+    <changeSet author="innbucks" id="innbucks-savings-mandate-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE entity_name IN ('SAVINGSACCOUNTPARTY', 'SAVINGSACCOUNTMANDATE', 'CLIENTSIGNATURE')
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_SAVINGSACCOUNTPARTY"/>
+            <column name="entity_name" value="SAVINGSACCOUNTPARTY"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_SAVINGSACCOUNTPARTY_CHECKER"/>
+            <column name="entity_name" value="SAVINGSACCOUNTPARTY"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_SAVINGSACCOUNTPARTY"/>
+            <column name="entity_name" value="SAVINGSACCOUNTPARTY"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_SAVINGSACCOUNTPARTY_CHECKER"/>
+            <column name="entity_name" value="SAVINGSACCOUNTPARTY"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REVOKE_SAVINGSACCOUNTPARTY"/>
+            <column name="entity_name" value="SAVINGSACCOUNTPARTY"/>
+            <column name="action_name" value="REVOKE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REVOKE_SAVINGSACCOUNTPARTY_CHECKER"/>
+            <column name="entity_name" value="SAVINGSACCOUNTPARTY"/>
+            <column name="action_name" value="REVOKE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_SAVINGSACCOUNTMANDATE"/>
+            <column name="entity_name" value="SAVINGSACCOUNTMANDATE"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_SAVINGSACCOUNTMANDATE_CHECKER"/>
+            <column name="entity_name" value="SAVINGSACCOUNTMANDATE"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CLIENTSIGNATURE"/>
+            <column name="entity_name" value="CLIENTSIGNATURE"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CLIENTSIGNATURE_CHECKER"/>
+            <column name="entity_name" value="CLIENTSIGNATURE"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

@@ -148,6 +148,8 @@ public class SavingsApiConstants {
     public static final String reactivationWindowDaysParamName = "reactivationWindowDays";
     public static final String reactivationRequiresApprovalParamName = "reactivationRequiresApproval";
     public static final String withdrawBalanceParamName = "withdrawBalance";
+    /** Who signed for a debit of an account with an operating mandate: a list of client ids. */
+    public static final String signedByParamName = "signedBy";
     public static final String onHoldFundsParamName = "onHoldFunds";
     public static final String savingsAmountOnHold = "savingsAmountOnHold";
     public static final String withHoldTaxParamName = "withHoldTax";
