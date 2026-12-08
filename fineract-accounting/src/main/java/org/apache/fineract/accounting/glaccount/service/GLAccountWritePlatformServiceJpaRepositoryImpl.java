@@ -34,6 +34,7 @@ import org.apache.fineract.accounting.glaccount.exception.GLAccountInvalidParent
 import org.apache.fineract.accounting.glaccount.exception.GLAccountInvalidUpdateException;
 import org.apache.fineract.accounting.glaccount.exception.GLAccountInvalidUpdateException.GlAccountInvalidUpdateReason;
 import org.apache.fineract.accounting.glaccount.exception.GLAccountNotFoundException;
+import org.apache.fineract.accounting.glaccount.exception.GLAccountOffBalanceSheetException;
 import org.apache.fineract.accounting.glaccount.exception.InvalidParentGLAccountHeadException;
 import org.apache.fineract.accounting.glaccount.serialization.GLAccountCommandFromApiJsonDeserializer;
 import org.apache.fineract.accounting.journalentry.domain.JournalEntryRepository;
@@ -92,6 +93,7 @@ public class GLAccountWritePlatformServiceJpaRepositoryImpl implements GLAccount
             }
 
             final GLAccount glAccount = GLAccount.fromJson(parentGLAccount, command, glAccountTagType);
+            requireSameSideAsParent(glAccount, parentGLAccount);
 
             this.glAccountRepository.saveAndFlush(glAccount);
 
@@ -133,6 +135,7 @@ public class GLAccountWritePlatformServiceJpaRepositoryImpl implements GLAccount
             // is the new parent valid
             if (changesOnly.containsKey(GLAccountJsonInputParams.PARENT_ID.getValue())) {
                 final GLAccount parentAccount = validateParentGLAccount(parentId);
+                requireSameSideAsParent(glAccount, parentAccount);
                 glAccount.setParent(parentAccount);
                 glAccount.generateHierarchy();
             }
@@ -220,6 +223,13 @@ public class GLAccountWritePlatformServiceJpaRepositoryImpl implements GLAccount
      * @param command
      * @return
      */
+    /** A memo account sits under a memo header, and a balance-sheet account under a balance-sheet header (row 38). */
+    private static void requireSameSideAsParent(final GLAccount account, final GLAccount parent) {
+        if (parent != null && parent.isOffBalanceSheet() != account.isOffBalanceSheet()) {
+            throw GLAccountOffBalanceSheetException.differsFromParent(parent.getId());
+        }
+    }
+
     private GLAccount validateParentGLAccount(final Long parentAccountId) {
         GLAccount parentGLAccount = null;
         if (parentAccountId != null) {

@@ -35,7 +35,8 @@ public enum GLAccountJsonInputParams {
     TYPE("type"), //
     USAGE("usage"), //
     DESCRIPTION("description"), //
-    TAGID("tagId"); //
+    TAGID("tagId"), //
+    OFF_BALANCE_SHEET("offBalanceSheet"); //
 
     private final String value;
 

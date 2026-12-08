@@ -65,7 +65,7 @@ public class GLAccountReadPlatformServiceImpl implements GLAccountReadPlatformSe
         public String schema() {
             StringBuilder sb = new StringBuilder();
             sb.append(
-                    " gl.id as id, name as name, parent_id as parentId, gl_code as glCode, disabled as disabled, manual_journal_entries_allowed as manualEntriesAllowed, ")
+                    " gl.id as id, name as name, parent_id as parentId, gl_code as glCode, disabled as disabled, manual_journal_entries_allowed as manualEntriesAllowed, off_balance_sheet as offBalanceSheet, ")
                     .append("classification_enum as classification, account_usage as accountUsage, gl.description as description, ")
                     .append(NAME_DECORATED_BASE_ON_HIERARCHY).append(" as nameDecorated, ")
                     .append("cv.id as codeId, cv.code_value as codeValue ");
@@ -88,6 +88,7 @@ public class GLAccountReadPlatformServiceImpl implements GLAccountReadPlatformSe
             final String glCode = rs.getString("glCode");
             final boolean disabled = rs.getBoolean("disabled");
             final boolean manualEntriesAllowed = rs.getBoolean("manualEntriesAllowed");
+            final boolean offBalanceSheet = rs.getBoolean("offBalanceSheet");
             final int accountTypeId = JdbcSupport.getInteger(rs, "classification");
             final EnumOptionData accountType = AccountingEnumerations.gLAccountType(accountTypeId);
             final int usageId = JdbcSupport.getInteger(rs, "accountUsage");
@@ -102,8 +103,9 @@ public class GLAccountReadPlatformServiceImpl implements GLAccountReadPlatformSe
                 organizationRunningBalance = rs.getLong("organizationRunningBalance");
             }
             return new GLAccountData().setId(id).setName(name).setParentId(parentId).setGlCode(glCode).setDisabled(disabled)
-                    .setManualEntriesAllowed(manualEntriesAllowed).setType(accountType).setUsage(usage).setDescription(description)
-                    .setNameDecorated(nameDecorated).setTagId(tagId).setOrganizationRunningBalance(organizationRunningBalance);
+                    .setManualEntriesAllowed(manualEntriesAllowed).setOffBalanceSheet(offBalanceSheet).setType(accountType).setUsage(usage)
+                    .setDescription(description).setNameDecorated(nameDecorated).setTagId(tagId)
+                    .setOrganizationRunningBalance(organizationRunningBalance);
         }
     }
 

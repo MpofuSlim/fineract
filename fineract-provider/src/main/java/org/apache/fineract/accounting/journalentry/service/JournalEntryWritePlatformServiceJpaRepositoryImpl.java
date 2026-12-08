@@ -24,11 +24,13 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -42,6 +44,7 @@ import org.apache.fineract.accounting.glaccount.domain.GLAccount;
 import org.apache.fineract.accounting.glaccount.domain.GLAccountRepository;
 import org.apache.fineract.accounting.glaccount.domain.GLAccountType;
 import org.apache.fineract.accounting.glaccount.exception.GLAccountNotFoundException;
+import org.apache.fineract.accounting.glaccount.exception.GLAccountOffBalanceSheetException;
 import org.apache.fineract.accounting.glaccount.service.GLAccountReadPlatformService;
 import org.apache.fineract.accounting.journalentry.api.JournalEntryJsonInputParams;
 import org.apache.fineract.accounting.journalentry.command.JournalEntryCommand;
@@ -656,6 +659,28 @@ public class JournalEntryWritePlatformServiceJpaRepositoryImpl implements Journa
         }
 
         checkDebitAndCreditAmounts(credits, debits);
+        checkOneSideOfTheBalanceSheet(credits, debits);
+    }
+
+    /**
+     * Every line of a manual entry is on the balance sheet, or every line is off it (row 38): an entry with lines on
+     * both sides would move the balance sheet by a memorandum amount. Accounts that don't exist are left to the save,
+     * which names them.
+     */
+    private void checkOneSideOfTheBalanceSheet(final SingleDebitOrCreditEntryCommand[] credits,
+            final SingleDebitOrCreditEntryCommand[] debits) {
+        final Set<Long> ids = new HashSet<>();
+        for (final SingleDebitOrCreditEntryCommand line : credits) {
+            ids.add(line.getGlAccountId());
+        }
+        for (final SingleDebitOrCreditEntryCommand line : debits) {
+            ids.add(line.getGlAccountId());
+        }
+        ids.remove(null);
+        final long offBalance = this.glAccountRepository.findAllById(ids).stream().filter(GLAccount::isOffBalanceSheet).count();
+        if (offBalance > 0 && offBalance < ids.size()) {
+            throw GLAccountOffBalanceSheetException.mixed();
+        }
     }
 
     /**
@@ -795,6 +820,11 @@ public class JournalEntryWritePlatformServiceJpaRepositoryImpl implements Journa
                     "Global configuration 'office-opening-balances-contra-account' value is not an equity type account", contraAccountId);
         }
         validateGLAccountForTransaction(contraAccount);
+        contraAccount.requireOnBalanceSheet("an opening balance");
+        for (final SingleDebitOrCreditEntryCommand line : singleDebitOrCreditEntryCommands) {
+            this.glAccountRepository.findById(line.getGlAccountId())
+                    .ifPresent(account -> account.requireOnBalanceSheet("an opening balance"));
+        }
         final JournalEntryType contraType = getContraType(type);
         String comments = command.getComments();
 

@@ -139,6 +139,7 @@ public class ProvisioningCriteriaWritePlatformServiceJpaRepositoryImpl implement
                     jsonObject);
             GLAccount liabilityAccount = glAccountRepository.findById(liabilityAccountId).orElse(null);
             GLAccount expenseAccount = glAccountRepository.findById(expenseAccountId).orElse(null);
+            requireOnBalanceSheet(liabilityAccount, expenseAccount);
             String categoryName = null;
             String liabilityAccountName = null;
             String expenseAccountName = null;
@@ -167,5 +168,15 @@ public class ProvisioningCriteriaWritePlatformServiceJpaRepositoryImpl implement
         log.error("Error occured.", dve);
         throw ErrorHandler.getMappable(dve, "error.msg.provisioning.unknown.data.integrity.issue",
                 "Unknown data integrity issue with resource: " + realCause.getMessage());
+    }
+
+    /** Provisioning posts automatically, so its accounts are on the balance sheet (row 38). */
+    private static void requireOnBalanceSheet(final GLAccount liabilityAccount, final GLAccount expenseAccount) {
+        if (liabilityAccount != null) {
+            liabilityAccount.requireOnBalanceSheet("provisioning");
+        }
+        if (expenseAccount != null) {
+            expenseAccount.requireOnBalanceSheet("provisioning");
+        }
     }
 }
