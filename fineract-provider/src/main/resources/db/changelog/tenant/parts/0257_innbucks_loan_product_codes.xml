@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Loan codes (BR comparison row 175): named variants of one loan
+         product, each fixing some of its terms (a rate, a number of
+         repayments, a principal range) inside the product's own ranges, so
+         that loans with the same characteristics share a code. A loan names
+         its code in loan_product_code_id; null means none. A code is never
+         deleted while a loan names it; it is switched off instead. Who made
+         or changed a code is in the command log (m_portfolio_command_source),
+         with each field's value before and after. -->
+    <changeSet author="innbucks" id="innbucks-loan-product-code-table">
+        <createTable tableName="m_loan_product_code">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="product_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_product_code_product" references="m_product_loan(id)"/>
+            </column>
+            <column name="code" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="interest_rate_per_period" type="DECIMAL(19,6)"/>
+            <column name="number_of_repayments" type="INT"/>
+            <column name="min_principal" type="DECIMAL(19,6)"/>
+            <column name="max_principal" type="DECIMAL(19,6)"/>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_loan_product_code" columnNames="product_id, code"
+                             constraintName="uq_loan_product_code_product_code"/>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-loan-product-code-on-loan">
+        <addColumn tableName="m_loan">
+            <column name="loan_product_code_id" type="BIGINT">
+                <constraints foreignKeyName="fk_loan_loan_product_code" references="m_loan_product_code(id)"/>
+            </column>
+        </addColumn>
+        <createIndex tableName="m_loan" indexName="idx_loan_loan_product_code">
+            <column name="loan_product_code_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- Creating, changing and deleting a code: product configuration, so
+         each can be put under maker-checker. Reading needs READ_LOANPRODUCT. -->
+    <changeSet author="innbucks" id="innbucks-loan-product-code-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code IN ('CREATE_LOANPRODUCTCODE', 'UPDATE_LOANPRODUCTCODE',
+                'DELETE_LOANPRODUCTCODE', 'CREATE_LOANPRODUCTCODE_CHECKER', 'UPDATE_LOANPRODUCTCODE_CHECKER',
+                'DELETE_LOANPRODUCTCODE_CHECKER')
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_LOANPRODUCTCODE"/>
+            <column name="entity_name" value="LOANPRODUCTCODE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_LOANPRODUCTCODE_CHECKER"/>
+            <column name="entity_name" value="LOANPRODUCTCODE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_LOANPRODUCTCODE"/>
+            <column name="entity_name" value="LOANPRODUCTCODE"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_LOANPRODUCTCODE_CHECKER"/>
+            <column name="entity_name" value="LOANPRODUCTCODE"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_LOANPRODUCTCODE"/>
+            <column name="entity_name" value="LOANPRODUCTCODE"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_LOANPRODUCTCODE_CHECKER"/>
+            <column name="entity_name" value="LOANPRODUCTCODE"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

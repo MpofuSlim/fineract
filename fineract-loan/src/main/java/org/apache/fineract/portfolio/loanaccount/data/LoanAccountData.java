@@ -91,6 +91,10 @@ public class LoanAccountData {
     private String fundName;
     private Long loanPurposeId;
     private String loanPurposeName;
+    // The loan code the loan was given (row 175), or null
+    private Long loanProductCodeId;
+    private String loanProductCode;
+    private String loanProductCodeName;
     private Long loanOfficerId;
     private String loanOfficerName;
     private EnumOptionData loanType;
