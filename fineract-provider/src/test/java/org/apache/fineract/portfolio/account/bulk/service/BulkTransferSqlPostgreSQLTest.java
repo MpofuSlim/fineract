@@ -114,7 +114,8 @@ class BulkTransferSqlPostgreSQLTest {
         assertThat(payer.within(".2.")).isTrue();
         assertThat(payer.within(".3.")).isFalse();
         // a group's account has its office through the group, and no client
-        assertThat(this.store.findSource(GROUP_ACCOUNT)).contains(new SourceFacts(GROUP_ACCOUNT, "000000013", "USD", null, OTHER_BRANCH, ".3."));
+        assertThat(this.store.findSource(GROUP_ACCOUNT))
+                .contains(new SourceFacts(GROUP_ACCOUNT, "000000013", "USD", null, OTHER_BRANCH, ".3."));
         assertThat(this.store.findSource(999L)).isEmpty();
     }
 
@@ -123,8 +124,8 @@ class BulkTransferSqlPostgreSQLTest {
         assertThat(this.store.findTarget(PortfolioAccountType.SAVINGS, 88L)).contains(new TargetFacts(88L, "000000088", "USD", 6L));
         assertThat(this.store.findTarget(PortfolioAccountType.LOAN, 88L)).contains(new TargetFacts(88L, "L00000088", "ZWG", 8L));
         assertThat(this.store.findTarget(PortfolioAccountType.LOAN, 91L)).isEmpty();
-        assertThat(this.store.findTarget(PortfolioAccountType.SAVINGS, GROUP_ACCOUNT)).hasValueSatisfying(
-                target -> assertThat(target.clientId()).isNull());
+        assertThat(this.store.findTarget(PortfolioAccountType.SAVINGS, GROUP_ACCOUNT))
+                .hasValueSatisfying(target -> assertThat(target.clientId()).isNull());
     }
 
     // ---- batches ---------------------------------------------------------------------------------------------------
@@ -145,8 +146,9 @@ class BulkTransferSqlPostgreSQLTest {
     void aBatchIsReadWithEachPaymentTheAccountItPaidAndWhetherItWasUndone() {
         final Long batch = payroll(PAYER, "PAYROLL-2026-12");
         this.jdbc.update("insert into m_account_transfer_details (id) values (301), (302)");
-        this.jdbc.update("insert into m_account_transfer_transaction (id, account_transfer_details_id, is_reversed) values (1, 301, false), "
-                + "(2, 302, true)");
+        this.jdbc
+                .update("insert into m_account_transfer_transaction (id, account_transfer_details_id, is_reversed) values (1, 301, false), "
+                        + "(2, 302, true)");
         this.store.insertItem(batch, 2, PortfolioAccountType.LOAN, 88L, new BigDecimal("150"), null, 302L);
         this.store.insertItem(batch, 1, PortfolioAccountType.SAVINGS, 88L, new BigDecimal("1200"), "December salary", 301L);
         assertThatThrownBy(() -> this.store.insertItem(batch, 3, PortfolioAccountType.SAVINGS, 89L, BigDecimal.ONE, null, 301L))
@@ -255,7 +257,8 @@ class BulkTransferSqlPostgreSQLTest {
         this.jdbc.update("insert into m_office (id, hierarchy, name) values (1, '.', 'Head Office'), (?, '.2.', 'Harare Branch'), "
                 + "(?, '.3.', 'Bulawayo Branch')", BRANCH, OTHER_BRANCH);
         this.jdbc.update("insert into m_appuser (id, username) values (?, 'payroll.officer')", USER);
-        this.jdbc.update("insert into m_client (id, office_id) values (5, ?), (6, ?), (8, ?), (9, ?)", BRANCH, BRANCH, BRANCH, OTHER_BRANCH);
+        this.jdbc.update("insert into m_client (id, office_id) values (5, ?), (6, ?), (8, ?), (9, ?)", BRANCH, BRANCH, BRANCH,
+                OTHER_BRANCH);
         this.jdbc.update("insert into m_group (id, office_id) values (30, ?)", OTHER_BRANCH);
         this.jdbc.update("insert into m_savings_account (id, account_no, currency_code, client_id, group_id) values "
                 + "(?, '000000012', 'USD', 5, null), (?, '000000013', 'USD', null, 30), (?, '000000014', 'USD', 9, null), "

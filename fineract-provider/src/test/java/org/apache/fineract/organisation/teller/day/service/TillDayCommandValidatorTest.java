@@ -85,7 +85,8 @@ class TillDayCommandValidatorTest {
 
     @Test
     void theCountIsAList() {
-        assertInvalid(() -> this.underTest.validateClose("{\"note\":\"x\"}", CURRENCIES), "validation.msg.till.day.declared.cannot.be.blank");
+        assertInvalid(() -> this.underTest.validateClose("{\"note\":\"x\"}", CURRENCIES),
+                "validation.msg.till.day.declared.cannot.be.blank");
         assertInvalid(() -> this.underTest.validateClose("{\"declared\":{\"currencyCode\":\"USD\",\"amount\":5}}", CURRENCIES),
                 "validation.msg.till.day.declared.cannot.be.blank");
         assertInvalid(() -> this.underTest.validateClose("{\"declared\":[5]}", CURRENCIES),
@@ -96,8 +97,9 @@ class TillDayCommandValidatorTest {
     void eachEntryNamesACurrencyInUseOnceAndAnAmountOfZeroOrMore() {
         assertInvalid(() -> this.underTest.validateClose("{\"declared\":[{\"currencyCode\":\"EUR\",\"amount\":5}]}", CURRENCIES),
                 "validation.msg.till.day.declared.is.not.a.currency.in.use");
-        assertInvalid(() -> this.underTest.validateClose(
-                "{\"declared\":[{\"currencyCode\":\"USD\",\"amount\":5},{\"currencyCode\":\"USD\",\"amount\":6}]}", CURRENCIES),
+        assertInvalid(
+                () -> this.underTest.validateClose(
+                        "{\"declared\":[{\"currencyCode\":\"USD\",\"amount\":5},{\"currencyCode\":\"USD\",\"amount\":6}]}", CURRENCIES),
                 "validation.msg.till.day.declared.is.repeated");
         assertInvalid(() -> this.underTest.validateClose("{\"declared\":[{\"amount\":5}]}", CURRENCIES),
                 "validation.msg.till.day.declared.currencyCode.cannot.be.blank");
@@ -107,8 +109,8 @@ class TillDayCommandValidatorTest {
                 "validation.msg.till.day.declared.amount.cannot.be.blank");
         assertInvalid(() -> this.underTest.validateClose("{\"declared\":[{\"currencyCode\":\"USD\",\"amount\":-0.01}]}", CURRENCIES),
                 "validation.msg.till.day.declared.not.zero.or.greater");
-        assertInvalid(() -> this.underTest.validateClose(
-                "{\"declared\":[{\"currencyCode\":\"USD\",\"amount\":5,\"denomination\":\"100\"}]}", CURRENCIES),
+        assertInvalid(() -> this.underTest
+                .validateClose("{\"declared\":[{\"currencyCode\":\"USD\",\"amount\":5,\"denomination\":\"100\"}]}", CURRENCIES),
                 "validation.msg.till.day.declared.is.not.supported");
     }
 
@@ -116,9 +118,9 @@ class TillDayCommandValidatorTest {
     void everyProblemWithACountIsReportedTogether() {
         assertThatThrownBy(() -> this.underTest.validateClose("{\"declared\":[{\"currencyCode\":\"EUR\",\"amount\":5},"
                 + "{\"currencyCode\":\"USD\",\"amount\":-1}],\"note\":\"" + "x".repeat(501) + "\"}", CURRENCIES))
-                .isInstanceOfSatisfying(PlatformApiDataValidationException.class, e -> assertThat(codes(e)).containsExactly(
-                        "validation.msg.till.day.declared.is.not.a.currency.in.use", "validation.msg.till.day.declared.not.zero.or.greater",
-                        "validation.msg.till.day.note.exceeds.max.length"));
+                .isInstanceOfSatisfying(PlatformApiDataValidationException.class,
+                        e -> assertThat(codes(e)).containsExactly("validation.msg.till.day.declared.is.not.a.currency.in.use",
+                                "validation.msg.till.day.declared.not.zero.or.greater", "validation.msg.till.day.note.exceeds.max.length"));
     }
 
     @Test
@@ -141,7 +143,8 @@ class TillDayCommandValidatorTest {
         assertThat(this.underTest.validateDecision(TillDayCommandType.REJECT, "{\"note\":\"Count the notes again\"}"))
                 .isEqualTo("Count the notes again");
 
-        assertInvalid(() -> this.underTest.validateDecision(TillDayCommandType.REJECT, "{}"), "validation.msg.till.day.note.cannot.be.blank");
+        assertInvalid(() -> this.underTest.validateDecision(TillDayCommandType.REJECT, "{}"),
+                "validation.msg.till.day.note.cannot.be.blank");
         assertInvalid(() -> this.underTest.validateDecision(TillDayCommandType.REJECT, "{\"note\":\"  \"}"),
                 "validation.msg.till.day.note.cannot.be.blank");
         assertInvalid(() -> this.underTest.validateDecision(TillDayCommandType.AUTHORISE, "{\"note\":\"" + "x".repeat(501) + "\"}"),

@@ -59,9 +59,9 @@ public class CashTransferStateException extends AbstractPlatformDomainRuleExcept
 
     public static CashTransferStateException insufficientCash(final String where, final String currencyCode, final BigDecimal held,
             final BigDecimal amount) {
-        return new CashTransferStateException("error.msg.cash.transfer.insufficient.cash",
-                "The " + where + " holds " + held.stripTrailingZeros().toPlainString() + " " + currencyCode + ", less than the "
-                        + amount.stripTrailingZeros().toPlainString() + " to be sent",
+        return new CashTransferStateException(
+                "error.msg.cash.transfer.insufficient.cash", "The " + where + " holds " + held.stripTrailingZeros().toPlainString() + " "
+                        + currencyCode + ", less than the " + amount.stripTrailingZeros().toPlainString() + " to be sent",
                 where, currencyCode, held, amount);
     }
 
@@ -123,7 +123,7 @@ public class CashTransferStateException extends AbstractPlatformDomainRuleExcept
     }
 
     public static CashTransferStateException wrongKind(final String kind, final String entity) {
-        return new CashTransferStateException("error.msg.cash.transfer.wrong.kind",
-                "A " + kind + " transfer is not a command on " + entity, kind, entity);
+        return new CashTransferStateException("error.msg.cash.transfer.wrong.kind", "A " + kind + " transfer is not a command on " + entity,
+                kind, entity);
     }
 }

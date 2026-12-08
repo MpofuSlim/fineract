@@ -85,8 +85,8 @@ public class TillDaysApiResource {
             @QueryParam("limit") @Parameter(description = "limit") final Integer limit) {
         this.context.authenticatedUser().validateHasReadPermission(RESOURCE_NAME_FOR_PERMISSIONS);
 
-        final Page<TillDayData> page = this.readPlatformService.retrieveDays(StringUtils.trimToNull(status), officeId, tellerId,
-                cashierId, offset, limit);
+        final Page<TillDayData> page = this.readPlatformService.retrieveDays(StringUtils.trimToNull(status), officeId, tellerId, cashierId,
+                offset, limit);
         return this.toApiJsonSerializer.serialize(page);
     }
 

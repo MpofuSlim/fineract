@@ -123,8 +123,8 @@ public class CashTransfersApiResource {
     public String dispatch(@Parameter(hidden = true) final String apiRequestBodyAsJson) {
         // the kind is read first: it decides which permission the command needs
         final CashTransferKind kind = this.validator.kindOf(apiRequestBodyAsJson);
-        final CommandWrapper commandRequest = new CommandWrapperBuilder().dispatchCashTransfer(kind.entity())
-                .withJson(apiRequestBodyAsJson).build();
+        final CommandWrapper commandRequest = new CommandWrapperBuilder().dispatchCashTransfer(kind.entity()).withJson(apiRequestBodyAsJson)
+                .build();
         final CommandProcessingResult result = this.commandsSourceWritePlatformService.logCommandSource(commandRequest);
         return this.toApiJsonSerializer.serialize(result);
     }

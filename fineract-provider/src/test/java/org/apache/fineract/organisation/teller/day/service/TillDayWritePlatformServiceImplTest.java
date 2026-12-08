@@ -71,7 +71,8 @@ import org.mockito.InOrder;
 
 /**
  * What opening a till's day, counting its cash and deciding on a difference change, book and refuse. Requests are read
- * by the real validator; the SQL is covered by TillDaySqlPostgreSQLTest and the ledger posting by CashTransferJournalTest.
+ * by the real validator; the SQL is covered by TillDaySqlPostgreSQLTest and the ledger posting by
+ * CashTransferJournalTest.
  */
 class TillDayWritePlatformServiceImplTest {
 
@@ -344,8 +345,8 @@ class TillDayWritePlatformServiceImplTest {
         assertThat(posted("TD41-USD", "Till day 41 cash shortage")).containsExactly(
                 new Line(this.shortage, JournalEntryType.DEBIT, new BigDecimal("20")),
                 new Line(this.tellerCash, JournalEntryType.CREDIT, new BigDecimal("20")));
-        verify(this.store).insertCashierTransaction(eq(CASHIER), eq(TillDayStore.CASHIER_TXN_CASH_OUT), eq(new BigDecimal("20")),
-                eq(TODAY), any(), eq(DAY), eq("Till day 41 cash shortage"), eq("USD"));
+        verify(this.store).insertCashierTransaction(eq(CASHIER), eq(TillDayStore.CASHIER_TXN_CASH_OUT), eq(new BigDecimal("20")), eq(TODAY),
+                any(), eq(DAY), eq("Till day 41 cash shortage"), eq("USD"));
         // a currency that agreed books nothing
         verify(this.journal, never()).post(eq("TD41-ZWG"), anyLong(), any(), any(), any(), any(), any());
         assertThat(result.getChanges()).containsEntry("status", "closed").containsEntry("booked", Map.of("USD", "-20"));

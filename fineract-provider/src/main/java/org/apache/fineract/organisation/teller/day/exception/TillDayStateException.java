@@ -33,7 +33,8 @@ public class TillDayStateException extends AbstractPlatformDomainRuleException {
     /** A till's day is opened by the cashier working the till. */
     public static TillDayStateException notOwnTill(final Long cashierId) {
         return new TillDayStateException("error.msg.till.day.not.own.till",
-                "A till's day is opened by the cashier working the till, and you are not allocated to till allocation " + cashierId + " now",
+                "A till's day is opened by the cashier working the till, and you are not allocated to till allocation " + cashierId
+                        + " now",
                 cashierId);
     }
 

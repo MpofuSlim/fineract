@@ -461,13 +461,15 @@ public class LoanApplicationWritePlatformServiceJpaRepositoryImpl implements Loa
      */
     private void handleDataIntegrityIssues(final JsonCommand command, final Throwable realCause, final Exception dve) {
         if (realCause.getMessage().contains("loan_account_no_UNIQUE")
-                || (realCause.getCause() != null && realCause.getCause().getMessage().contains("loan_account_no_UNIQUE"))) {
+                || (realCause.getCause() != null && realCause.getCause().getMessage().contains("loan_account_no_UNIQUE"))
+                || containsDuplicateAccountNoErrorForPostgreSQL(realCause)) {
             final String accountNo = command.stringValueOfParameterNamed("accountNo");
             throw new PlatformDataIntegrityException("error.msg.loan.duplicate.accountNo",
                     "Loan with accountNo `" + accountNo + "` already exists", "accountNo", accountNo);
         } else if (realCause.getMessage().contains("loan_externalid_UNIQUE")
                 || (realCause.getCause() != null && realCause.getCause().getMessage().contains("loan_externalid_UNIQUE"))
-                || realCause.getMessage().toLowerCase().contains("external_id_unique")) {
+                || realCause.getMessage().toLowerCase().contains("external_id_unique")
+                || containsDuplicateExternalIdErrorForPostgreSQL(realCause)) {
             final String externalId = command.stringValueOfParameterNamed("externalId");
             throw new PlatformDataIntegrityException("error.msg.loan.duplicate.externalId",
                     "Loan with externalId `" + externalId + "` already exists", "externalId", externalId);
@@ -475,6 +477,16 @@ public class LoanApplicationWritePlatformServiceJpaRepositoryImpl implements Loa
 
         log.error("Error occurred.", dve);
         throw ErrorHandler.getMappable(dve, "error.msg.unknown.data.integrity.issue", "Unknown data integrity issue with resource.");
+    }
+
+    // The schema does not name the unique constraints on m_loan, so PostgreSQL names them itself:
+    // <table>_<column>_key.
+    private static boolean containsDuplicateAccountNoErrorForPostgreSQL(final Throwable cause) {
+        return cause.getMessage().contains("m_loan_account_no_key");
+    }
+
+    private static boolean containsDuplicateExternalIdErrorForPostgreSQL(final Throwable cause) {
+        return cause.getMessage().contains("m_loan_external_id_key");
     }
 
     @Transactional

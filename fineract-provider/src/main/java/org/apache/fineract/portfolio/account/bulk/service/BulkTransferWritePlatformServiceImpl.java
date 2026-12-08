@@ -88,8 +88,8 @@ public class BulkTransferWritePlatformServiceImpl implements BulkTransferWritePl
 
         // every account paid exists, is held by a client and works in the paying account's currency, before money moves
         for (final Payment payment : request.payments()) {
-            final TargetFacts target = this.store.findTarget(payment.toAccountType(), payment.toAccountId())
-                    .orElseThrow(() -> BulkTransferException.accountNotFound(payment.legNo(), payment.toAccountType(), payment.toAccountId()));
+            final TargetFacts target = this.store.findTarget(payment.toAccountType(), payment.toAccountId()).orElseThrow(
+                    () -> BulkTransferException.accountNotFound(payment.legNo(), payment.toAccountType(), payment.toAccountId()));
             if (target.clientId() == null) {
                 throw BulkTransferException.accountHasNoClient(payment.legNo(), payment.toAccountType(), payment.toAccountId());
             }

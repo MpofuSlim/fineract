@@ -44,8 +44,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * What a bulk transfer accepts: one savings account, a date, a reference, and up to {@value #MAX_PAYMENTS} payments,
- * each to a savings or loan account. Dates and amounts are read with the request's dateFormat and locale, as
- * everywhere else in the API. Every problem with a request is reported together.
+ * each to a savings or loan account. Dates and amounts are read with the request's dateFormat and locale, as everywhere
+ * else in the API. Every problem with a request is reported together.
  */
 @Component
 @RequiredArgsConstructor
@@ -73,8 +73,7 @@ public class BulkTransferCommandValidator {
 
     private static final Set<String> SUPPORTED = Set.of(FROM_ACCOUNT_ID, FROM_ACCOUNT_TYPE, TRANSFER_DATE, REFERENCE, DESCRIPTION,
             TRANSFERS, LOCALE, DATE_FORMAT);
-    private static final Set<String> SUPPORTED_IN_A_PAYMENT = Set.of(TO_ACCOUNT_TYPE, TO_ACCOUNT_ID, TRANSFER_AMOUNT,
-            TRANSFER_DESCRIPTION);
+    private static final Set<String> SUPPORTED_IN_A_PAYMENT = Set.of(TO_ACCOUNT_TYPE, TO_ACCOUNT_ID, TRANSFER_AMOUNT, TRANSFER_DESCRIPTION);
 
     private final FromJsonHelper fromApiJsonHelper;
 

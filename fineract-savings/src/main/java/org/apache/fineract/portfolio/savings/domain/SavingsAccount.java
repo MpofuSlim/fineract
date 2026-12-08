@@ -331,6 +331,13 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
     @Column(name = "min_balance_for_interest_calculation", scale = 6, precision = 19, nullable = true)
     private BigDecimal minBalanceForInterestCalculation;
 
+    /**
+     * The most of the balance that earns interest on any day, taken from the product when the account is opened; null
+     * for no limit.
+     */
+    @Column(name = "max_balance_for_interest_calculation", scale = 6, precision = 19, nullable = true)
+    private BigDecimal maxBalanceForInterestCalculation;
+
     @Column(name = "withhold_tax", nullable = false)
     protected boolean withHoldTax;
 
@@ -449,6 +456,7 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
         this.lienAllowed = lienAllowed;
         this.maxAllowedLienLimit = maxAllowedLienLimit;
         this.minBalanceForInterestCalculation = product.minBalanceForInterestCalculation();
+        this.maxBalanceForInterestCalculation = product.maxBalanceForInterestCalculation();
         // this.savingsOfficerHistory = null;
         this.withHoldTax = withHoldTax;
         this.taxGroup = product.getTaxGroup();
@@ -909,7 +917,8 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
                         savingsAccountTransactionDetailsForPostingPeriod, this.currency, compoundingPeriodType, interestCalculationType,
                         interestRateAsFraction, daysInYearType.getValue(), upToInterestCalculationDate, interestPostTransactions,
                         isInterestTransfer, minBalanceForInterestCalculation, isSavingsInterestPostingAtCurrentPeriodEnd,
-                        overdraftInterestRateAsFraction, minOverdraftForInterestCalculation, isUserPosting, financialYearBeginningMonth);
+                        overdraftInterestRateAsFraction, minOverdraftForInterestCalculation, isUserPosting, financialYearBeginningMonth,
+                        this.maxBalanceForInterestCalculation);
 
                 periodStartingBalance = postingPeriod.closingBalance();
 
@@ -1998,6 +2007,7 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
     public void update(final SavingsProduct product) {
         this.product = product;
         this.minBalanceForInterestCalculation = product.minBalanceForInterestCalculation();
+        this.maxBalanceForInterestCalculation = product.maxBalanceForInterestCalculation();
     }
 
     public void update(final Staff savingsOfficer) {
@@ -3885,6 +3895,13 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
 
     public BigDecimal getMinBalanceForInterestCalculation() {
         return this.minBalanceForInterestCalculation;
+    }
+
+    /**
+     * @return the most of the balance that earns interest on any day, or null for no limit
+     */
+    public BigDecimal getMaxBalanceForInterestCalculation() {
+        return this.maxBalanceForInterestCalculation;
     }
 
     public int getVersion() {

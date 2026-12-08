@@ -130,14 +130,15 @@ class StandingInstructionSweepValidationTest {
         final String json = "{\"fromOfficeId\":2,\"fromClientId\":5,\"fromAccountId\":12,\"fromAccountType\":" + fromAccountType
                 + ",\"toOfficeId\":2,\"toClientId\":6,\"toAccountId\":88,\"toAccountType\":" + toAccountType + ",\"transferType\":"
                 + (toAccountType == 1 ? 2 : 1) + ",\"priority\":1,\"instructionType\":" + instructionType + ",\"status\":1,"
-                + (amount == null ? "" : "\"amount\":" + amount + ",") + "\"validFrom\":\"07 December 2026\",\"dateFormat\":\"dd MMMM yyyy\","
+                + (amount == null ? "" : "\"amount\":" + amount + ",")
+                + "\"validFrom\":\"07 December 2026\",\"dateFormat\":\"dd MMMM yyyy\","
                 + "\"locale\":\"en\",\"recurrenceType\":1,\"recurrenceFrequency\":0,\"recurrenceInterval\":1,\"name\":\"Sweep to main\"}";
         this.validator.validateForCreate(command(json));
     }
 
     private static JsonCommand command(final String json) {
-        return JsonCommand.from(json, JsonParser.parseString(json), JSON, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null);
+        return JsonCommand.from(json, JsonParser.parseString(json), JSON, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null);
     }
 
     private static AccountTransferStandingInstruction instruction(final AccountTransferDetails details, final int instructionType,

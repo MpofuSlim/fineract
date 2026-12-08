@@ -43,7 +43,9 @@ public class CashTransferData implements Serializable {
     private final BigDecimal amount;
     /** What the receiver counted. Null until received. */
     private final BigDecimal receivedAmount;
-    /** Received less sent: negative for a shortage, positive for an excess, zero when they agree. Null until received. */
+    /**
+     * Received less sent: negative for a shortage, positive for an excess, zero when they agree. Null until received.
+     */
     private final BigDecimal difference;
 
     private final Long fromOfficeId;

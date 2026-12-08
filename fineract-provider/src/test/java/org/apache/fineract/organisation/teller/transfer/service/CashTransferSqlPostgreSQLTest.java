@@ -64,9 +64,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Runs the vault and cash transfer statements on the PostgreSQL version the InnBucks cell runs: the vault's row and
- * its lock, a vault's cash as a sum over the books, cash on its way, a transfer written, read back, listed and ended
- * once, and the till's side of one. Nothing else executes this SQL before a cell does.
+ * Runs the vault and cash transfer statements on the PostgreSQL version the InnBucks cell runs: the vault's row and its
+ * lock, a vault's cash as a sum over the books, cash on its way, a transfer written, read back, listed and ended once,
+ * and the till's side of one. Nothing else executes this SQL before a cell does.
  *
  * The schema is the minimum the statements read, with m_vault and m_cash_transfer as changelog 0247 creates them.
  */
@@ -218,9 +218,10 @@ class CashTransferSqlPostgreSQLTest {
         assertThat(this.store.financialActivityAccount(104)).isEmpty();
 
         assertThat(this.store.latestClosure(BRANCH)).isEmpty();
-        this.jdbc.update("insert into acc_gl_closure (id, office_id, closing_date, is_deleted) values (1, ?, ?, false), (2, ?, ?, false), "
-                + "(3, ?, ?, true), (4, ?, ?, false)", BRANCH, TODAY.minusDays(40), BRANCH, TODAY.minusDays(7), BRANCH, TODAY, OTHER_BRANCH,
-                TODAY.plusDays(1));
+        this.jdbc.update(
+                "insert into acc_gl_closure (id, office_id, closing_date, is_deleted) values (1, ?, ?, false), (2, ?, ?, false), "
+                        + "(3, ?, ?, true), (4, ?, ?, false)",
+                BRANCH, TODAY.minusDays(40), BRANCH, TODAY.minusDays(7), BRANCH, TODAY, OTHER_BRANCH, TODAY.plusDays(1));
         // the latest closure of that office that was not deleted
         assertThat(this.store.latestClosure(BRANCH)).contains(TODAY.minusDays(7));
         assertThat(this.store.latestClosure(HEAD_OFFICE)).isEmpty();
@@ -230,8 +231,8 @@ class CashTransferSqlPostgreSQLTest {
 
     @Test
     void aTransferIsWrittenInTransitAndReadBackWithBothItsSides() {
-        final Long id = this.store.insertTransfer(CashTransferKind.VAULT_TO_VAULT, "USD", new BigDecimal("20000"), BRANCH, OTHER_BRANCH, null,
-                null, null, "SEAL-004417", "Fawcett", "Month end", TODAY, USER, NOW);
+        final Long id = this.store.insertTransfer(CashTransferKind.VAULT_TO_VAULT, "USD", new BigDecimal("20000"), BRANCH, OTHER_BRANCH,
+                null, null, null, "SEAL-004417", "Fawcett", "Month end", TODAY, USER, NOW);
         final Long next = this.store.insertTransfer(CashTransferKind.BANK_TO_VAULT, "USD", new BigDecimal("5"), null, BRANCH, null, null,
                 BANK_ACCOUNT, null, null, null, TODAY, USER, NOW);
         assertThat(next).isGreaterThan(id);
@@ -284,8 +285,8 @@ class CashTransferSqlPostgreSQLTest {
 
     @Test
     void aTransferIsOverdueOnceItHasBeenInTransitLongerThanAllowedAndNeverWhenNothingIsAllowed() {
-        final Long id = this.store.insertTransfer(CashTransferKind.VAULT_TO_VAULT, "USD", new BigDecimal("20000"), BRANCH, OTHER_BRANCH, null,
-                null, null, null, null, null, TODAY, USER, NOW);
+        final Long id = this.store.insertTransfer(CashTransferKind.VAULT_TO_VAULT, "USD", new BigDecimal("20000"), BRANCH, OTHER_BRANCH,
+                null, null, null, null, null, null, TODAY, USER, NOW);
 
         assertThat(this.store.findTransfer(id, ".", 24L, NOW.plusHours(24)).orElseThrow().isOverdue()).isFalse();
         final CashTransferData late = this.store.findTransfer(id, ".", 24L, NOW.plusHours(24).plusSeconds(1)).orElseThrow();
@@ -296,13 +297,14 @@ class CashTransferSqlPostgreSQLTest {
 
     @Test
     void aTransferIsEndedOnceAndSaysHowItEnded() {
-        final Long id = this.store.insertTransfer(CashTransferKind.VAULT_TO_VAULT, "USD", new BigDecimal("20000"), BRANCH, OTHER_BRANCH, null,
-                null, null, null, null, null, TODAY, USER, NOW);
+        final Long id = this.store.insertTransfer(CashTransferKind.VAULT_TO_VAULT, "USD", new BigDecimal("20000"), BRANCH, OTHER_BRANCH,
+                null, null, null, null, null, null, TODAY, USER, NOW);
 
-        assertThat(this.store.close(id, CashTransferStatus.RECEIVED, new BigDecimal("19980"), "One bundle short", CUSTODIAN, NOW.plusHours(2),
-                TODAY.plusDays(1))).isEqualTo(1);
+        assertThat(this.store.close(id, CashTransferStatus.RECEIVED, new BigDecimal("19980"), "One bundle short", CUSTODIAN,
+                NOW.plusHours(2), TODAY.plusDays(1))).isEqualTo(1);
         // whoever comes second ends nothing, whatever they meant to do
-        assertThat(this.store.close(id, CashTransferStatus.CANCELLED, null, "too late", USER, NOW.plusHours(3), TODAY.plusDays(1))).isZero();
+        assertThat(this.store.close(id, CashTransferStatus.CANCELLED, null, "too late", USER, NOW.plusHours(3), TODAY.plusDays(1)))
+                .isZero();
         assertThat(this.store.close(id, CashTransferStatus.RECEIVED, new BigDecimal("20000"), null, CUSTODIAN, NOW.plusHours(3),
                 TODAY.plusDays(1))).isZero();
         assertThat(this.store.close(999L, CashTransferStatus.RECEIVED, BigDecimal.ONE, null, CUSTODIAN, NOW, TODAY)).isZero();
@@ -367,7 +369,8 @@ class CashTransferSqlPostgreSQLTest {
         assertThat(this.store.inTransitToVault(OTHER_BRANCH, "USD")).isEqualByComparingTo("25000");
         assertThat(this.store.inTransitToVault(OTHER_BRANCH, "ZWG")).isEqualByComparingTo("9");
         assertThat(this.store.inTransitToVault(BRANCH, "USD")).isEqualByComparingTo("0");
-        assertThat(amounts(this.store.inTransitToVaultsWithin("."))).containsExactlyInAnyOrderEntriesOf(Map.of("3:USD", "25000", "3:ZWG", "9"));
+        assertThat(amounts(this.store.inTransitToVaultsWithin(".")))
+                .containsExactlyInAnyOrderEntriesOf(Map.of("3:USD", "25000", "3:ZWG", "9"));
         assertThat(amounts(this.store.inTransitFromVaultsWithin(".")))
                 .containsExactlyInAnyOrderEntriesOf(Map.of("2:USD", "20000", "2:ZWG", "9", "3:USD", "700"));
         // a branch sees what is coming to it and going from it, and nothing of another branch's
@@ -395,7 +398,8 @@ class CashTransferSqlPostgreSQLTest {
         assertThat(row.get("txn_date")).hasToString("2026-12-07");
     }
 
-    // ---- the register and the vault positions, through the read service -----------------------------------------------
+    // ---- the register and the vault positions, through the read service
+    // -----------------------------------------------
 
     @Test
     void theRegisterIsFilteredByStatusKindSideAndAgeAndSeenBySide() {
@@ -409,8 +413,8 @@ class CashTransferSqlPostgreSQLTest {
                 null, null, null, null, null, TODAY.minusDays(2), USER, NOW.minusDays(2));
 
         final CashTransferReadPlatformServiceImpl asHeadOffice = readServiceAt(".", 24L);
-        assertThat(ids(asHeadOffice.retrieveTransfers(null, null, null, null, null, null, null))).containsExactly(late, done, tills, fromBank,
-                vaults);
+        assertThat(ids(asHeadOffice.retrieveTransfers(null, null, null, null, null, null, null))).containsExactly(late, done, tills,
+                fromBank, vaults);
         assertThat(ids(asHeadOffice.retrieveTransfers("inTransit", null, null, null, null, null, null))).containsExactly(late, tills,
                 fromBank, vaults);
         assertThat(ids(asHeadOffice.retrieveTransfers("received", null, null, null, null, null, null))).containsExactly(done);
@@ -505,8 +509,7 @@ class CashTransferSqlPostgreSQLTest {
 
     private static Map<String, String> amounts(final List<OfficeCurrencyAmount> amounts) {
         final Map<String, String> byVault = new TreeMap<>();
-        amounts.forEach(
-                one -> byVault.put(one.officeId() + ":" + one.currencyCode(), one.amount().stripTrailingZeros().toPlainString()));
+        amounts.forEach(one -> byVault.put(one.officeId() + ":" + one.currencyCode(), one.amount().stripTrailingZeros().toPlainString()));
         return byVault;
     }
 
@@ -532,8 +535,8 @@ class CashTransferSqlPostgreSQLTest {
         final DatabaseSpecificSQLGenerator sqlGenerator = new DatabaseSpecificSQLGenerator(resolver, mock(RoutingDataSource.class));
         final CashTransferSettings settings = mock(CashTransferSettings.class);
         when(settings.overdueAfterHours()).thenReturn(overdueAfterHours);
-        return new CashTransferReadPlatformServiceImpl(context, this.store, settings, this.jdbc, new PaginationHelper(sqlGenerator, resolver),
-                sqlGenerator) {
+        return new CashTransferReadPlatformServiceImpl(context, this.store, settings, this.jdbc,
+                new PaginationHelper(sqlGenerator, resolver), sqlGenerator) {
 
             @Override
             OffsetDateTime now() {

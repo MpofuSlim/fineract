@@ -166,7 +166,7 @@ public class ClientWritePlatformServiceJpaRepositoryImpl implements ClientWriteP
             final String externalId = command.stringValueOfParameterNamed("externalId");
             throw new PlatformDataIntegrityException("error.msg.client.duplicate.externalId",
                     "Client with externalId `" + externalId + "` already exists", "externalId", externalId);
-        } else if (realCause.getMessage().contains("account_no_UNIQUE")) {
+        } else if (realCause.getMessage().contains("account_no_UNIQUE") || containsDuplicateAccountNoErrorForPostgreSQL(realCause)) {
             final String accountNo = command.stringValueOfParameterNamed("accountNo");
             throw new PlatformDataIntegrityException("error.msg.client.duplicate.accountNo",
                     "Client with accountNo `" + accountNo + "` already exists", "accountNo", accountNo);
@@ -179,6 +179,12 @@ public class ClientWritePlatformServiceJpaRepositoryImpl implements ClientWriteP
         logAsErrorUnexpectedDataIntegrityException(dve);
         throw ErrorHandler.getMappable(dve, "error.msg.client.unknown.data.integrity.issue",
                 "Unknown data integrity issue with resource: " + realCause.getMessage());
+    }
+
+    // The schema does not name the unique constraints on m_client, so PostgreSQL names them itself:
+    // <table>_<column>_key. The external id and mobile number checks above already match those names.
+    private static boolean containsDuplicateAccountNoErrorForPostgreSQL(final Throwable cause) {
+        return cause.getMessage().contains("m_client_account_no_key");
     }
 
     @Transactional

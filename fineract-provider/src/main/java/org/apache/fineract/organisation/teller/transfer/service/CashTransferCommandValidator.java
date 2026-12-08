@@ -175,8 +175,7 @@ public class CashTransferCommandValidator {
         final JsonElement element = parse(StringUtils.isBlank(json) ? "{}" : json, Set.of(NOTE, LOCALE));
         final String note = StringUtils.trimToNull(this.fromApiJsonHelper.extractStringNamed(NOTE, element));
         final List<ApiParameterError> errors = new ArrayList<>();
-        new DataValidatorBuilder(errors).resource(RESOURCE).parameter(NOTE).value(note).notBlank()
-                .notExceedingLengthOf(NOTE_MAX_LENGTH);
+        new DataValidatorBuilder(errors).resource(RESOURCE).parameter(NOTE).value(note).notBlank().notExceedingLengthOf(NOTE_MAX_LENGTH);
         throwIfAny(errors);
         return note;
     }

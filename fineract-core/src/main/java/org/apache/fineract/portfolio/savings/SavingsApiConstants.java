@@ -139,6 +139,8 @@ public class SavingsApiConstants {
     public static final String maxAllowedLienLimitParamName = "maxAllowedLienLimit";
     public static final String lienAllowedParamName = "lienAllowed";
     public static final String minBalanceForInterestCalculationParamName = "minBalanceForInterestCalculation";
+    /** The most of an account's balance that earns interest on any day: savings products only. */
+    public static final String maxBalanceForInterestCalculationParamName = "maxBalanceForInterestCalculation";
     public static final String withdrawBalanceParamName = "withdrawBalance";
     public static final String onHoldFundsParamName = "onHoldFunds";
     public static final String savingsAmountOnHold = "savingsAmountOnHold";

@@ -60,7 +60,8 @@ class BulkTransferCommandValidatorTest {
         assertThat(request.formatter().format(request.transferDate())).isEqualTo("07 December 2026");
         // the same id as a savings account and as a loan is two accounts
         assertThat(request.payments()).extracting(Payment::legNo, Payment::toAccountType, Payment::toAccountId, Payment::description)
-                .containsExactly(tuple(1, PortfolioAccountType.SAVINGS, 88L, "December salary"), tuple(2, PortfolioAccountType.LOAN, 88L, null));
+                .containsExactly(tuple(1, PortfolioAccountType.SAVINGS, 88L, "December salary"),
+                        tuple(2, PortfolioAccountType.LOAN, 88L, null));
         assertThat(request.payments().get(0).amount()).isEqualByComparingTo("1200.50");
         assertThat(request.payments().get(1).amount()).isEqualByComparingTo("149.5");
         assertThat(request.total()).isEqualByComparingTo("1350");
@@ -68,19 +69,24 @@ class BulkTransferCommandValidatorTest {
 
     @Test
     void theRequestNamesThePayingAccountADateAndAReference() {
-        assertInvalid(() -> this.underTest.validate("{\"transferDate\":\"07 December 2026\",\"dateFormat\":\"dd MMMM yyyy\",\"locale\":"
-                + "\"en\",\"reference\":\"R\",\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":1}]}"),
+        assertInvalid(
+                () -> this.underTest.validate("{\"transferDate\":\"07 December 2026\",\"dateFormat\":\"dd MMMM yyyy\",\"locale\":"
+                        + "\"en\",\"reference\":\"R\",\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":1}]}"),
                 "validation.msg.bulk.transfer.fromAccountId.cannot.be.blank");
         assertInvalid(() -> this.underTest.validate("{\"fromAccountId\":12,\"transferDate\":\"07 December 2026\",\"dateFormat\":"
                 + "\"dd MMMM yyyy\",\"locale\":\"en\",\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":1}]}"),
                 "validation.msg.bulk.transfer.reference.cannot.be.blank");
         assertInvalid(() -> this.underTest.validate(HEAD.replace("PAYROLL-2026-12", "R".repeat(51)) + payments(1)),
                 "validation.msg.bulk.transfer.reference.exceeds.max.length");
-        assertInvalid(() -> this.underTest.validate("{\"fromAccountId\":12,\"dateFormat\":\"dd MMMM yyyy\",\"locale\":\"en\","
-                + "\"reference\":\"R\"," + payments(1)), "validation.msg.bulk.transfer.transferDate.cannot.be.blank");
+        assertInvalid(
+                () -> this.underTest.validate(
+                        "{\"fromAccountId\":12,\"dateFormat\":\"dd MMMM yyyy\",\"locale\":\"en\"," + "\"reference\":\"R\"," + payments(1)),
+                "validation.msg.bulk.transfer.transferDate.cannot.be.blank");
         // the date and the amounts are read in the request's own format and locale
-        assertInvalid(() -> this.underTest.validate("{\"fromAccountId\":12,\"transferDate\":\"07 December 2026\",\"reference\":\"R\","
-                + payments(1)), "validation.msg.bulk.transfer.dateFormat.cannot.be.blank");
+        assertInvalid(
+                () -> this.underTest
+                        .validate("{\"fromAccountId\":12,\"transferDate\":\"07 December 2026\",\"reference\":\"R\"," + payments(1)),
+                "validation.msg.bulk.transfer.dateFormat.cannot.be.blank");
         assertInvalid(() -> this.underTest.validate(HEAD + "\"fromAccountType\":1," + payments(1)),
                 "validation.msg.bulk.transfer.fromAccountType.must.be.a.savings.account");
         assertThatThrownBy(() -> this.underTest.validate(HEAD + "\"paymentTypeId\":1," + payments(1)))
@@ -100,7 +106,8 @@ class BulkTransferCommandValidatorTest {
 
     @Test
     void eachPaymentNamesALoanOrSavingsAccountAndAnAmountAboveZero() {
-        assertInvalid(() -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":3,\"toAccountId\":88,\"transferAmount\":1}]}"),
+        assertInvalid(
+                () -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":3,\"toAccountId\":88,\"transferAmount\":1}]}"),
                 "validation.msg.bulk.transfer.transfers.must.be.a.loan.or.savings.account");
         assertInvalid(() -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountId\":88,\"transferAmount\":1}]}"),
                 "validation.msg.bulk.transfer.transfers.toAccountType.cannot.be.blank");
@@ -108,34 +115,44 @@ class BulkTransferCommandValidatorTest {
                 "validation.msg.bulk.transfer.transfers.toAccountId.cannot.be.blank");
         assertInvalid(() -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88}]}"),
                 "validation.msg.bulk.transfer.transfers.transferAmount.cannot.be.blank");
-        assertInvalid(() -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":0}]}"),
+        assertInvalid(
+                () -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":0}]}"),
                 "validation.msg.bulk.transfer.transfers.not.greater.than.zero");
-        assertInvalid(() -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":1,"
-                + "\"transferDescription\":\"" + "x".repeat(101) + "\"}]}"), "validation.msg.bulk.transfer.transfers.exceeds.max.length");
-        assertInvalid(() -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":1,"
-                + "\"paymentTypeId\":1}]}"), "validation.msg.bulk.transfer.transfers.is.not.supported");
+        assertInvalid(
+                () -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":1,"
+                        + "\"transferDescription\":\"" + "x".repeat(101) + "\"}]}"),
+                "validation.msg.bulk.transfer.transfers.exceeds.max.length");
+        assertInvalid(
+                () -> this.underTest.validate(
+                        HEAD + "\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":1," + "\"paymentTypeId\":1}]}"),
+                "validation.msg.bulk.transfer.transfers.is.not.supported");
         assertInvalid(() -> this.underTest.validate(HEAD + "\"transfers\":[5]}"),
                 "validation.msg.bulk.transfer.transfers.toAccountId.cannot.be.blank");
     }
 
     @Test
     void anAccountIsPaidOnceAndNeverThePayingAccountItself() {
-        assertInvalid(() -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":1},"
-                + "{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":2}]}"), "validation.msg.bulk.transfer.transfers.is.repeated");
-        assertInvalid(() -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":2,\"toAccountId\":12,\"transferAmount\":1}]}"),
+        assertInvalid(
+                () -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":1},"
+                        + "{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":2}]}"),
+                "validation.msg.bulk.transfer.transfers.is.repeated");
+        assertInvalid(
+                () -> this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":2,\"toAccountId\":12,\"transferAmount\":1}]}"),
                 "validation.msg.bulk.transfer.transfers.cannot.be.the.paying.account");
         // a loan with the paying account's id is another account
-        assertThat(this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":1,\"toAccountId\":12,\"transferAmount\":1}]}")
-                .payments()).hasSize(1);
+        assertThat(
+                this.underTest.validate(HEAD + "\"transfers\":[{\"toAccountType\":1,\"toAccountId\":12,\"transferAmount\":1}]}").payments())
+                .hasSize(1);
     }
 
     @Test
     void everyProblemWithARequestIsReportedTogether() {
         assertThatThrownBy(() -> this.underTest.validate("{\"transferDate\":\"07 December 2026\",\"dateFormat\":\"dd MMMM yyyy\","
                 + "\"locale\":\"en\",\"transfers\":[{\"toAccountType\":2,\"toAccountId\":88,\"transferAmount\":-1}]}"))
-                .isInstanceOfSatisfying(PlatformApiDataValidationException.class, e -> assertThat(codes(e)).containsExactly(
-                        "validation.msg.bulk.transfer.fromAccountId.cannot.be.blank", "validation.msg.bulk.transfer.reference.cannot.be.blank",
-                        "validation.msg.bulk.transfer.transfers.not.greater.than.zero"));
+                .isInstanceOfSatisfying(PlatformApiDataValidationException.class,
+                        e -> assertThat(codes(e)).containsExactly("validation.msg.bulk.transfer.fromAccountId.cannot.be.blank",
+                                "validation.msg.bulk.transfer.reference.cannot.be.blank",
+                                "validation.msg.bulk.transfer.transfers.not.greater.than.zero"));
     }
 
     // ---- stand-ins -------------------------------------------------------------------------------------------------

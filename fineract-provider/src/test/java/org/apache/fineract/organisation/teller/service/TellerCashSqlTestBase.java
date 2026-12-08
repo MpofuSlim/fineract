@@ -189,8 +189,10 @@ abstract class TellerCashSqlTestBase {
 
         CashierTransactionsWithSummaryData summary = summary();
 
-        // Customer cash reaches a cashier only through the staff member, so it is windowed by its date. The loan and client
-        // windows used to run to end_date + 1 on a DATE column, counting the next day's cash - often the same teller's next
+        // Customer cash reaches a cashier only through the staff member, so it is windowed by its date. The loan and
+        // client
+        // windows used to run to end_date + 1 on a DATE column, counting the next day's cash - often the same teller's
+        // next
         // allocation - here as well.
         assertThat(summary.getSumInwardCash()).isEqualByComparingTo("100");
         assertThat(summary.getNetCash()).isEqualByComparingTo("1100");
@@ -206,9 +208,8 @@ abstract class TellerCashSqlTestBase {
         savingsDeposit(202, "999", DAY.plusDays(1));
         loanRepayment(301, "40", DAY.plusDays(1));
 
-        List<Long> listed = readService
-                .retrieveCashierTransactions(CASHIER, false, null, null, USD, SearchParameters.builder().build()).getPageItems()
-                .stream().map(CashierTransactionData::getId).sorted().collect(Collectors.toList());
+        List<Long> listed = readService.retrieveCashierTransactions(CASHIER, false, null, null, USD, SearchParameters.builder().build())
+                .getPageItems().stream().map(CashierTransactionData::getId).sorted().collect(Collectors.toList());
 
         assertThat(listed).containsExactly(101L, 103L, 104L, 201L);
     }
@@ -235,7 +236,8 @@ abstract class TellerCashSqlTestBase {
     void aSecondAllocationOnTheSameDateIsRefusedEvenWhenTheHoursDoNotOverlap() {
         partDayCashier(CASHIER, DAY, DAY, "8:00", "11:30");
 
-        // The till summary attributes customer cash by staff member and date, so a 13:05-15:00 shift on another till would
+        // The till summary attributes customer cash by staff member and date, so a 13:05-15:00 shift on another till
+        // would
         // count the morning shift's cash, and the morning shift the afternoon's. ("13:5" is how the allocation write
         // path renders 13:05 - minutes are not zero-padded.)
         assertThatThrownBy(() -> validator.validateCashierAllowedDateAndTime(partDay(DAY, "13:5", "15:00"), teller()))
@@ -340,26 +342,30 @@ abstract class TellerCashSqlTestBase {
     }
 
     private void savingsDeposit(long id, String amount, LocalDate date) {
-        jdbc.update("INSERT INTO m_savings_account_transaction (id, savings_account_id, transaction_type_enum, amount, transaction_date,"
-                + " created_date, created_by, is_reversed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", id, SAVINGS, SAVINGS_DEPOSIT,
-                new BigDecimal(amount), date, date.atTime(10, 0), APP_USER, false);
+        jdbc.update(
+                "INSERT INTO m_savings_account_transaction (id, savings_account_id, transaction_type_enum, amount, transaction_date,"
+                        + " created_date, created_by, is_reversed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                id, SAVINGS, SAVINGS_DEPOSIT, new BigDecimal(amount), date, date.atTime(10, 0), APP_USER, false);
     }
 
     private void loanRepayment(long id, String amount, LocalDate date) {
-        jdbc.update("INSERT INTO m_loan_transaction (id, loan_id, transaction_type_enum, amount, transaction_date, created_date,"
-                + " created_by, is_reversed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", id, LOAN, LOAN_REPAYMENT, new BigDecimal(amount), date,
-                date.atTime(10, 0), APP_USER, false);
+        jdbc.update(
+                "INSERT INTO m_loan_transaction (id, loan_id, transaction_type_enum, amount, transaction_date, created_date,"
+                        + " created_by, is_reversed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                id, LOAN, LOAN_REPAYMENT, new BigDecimal(amount), date, date.atTime(10, 0), APP_USER, false);
     }
 
     private void clientCharge(long id, String amount, LocalDate date) {
-        jdbc.update("INSERT INTO m_client_transaction (id, client_id, transaction_type_enum, amount, transaction_date, created_date,"
-                + " created_by, is_reversed, currency_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", id, CLIENT, CLIENT_PAY_CHARGE,
-                new BigDecimal(amount), date, date.atTime(10, 0), APP_USER, false, USD);
+        jdbc.update(
+                "INSERT INTO m_client_transaction (id, client_id, transaction_type_enum, amount, transaction_date, created_date,"
+                        + " created_by, is_reversed, currency_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                id, CLIENT, CLIENT_PAY_CHARGE, new BigDecimal(amount), date, date.atTime(10, 0), APP_USER, false, USD);
     }
 
     private void createSchema() {
         boolean mysql = databaseType() == DatabaseType.MYSQL;
-        // Liquibase renders "datetime" as DATETIME(6) on MySQL/MariaDB and TIMESTAMP on PostgreSQL, and "boolean" as BIT(1)
+        // Liquibase renders "datetime" as DATETIME(6) on MySQL/MariaDB and TIMESTAMP on PostgreSQL, and "boolean" as
+        // BIT(1)
         // on MySQL/MariaDB.
         String timestamp = mysql ? "DATETIME(6)" : "TIMESTAMP";
         String bool = mysql ? "BIT(1)" : "BOOLEAN";
