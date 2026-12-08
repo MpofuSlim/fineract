@@ -160,7 +160,7 @@ public class CreditArrangementService {
         }
         final Map<String, Object> changes = new LinkedHashMap<>();
         if (amount.compareTo(a.amount()) != 0) {
-            this.store.recordChange(a.id(), "amount", a.amount().toPlainString(), amount.toPlainString(), note, me());
+            this.store.recordChange(a.id(), "amount", plain(a.amount()), plain(amount), note, me());
             changes.put("amount", amount);
         }
         if (!expiry.equals(a.expiryDate())) {
@@ -376,6 +376,11 @@ public class CreditArrangementService {
             final Map<String, Object> changes) {
         return new CommandProcessingResultBuilder().withCommandId(command.commandId()).withEntityId(a.id()).withClientId(a.clientId())
                 .withGroupId(a.groupId()).withOfficeId(a.officeId()).with(changes).build();
+    }
+
+    /** An amount as people write it: 2000, not 2000.000000. */
+    static String plain(final BigDecimal value) {
+        return value == null ? null : value.stripTrailingZeros().toPlainString();
     }
 
     private Long me() {

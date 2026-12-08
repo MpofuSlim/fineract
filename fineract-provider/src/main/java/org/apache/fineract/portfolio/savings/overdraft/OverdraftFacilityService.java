@@ -104,7 +104,7 @@ public class OverdraftFacilityService {
         this.store.setAccountOverdraft(savingsId, true, terms.limit(), terms.interestRate());
         this.store.recordChange(savingsId, "status", existing.map(OverdraftFacilityStore.Facility::status).orElse(null), ACTIVE, note,
                 me());
-        this.store.recordChange(savingsId, "limit", null, terms.limit().toPlainString(), note, me());
+        this.store.recordChange(savingsId, "limit", null, terms.limit().stripTrailingZeros().toPlainString(), note, me());
         requireArrangementRoom(savingsId, "have an overdraft granted");
         final Map<String, Object> changes = new LinkedHashMap<>();
         changes.put("facilityType", terms.facilityType());
@@ -364,8 +364,8 @@ public class OverdraftFacilityService {
         if (before instanceof BigDecimal b && after instanceof BigDecimal a ? b.compareTo(a) == 0 : Objects.equals(before, after)) {
             return;
         }
-        this.store.recordChange(savingsId, field, before instanceof BigDecimal b ? b.toPlainString() : before,
-                after instanceof BigDecimal a ? a.toPlainString() : after, note, me());
+        this.store.recordChange(savingsId, field, before instanceof BigDecimal b ? b.stripTrailingZeros().toPlainString() : before,
+                after instanceof BigDecimal a ? a.stripTrailingZeros().toPlainString() : after, note, me());
         changes.put(field, after instanceof LocalDate d ? d.toString() : after);
     }
 
