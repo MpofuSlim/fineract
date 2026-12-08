@@ -25,6 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.Set;
 import org.apache.fineract.infrastructure.accountnumberformat.domain.AccountNumberFormat;
 import org.apache.fineract.infrastructure.accountnumberformat.domain.AccountNumberFormatRepositoryWrapper;
@@ -40,6 +41,7 @@ import org.apache.fineract.portfolio.calendar.domain.Calendar;
 import org.apache.fineract.portfolio.calendar.domain.CalendarEntityType;
 import org.apache.fineract.portfolio.calendar.domain.CalendarInstance;
 import org.apache.fineract.portfolio.calendar.domain.CalendarInstanceRepository;
+import org.apache.fineract.portfolio.calendar.domain.CalendarRepository;
 import org.apache.fineract.portfolio.calendar.domain.CalendarType;
 import org.apache.fineract.portfolio.client.domain.Client;
 import org.apache.fineract.portfolio.common.domain.PeriodFrequencyType;
@@ -63,6 +65,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.mockito.stubbing.Answer;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * A recurring deposit application has to answer with the id of the account it created, and link the account's calendar
@@ -80,6 +83,7 @@ class DepositApplicationProcessWritePlatformServiceJpaRepositoryImplTest {
     private static final Long OFFICE_ID = 1L;
     private static final Long CLIENT_ID = 6L;
     private static final Long GROUP_ID = 4L;
+    private static final Long GROUP_CALENDAR_ID = 1L;
     private static final LocalDate FIRST_DEPOSIT_ON = LocalDate.of(2026, 9, 1);
     private static final String EVERY_TUESDAY = "FREQ=WEEKLY;BYDAY=TU";
 
@@ -97,6 +101,8 @@ class DepositApplicationProcessWritePlatformServiceJpaRepositoryImplTest {
     private AccountNumberGenerator accountNumberGenerator;
     @Mock
     private CalendarInstanceRepository calendarInstanceRepository;
+    @Mock
+    private CalendarRepository calendarRepository;
     @Mock
     private ConfigurationDomainService configurationDomainService;
     @Mock
@@ -189,6 +195,9 @@ class DepositApplicationProcessWritePlatformServiceJpaRepositoryImplTest {
         final Integer groups = CalendarEntityType.GROUPS.getValue();
         final Integer collection = CalendarType.COLLECTION.getValue();
         final Calendar groupCalendar = Calendar.createRepeatingCalendar("group_meeting", FIRST_DEPOSIT_ON, collection, EVERY_TUESDAY);
+        ReflectionTestUtils.setField(groupCalendar, "id", GROUP_CALENDAR_ID);
+        // The service links the calendar as its own transaction loads it, by id.
+        when(calendarRepository.findById(GROUP_CALENDAR_ID)).thenReturn(Optional.of(groupCalendar));
         when(command.booleanPrimitiveValueOfParameterNamed(DepositsApiConstants.isCalendarInheritedParamName)).thenReturn(true);
         when(account.getClient()).thenReturn(client);
         when(client.getGroups()).thenReturn(Set.of(group));
