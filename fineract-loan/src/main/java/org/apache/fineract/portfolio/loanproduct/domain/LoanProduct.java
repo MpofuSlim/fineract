@@ -203,6 +203,21 @@ public class LoanProduct extends AbstractPersistableCustom<Long> {
     @Column(name = "fixed_principal_percentage_per_installment", scale = 2, precision = 5)
     private BigDecimal fixedPrincipalPercentagePerInstallment;
 
+    /**
+     * Prepayment penalty (BR comparison row 202): when a loan is foreclosed before its maturity date, this penalty
+     * charge (flat, specified due date) is added for prepaymentPenaltyPercentage of the principal then outstanding, due
+     * on the foreclosure date. With prepaymentPenaltyWithinDays, only for a foreclosure within that many days of
+     * disbursement. All null: no penalty.
+     */
+    @Column(name = "prepayment_penalty_charge_id")
+    private Long prepaymentPenaltyChargeId;
+
+    @Column(name = "prepayment_penalty_percentage", scale = 6, precision = 19)
+    private BigDecimal prepaymentPenaltyPercentage;
+
+    @Column(name = "prepayment_penalty_within_days")
+    private Integer prepaymentPenaltyWithinDays;
+
     @Column(name = "disallow_expected_disbursements", nullable = false)
     private boolean disallowExpectedDisbursements;
 

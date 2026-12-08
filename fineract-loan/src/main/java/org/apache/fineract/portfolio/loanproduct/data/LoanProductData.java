@@ -27,6 +27,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import lombok.Getter;
+import lombok.Setter;
 import org.apache.fineract.accounting.common.AccountingEnumerations;
 import org.apache.fineract.accounting.common.AccountingRuleType;
 import org.apache.fineract.accounting.glaccount.data.GLAccountData;
@@ -228,6 +229,13 @@ public class LoanProductData implements Serializable {
     private final boolean syncExpectedWithDisbursementDate;
     private final boolean isEqualAmortization;
     private final BigDecimal fixedPrincipalPercentagePerInstallment;
+    // Prepayment penalty (BR comparison row 202): set by the read mapper, null when the product has none.
+    @Setter
+    private Long prepaymentPenaltyChargeId;
+    @Setter
+    private BigDecimal prepaymentPenaltyPercentage;
+    @Setter
+    private Integer prepaymentPenaltyWithinDays;
 
     private final List<CodeValueData> chargeOffReasonOptions;
 
@@ -1290,6 +1298,9 @@ public class LoanProductData implements Serializable {
         this.buyDownFeeIncomeTypeOptions = buyDownFeeIncomeTypeOptions;
 
         this.merchantBuyDownFee = productData.isMerchantBuyDownFee();
+        this.prepaymentPenaltyChargeId = productData.prepaymentPenaltyChargeId;
+        this.prepaymentPenaltyPercentage = productData.prepaymentPenaltyPercentage;
+        this.prepaymentPenaltyWithinDays = productData.prepaymentPenaltyWithinDays;
         this.capitalizedIncomeClassificationOptions = capitalizedIncomeClassificationOptions;
         this.buydownFeeClassificationOptions = buydownFeeClassificationOptions;
         this.buydownFeeClassificationToIncomeAccountMappings = productData.buydownFeeClassificationToIncomeAccountMappings;
