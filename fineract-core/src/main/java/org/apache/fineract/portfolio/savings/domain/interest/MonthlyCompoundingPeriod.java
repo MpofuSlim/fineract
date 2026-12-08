@@ -72,11 +72,13 @@ public final class MonthlyCompoundingPeriod implements CompoundingPeriod {
             final BigDecimal minOverdraftForInterestCalculation) {
 
         BigDecimal cumulativeBalance = BigDecimal.ZERO;
+        BigDecimal wholeCumulativeBalance = BigDecimal.ZERO;
         Integer numberOfDays = Integer.valueOf(0);
 
         for (final EndOfDayBalance balance : this.endOfDayBalances) {
             final BigDecimal endOfDayCumulativeBalance = balance.cumulativeBalance(interestToCompound);
             cumulativeBalance = cumulativeBalance.add(endOfDayCumulativeBalance);
+            wholeCumulativeBalance = wholeCumulativeBalance.add(balance.uncappedCumulativeBalance(interestToCompound));
 
             final Integer balanceExistsForNumberOfDays = balance.getNumberOfDays();
             numberOfDays = numberOfDays + balanceExistsForNumberOfDays;
@@ -86,9 +88,12 @@ public final class MonthlyCompoundingPeriod implements CompoundingPeriod {
         if (cumulativeBalance.compareTo(BigDecimal.ZERO) != 0 && numberOfDays > 0) {
             final BigDecimal averageDailyBalance = cumulativeBalance.divide(BigDecimal.valueOf(numberOfDays), MathContext.DECIMAL64)
                     .setScale(9, MoneyHelper.getRoundingMode());
+            // the minimum is met by the whole balance; interest is paid on no more than the cap
+            final BigDecimal wholeAverageDailyBalance = wholeCumulativeBalance
+                    .divide(BigDecimal.valueOf(numberOfDays), MathContext.DECIMAL64).setScale(9, MoneyHelper.getRoundingMode());
 
             if (averageDailyBalance.compareTo(BigDecimal.ZERO) >= 0) {
-                if (averageDailyBalance.compareTo(minBalanceForInterestCalculation) >= 0) {
+                if (wholeAverageDailyBalance.compareTo(minBalanceForInterestCalculation) >= 0) {
                     final BigDecimal multiplicand = BigDecimal.ONE.divide(BigDecimal.valueOf(daysInYear), MathContext.DECIMAL64);
                     final BigDecimal dailyInterestRate = interestRateAsFraction.multiply(multiplicand, MathContext.DECIMAL64);
                     final BigDecimal periodicInterestRate = dailyInterestRate.multiply(BigDecimal.valueOf(numberOfDays),

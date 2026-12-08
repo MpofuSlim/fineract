@@ -40,6 +40,7 @@ import static org.apache.fineract.portfolio.savings.SavingsApiConstants.localePa
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.lockinPeriodFrequencyParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.lockinPeriodFrequencyTypeParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.maxAllowedLienLimitParamName;
+import static org.apache.fineract.portfolio.savings.SavingsApiConstants.maxBalanceForInterestCalculationParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.minBalanceForInterestCalculationParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.minOverdraftForInterestCalculationParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.minRequiredBalanceParamName;
@@ -189,6 +190,13 @@ public class SavingsProduct extends AbstractPersistableCustom<Long> {
 
     @Column(name = "min_balance_for_interest_calculation", scale = 6, precision = 19, nullable = true)
     private BigDecimal minBalanceForInterestCalculation;
+
+    /**
+     * The most of an account's balance that earns interest on any day; null for no limit. An account takes it when it
+     * is opened, so changing it does not reach accounts already open.
+     */
+    @Column(name = "max_balance_for_interest_calculation", scale = 6, precision = 19, nullable = true)
+    private BigDecimal maxBalanceForInterestCalculation;
 
     @Column(name = "withhold_tax", nullable = false)
     private boolean withHoldTax;
@@ -571,6 +579,16 @@ public class SavingsProduct extends AbstractPersistableCustom<Long> {
             this.minBalanceForInterestCalculation = newValue;
         }
 
+        // only a savings product takes a maximum: the deposit products' own validators refuse the parameter
+        if (command.isChangeInBigDecimalParameterNamedDefaultingZeroToNull(maxBalanceForInterestCalculationParamName,
+                this.maxBalanceForInterestCalculation)) {
+            final BigDecimal newValue = command
+                    .bigDecimalValueOfParameterNamedDefaultToNullIfZero(maxBalanceForInterestCalculationParamName);
+            actualChanges.put(maxBalanceForInterestCalculationParamName, newValue);
+            actualChanges.put(localeParamName, localeAsInput);
+            this.maxBalanceForInterestCalculation = newValue;
+        }
+
         if (command.isChangeInBooleanParameterNamed(withHoldTaxParamName, this.withHoldTax)) {
             final boolean newValue = command.booleanPrimitiveValueOfParameterNamed(withHoldTaxParamName);
             actualChanges.put(withHoldTaxParamName, newValue);
@@ -617,9 +635,44 @@ public class SavingsProduct extends AbstractPersistableCustom<Long> {
         }
 
         validateLockinDetails();
+        validateInterestBalanceRange();
         esnureOverdraftLimitsSetForOverdraftAccounts();
 
         return actualChanges;
+    }
+
+    /**
+     * Sets the most of an account's balance that earns interest on any day.
+     *
+     * @param maxBalanceForInterestCalculation
+     *            null or zero for no limit
+     */
+    public void updateMaxBalanceForInterestCalculation(final BigDecimal maxBalanceForInterestCalculation) {
+        this.maxBalanceForInterestCalculation = maxBalanceForInterestCalculation == null || maxBalanceForInterestCalculation.signum() == 0
+                ? null
+                : maxBalanceForInterestCalculation;
+        validateInterestBalanceRange();
+    }
+
+    /** A balance that earns interest lies between the minimum and the maximum, so the maximum is above the minimum. */
+    private void validateInterestBalanceRange() {
+        if (this.maxBalanceForInterestCalculation == null) {
+            return;
+        }
+        final List<ApiParameterError> dataValidationErrors = new ArrayList<>();
+        final DataValidatorBuilder baseDataValidator = new DataValidatorBuilder(dataValidationErrors)
+                .resource(SAVINGS_PRODUCT_RESOURCE_NAME);
+        if (this.maxBalanceForInterestCalculation.signum() < 0) {
+            baseDataValidator.reset().parameter(maxBalanceForInterestCalculationParamName).value(this.maxBalanceForInterestCalculation)
+                    .positiveAmount();
+        } else if (this.minBalanceForInterestCalculation != null
+                && this.maxBalanceForInterestCalculation.compareTo(this.minBalanceForInterestCalculation) <= 0) {
+            baseDataValidator.reset().parameter(maxBalanceForInterestCalculationParamName).value(this.maxBalanceForInterestCalculation)
+                    .failWithCode("must.be.greater.than.min.balance.for.interest.calculation", this.minBalanceForInterestCalculation);
+        }
+        if (!dataValidationErrors.isEmpty()) {
+            throw new PlatformApiDataValidationException(dataValidationErrors);
+        }
     }
 
     private void validateLockinDetails() {
@@ -733,6 +786,13 @@ public class SavingsProduct extends AbstractPersistableCustom<Long> {
 
     public BigDecimal minBalanceForInterestCalculation() {
         return this.minBalanceForInterestCalculation;
+    }
+
+    /**
+     * @return the most of an account's balance that earns interest on any day, or null for no limit
+     */
+    public BigDecimal maxBalanceForInterestCalculation() {
+        return this.maxBalanceForInterestCalculation;
     }
 
     public String getName() {
