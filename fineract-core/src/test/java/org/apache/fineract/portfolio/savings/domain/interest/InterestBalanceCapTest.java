@@ -112,10 +112,29 @@ class InterestBalanceCapTest {
     }
 
     @Test
-    void compoundingGrowsOnlyWhatIsWithinTheCap() {
+    void compounding_aboveTheCap_earnsTheCapsInterestEachDay() {
+        // the interest a day earns sits above the cap, so it earns nothing the next day
         final BigDecimal interest = held("5000").withInterestBalanceCap(CAP).calculateInterestOnBalanceAndInterest(BigDecimal.ZERO, RATE,
                 365, BigDecimal.ZERO, OVERDRAFT_RATE, BigDecimal.ZERO);
-        assertEquals(1000 * (Math.pow(1 + 0.1 / 365, 31) - 1), interest.doubleValue(), DELTA);
+        assertEquals(1000 * 0.1 / 365 * 31, interest.doubleValue(), DELTA);
+    }
+
+    @Test
+    void compounding_growsUpToTheCap_thenEarnsTheCapsInterest() {
+        // 990 at 0.1% a day: 1000.94 after 11 days, past the cap; then 20 days at 1.00 a day
+        final BigDecimal rate = new BigDecimal("0.365");
+        final BigDecimal interest = held("990").withInterestBalanceCap(CAP).calculateInterestOnBalanceAndInterest(BigDecimal.ZERO, rate,
+                365, BigDecimal.ZERO, OVERDRAFT_RATE, BigDecimal.ZERO);
+        assertEquals(990 * Math.pow(1.001, 11) - 990 + 20 * 1000 * 0.001, interest.doubleValue(), DELTA);
+    }
+
+    @Test
+    void compounding_belowTheCapThroughout_isUnchanged() {
+        final BigDecimal capped = held("500").withInterestBalanceCap(CAP).calculateInterestOnBalanceAndInterest(BigDecimal.ZERO, RATE, 365,
+                BigDecimal.ZERO, OVERDRAFT_RATE, BigDecimal.ZERO);
+        final BigDecimal uncapped = held("500").calculateInterestOnBalanceAndInterest(BigDecimal.ZERO, RATE, 365, BigDecimal.ZERO,
+                OVERDRAFT_RATE, BigDecimal.ZERO);
+        assertEquals(0, capped.compareTo(uncapped));
     }
 
     @Test

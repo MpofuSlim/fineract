@@ -156,11 +156,11 @@ public class EndOfDayBalance {
 
                 final double interestRateForCompoundingPeriodPowered = Math.pow(interestRateForCompoundingPeriodPlusOne.doubleValue(),
                         Integer.valueOf(this.numberOfDays).doubleValue());
-                // only what is within the cap grows: the rest of the balance is carried as it is
-                final BigDecimal principal = earning(presentValue);
-                futureValue = presentValue.subtract(principal)
-                        .add(principal.multiply(BigDecimal.valueOf(interestRateForCompoundingPeriodPowered), MathContext.DECIMAL64)
-                                .setScale(9, MoneyHelper.getRoundingMode()));
+                futureValue = presentValue.multiply(BigDecimal.valueOf(interestRateForCompoundingPeriodPowered), MathContext.DECIMAL64)
+                        .setScale(9, MoneyHelper.getRoundingMode());
+                if (this.interestBalanceCap != null && futureValue.compareTo(this.interestBalanceCap) > 0) {
+                    futureValue = grownWithinTheCap(presentValue, r, interestRateForCompoundingPeriodPlusOne);
+                }
             }
         } else {
             if (presentValue.compareTo(minOverdraftForInterestCalculation.negate()) < 0) {
@@ -176,6 +176,26 @@ public class EndOfDayBalance {
         }
 
         return futureValue.subtract(presentValue);
+    }
+
+    /**
+     * The balance after compounding day by day when it is, or grows, above the cap. Each day earns on no more than the
+     * cap, so the balance compounds until it reaches the cap and then grows by the cap's daily interest each day after:
+     * interest above the cap earns nothing.
+     */
+    private BigDecimal grownWithinTheCap(final BigDecimal presentValue, final BigDecimal dailyRate, final BigDecimal onePlusDailyRate) {
+        long daysCompounding = 0;
+        if (presentValue.compareTo(this.interestBalanceCap) < 0 && presentValue.signum() > 0 && dailyRate.signum() > 0) {
+            // the days it takes to grow to the cap
+            final double daysToTheCap = Math.ceil(Math.log(this.interestBalanceCap.doubleValue() / presentValue.doubleValue())
+                    / Math.log(onePlusDailyRate.doubleValue()));
+            daysCompounding = (long) Math.min(this.numberOfDays, daysToTheCap);
+        }
+        final BigDecimal compounded = presentValue.multiply(BigDecimal.valueOf(Math.pow(onePlusDailyRate.doubleValue(), daysCompounding)),
+                MathContext.DECIMAL64);
+        final BigDecimal atTheCap = this.interestBalanceCap.multiply(dailyRate, MathContext.DECIMAL64)
+                .multiply(BigDecimal.valueOf(this.numberOfDays - daysCompounding), MathContext.DECIMAL64);
+        return compounded.add(atTheCap).setScale(9, MoneyHelper.getRoundingMode());
     }
 
     /**
