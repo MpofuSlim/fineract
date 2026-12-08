@@ -34,6 +34,24 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+/**
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
 package org.apache.fineract.commands.service;
 
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_ACCEPTTRANSFER;
@@ -4608,6 +4626,108 @@ public class CommandWrapperBuilder {
         this.entityName = "REVALUATION";
         this.entityId = runId;
         this.href = "/revaluations/" + runId + "?command=reverse";
+        return this;
+    }
+
+    /** Permission CREATE_CREDITARRANGEMENT. */
+    public CommandWrapperBuilder createCreditArrangement() {
+        this.actionName = "CREATE";
+        this.entityName = "CREDITARRANGEMENT";
+        this.entityId = null;
+        this.href = "/creditarrangements";
+        return this;
+    }
+
+    /** Permission UPDATE_CREDITARRANGEMENT. */
+    public CommandWrapperBuilder updateCreditArrangement(final Long arrangementId) {
+        this.actionName = "UPDATE";
+        this.entityName = "CREDITARRANGEMENT";
+        this.entityId = arrangementId;
+        this.href = "/creditarrangements/" + arrangementId;
+        return this;
+    }
+
+    /** Permission APPROVE_CREDITARRANGEMENT. */
+    public CommandWrapperBuilder approveCreditArrangement(final Long arrangementId) {
+        this.actionName = "APPROVE";
+        this.entityName = "CREDITARRANGEMENT";
+        this.entityId = arrangementId;
+        this.href = "/creditarrangements/" + arrangementId + "?command=approve";
+        return this;
+    }
+
+    /** Permission REJECT_CREDITARRANGEMENT. */
+    public CommandWrapperBuilder rejectCreditArrangement(final Long arrangementId) {
+        this.actionName = "REJECT";
+        this.entityName = "CREDITARRANGEMENT";
+        this.entityId = arrangementId;
+        this.href = "/creditarrangements/" + arrangementId + "?command=reject";
+        return this;
+    }
+
+    /** Permission WITHDRAW_CREDITARRANGEMENT. */
+    public CommandWrapperBuilder withdrawCreditArrangement(final Long arrangementId) {
+        this.actionName = "WITHDRAW";
+        this.entityName = "CREDITARRANGEMENT";
+        this.entityId = arrangementId;
+        this.href = "/creditarrangements/" + arrangementId + "?command=withdraw";
+        return this;
+    }
+
+    /** Permission CLOSE_CREDITARRANGEMENT. */
+    public CommandWrapperBuilder closeCreditArrangement(final Long arrangementId) {
+        this.actionName = "CLOSE";
+        this.entityName = "CREDITARRANGEMENT";
+        this.entityId = arrangementId;
+        this.href = "/creditarrangements/" + arrangementId + "?command=close";
+        return this;
+    }
+
+    /** Permission LINKACCOUNT_CREDITARRANGEMENT. */
+    public CommandWrapperBuilder linkCreditArrangementAccount(final Long arrangementId) {
+        this.actionName = "LINKACCOUNT";
+        this.entityName = "CREDITARRANGEMENT";
+        this.entityId = arrangementId;
+        this.href = "/creditarrangements/" + arrangementId + "/accounts";
+        return this;
+    }
+
+    /** Permission UNLINKACCOUNT_CREDITARRANGEMENT. */
+    public CommandWrapperBuilder unlinkCreditArrangementAccount(final Long arrangementId, final Long linkId) {
+        this.actionName = "UNLINKACCOUNT";
+        this.entityName = "CREDITARRANGEMENT";
+        this.entityId = arrangementId;
+        this.href = "/creditarrangements/" + arrangementId + "/accounts/" + linkId;
+        return this;
+    }
+
+    /** Permission CREATE_SAVINGSOVERDRAFT. */
+    public CommandWrapperBuilder grantOverdraftFacility(final Long savingsId) {
+        this.actionName = "CREATE";
+        this.entityName = "SAVINGSOVERDRAFT";
+        this.entityId = savingsId;
+        this.savingsId = savingsId;
+        this.href = "/savingsaccounts/" + savingsId + "/overdraftfacility";
+        return this;
+    }
+
+    /** Permission UPDATE_SAVINGSOVERDRAFT. */
+    public CommandWrapperBuilder adjustOverdraftFacility(final Long savingsId) {
+        this.actionName = "UPDATE";
+        this.entityName = "SAVINGSOVERDRAFT";
+        this.entityId = savingsId;
+        this.savingsId = savingsId;
+        this.href = "/savingsaccounts/" + savingsId + "/overdraftfacility";
+        return this;
+    }
+
+    /** Permission CANCEL_SAVINGSOVERDRAFT. */
+    public CommandWrapperBuilder cancelOverdraftFacility(final Long savingsId) {
+        this.actionName = "CANCEL";
+        this.entityName = "SAVINGSOVERDRAFT";
+        this.entityId = savingsId;
+        this.savingsId = savingsId;
+        this.href = "/savingsaccounts/" + savingsId + "/overdraftfacility";
         return this;
     }
 }

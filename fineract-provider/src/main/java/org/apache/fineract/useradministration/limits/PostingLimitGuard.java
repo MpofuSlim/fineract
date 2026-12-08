@@ -34,6 +34,24 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+/**
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
 package org.apache.fineract.useradministration.limits;
 
 import com.google.gson.JsonArray;
@@ -46,13 +64,15 @@ import org.apache.fineract.commands.domain.CommandSource;
 import org.apache.fineract.commands.service.CommandPostingGuard;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
 import org.apache.fineract.infrastructure.core.data.CommandProcessingResult;
+import org.apache.fineract.portfolio.creditarrangement.CreditGuard;
 import org.apache.fineract.useradministration.domain.AppUser;
 import org.springframework.stereotype.Component;
 
 /**
  * Measures a command that is about to take effect: which kind of posting it is, its currency and amount, and checks it
  * against the limit of the user who makes it take effect. Approving a loan is also checked against the client's
- * exposure limit, whoever approves it. Commands that post nothing pass untouched.
+ * exposure limit, and the credit rules ({@link CreditGuard}) apply, whoever posts. Commands that post nothing pass
+ * untouched.
  */
 @Slf4j
 @Component
@@ -64,6 +84,7 @@ public class PostingLimitGuard implements CommandPostingGuard {
     }
 
     private final LimitStore store;
+    private final CreditGuard creditGuard;
 
     @Override
     public LimitBreach check(final CommandSource commandSource, final JsonCommand command, final CommandProcessingResult result,
@@ -72,6 +93,9 @@ public class PostingLimitGuard implements CommandPostingGuard {
         final String action = commandSource.getActionName();
         if ("LOAN".equals(entity) && "APPROVE".equals(action)) {
             checkExposure(loanId(command));
+        }
+        if (this.creditGuard != null) {
+            this.creditGuard.check(commandSource, command, result);
         }
         final Posting posting = "FXCONVERSION".equals(entity) && "CREATE".equals(action) ? conversion(result)
                 : posting(entity, action, command);

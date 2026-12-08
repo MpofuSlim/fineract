@@ -1,0 +1,398 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <!-- Credit arrangements and overdraft facilities. A credit arrangement
+         (m_credit_arrangement) is a limit for a client or group in one currency,
+         revolving or fixed, from a start date to an expiry date, that loans and
+         savings overdrafts linked to it (m_credit_arrangement_account) draw on;
+         every change to its terms is kept (m_credit_arrangement_change). An
+         overdraft facility (m_savings_overdraft_facility) gives one active
+         savings account an overdraft limit until an expiry date, plain or
+         revolving with a monthly minimum repayment; its changes are kept too
+         (m_savings_overdraft_change). Times are UTC. -->
+    <changeSet author="innbucks" id="innbucks-credit-arrangement-tables">
+        <createTable tableName="m_credit_arrangement">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_arrangement_client" references="m_client(id)"/>
+            </column>
+            <column name="group_id" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_arrangement_group" references="m_group(id)"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="exposure_type" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expiry_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="notes" type="VARCHAR(500)"/>
+            <column name="submitted_by" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_arrangement_submitted_by" references="m_appuser(id)"/>
+            </column>
+            <column name="submitted_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="decided_by" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_arrangement_decided_by" references="m_appuser(id)"/>
+            </column>
+            <column name="decided_at" type="TIMESTAMP"/>
+            <column name="decision_note" type="VARCHAR(500)"/>
+            <column name="closed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_arrangement_closed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="closed_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="m_credit_arrangement" indexName="idx_credit_arrangement_client">
+            <column name="client_id"/>
+        </createIndex>
+        <createIndex tableName="m_credit_arrangement" indexName="idx_credit_arrangement_group">
+            <column name="group_id"/>
+        </createIndex>
+        <createTable tableName="m_credit_arrangement_account">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="arrangement_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_credit_arrangement_account_arrangement" references="m_credit_arrangement(id)"/>
+            </column>
+            <column name="loan_id" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_arrangement_account_loan" references="m_loan(id)" unique="true" uniqueConstraintName="uq_credit_arrangement_account_loan"/>
+            </column>
+            <column name="savings_id" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_arrangement_account_savings" references="m_savings_account(id)" unique="true" uniqueConstraintName="uq_credit_arrangement_account_savings"/>
+            </column>
+            <column name="linked_by" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_arrangement_account_linked_by" references="m_appuser(id)"/>
+            </column>
+            <column name="linked_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_credit_arrangement_account" indexName="idx_credit_arrangement_account_arrangement">
+            <column name="arrangement_id"/>
+        </createIndex>
+        <createTable tableName="m_credit_arrangement_change">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="arrangement_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_credit_arrangement_change_arrangement" references="m_credit_arrangement(id)"/>
+            </column>
+            <column name="field" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="old_value" type="VARCHAR(100)"/>
+            <column name="new_value" type="VARCHAR(100)"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="changed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_arrangement_change_by" references="m_appuser(id)"/>
+            </column>
+            <column name="changed_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_credit_arrangement_change" indexName="idx_credit_arrangement_change_arrangement">
+            <column name="arrangement_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-savings-overdraft-facility-tables">
+        <createTable tableName="m_savings_overdraft_facility">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="savings_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_savings_overdraft_facility_savings" references="m_savings_account(id)" unique="true" uniqueConstraintName="uq_savings_overdraft_facility_savings"/>
+            </column>
+            <column name="facility_type" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="limit_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="interest_rate" type="DECIMAL(19,6)"/>
+            <column name="start_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expiry_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="review_date" type="DATE"/>
+            <column name="min_repayment_percent" type="DECIMAL(9,4)"/>
+            <column name="min_repayment_amount" type="DECIMAL(19,6)"/>
+            <column name="billing_day" type="INT"/>
+            <column name="payment_due_days" type="INT"/>
+            <column name="status" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ended_on" type="DATE"/>
+            <column name="end_reason" type="VARCHAR(500)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_overdraft_facility_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_overdraft_facility_updated_by" references="m_appuser(id)"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_savings_overdraft_facility" indexName="idx_savings_overdraft_facility_expiry">
+            <column name="expiry_date"/>
+        </createIndex>
+        <createTable tableName="m_savings_overdraft_change">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="savings_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_savings_overdraft_change_savings" references="m_savings_account(id)"/>
+            </column>
+            <column name="field" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="old_value" type="VARCHAR(100)"/>
+            <column name="new_value" type="VARCHAR(100)"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="changed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_savings_overdraft_change_by" references="m_appuser(id)"/>
+            </column>
+            <column name="changed_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_savings_overdraft_change" indexName="idx_savings_overdraft_change_savings">
+            <column name="savings_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-expire-overdraft-facilities-job">
+        <insert tableName="job">
+            <column name="name" value="Expire Overdraft Facilities"/>
+            <column name="display_name" value="Expire Overdraft Facilities"/>
+            <column name="cron_expression" value="0 1 0 1/1 * ? *"/>
+            <column name="create_time" valueDate="${current_datetime}"/>
+            <column name="task_priority" valueNumeric="5"/>
+            <column name="group_name"/>
+            <column name="previous_run_start_time"/>
+            <column name="job_key" value="Expire Overdraft Facilities _ DEFAULT"/>
+            <column name="initializing_errorlog"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="currently_running" valueBoolean="false"/>
+            <column name="updates_allowed" valueBoolean="true"/>
+            <column name="scheduler_group" valueNumeric="0"/>
+            <column name="is_misfired" valueBoolean="false"/>
+            <column name="node_id" valueNumeric="1"/>
+            <column name="is_mismatched_job" valueBoolean="true"/>
+            <column name="short_name" value="SA_ODEX"/>
+        </insert>
+    </changeSet>
+
+    <!-- Permissions. No role holds any of them until an operator grants it
+         (ALL_FUNCTIONS holders already can). -->
+    <changeSet author="innbucks" id="innbucks-credit-arrangement-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_CREDITARRANGEMENT"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CREDITARRANGEMENT"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CREDITARRANGEMENT_CHECKER"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CREDITARRANGEMENT"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CREDITARRANGEMENT_CHECKER"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="APPROVE_CREDITARRANGEMENT"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="APPROVE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="APPROVE_CREDITARRANGEMENT_CHECKER"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="APPROVE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REJECT_CREDITARRANGEMENT"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="REJECT"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REJECT_CREDITARRANGEMENT_CHECKER"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="REJECT_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="WITHDRAW_CREDITARRANGEMENT"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="WITHDRAW"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="WITHDRAW_CREDITARRANGEMENT_CHECKER"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="WITHDRAW_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CLOSE_CREDITARRANGEMENT"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="CLOSE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CLOSE_CREDITARRANGEMENT_CHECKER"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="CLOSE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="LINKACCOUNT_CREDITARRANGEMENT"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="LINKACCOUNT"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="LINKACCOUNT_CREDITARRANGEMENT_CHECKER"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="LINKACCOUNT_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UNLINKACCOUNT_CREDITARRANGEMENT"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="UNLINKACCOUNT"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UNLINKACCOUNT_CREDITARRANGEMENT_CHECKER"/>
+            <column name="entity_name" value="CREDITARRANGEMENT"/>
+            <column name="action_name" value="UNLINKACCOUNT_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_SAVINGSOVERDRAFT"/>
+            <column name="entity_name" value="SAVINGSOVERDRAFT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_SAVINGSOVERDRAFT"/>
+            <column name="entity_name" value="SAVINGSOVERDRAFT"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_SAVINGSOVERDRAFT_CHECKER"/>
+            <column name="entity_name" value="SAVINGSOVERDRAFT"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_SAVINGSOVERDRAFT"/>
+            <column name="entity_name" value="SAVINGSOVERDRAFT"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_SAVINGSOVERDRAFT_CHECKER"/>
+            <column name="entity_name" value="SAVINGSOVERDRAFT"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CANCEL_SAVINGSOVERDRAFT"/>
+            <column name="entity_name" value="SAVINGSOVERDRAFT"/>
+            <column name="action_name" value="CANCEL"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CANCEL_SAVINGSOVERDRAFT_CHECKER"/>
+            <column name="entity_name" value="SAVINGSOVERDRAFT"/>
+            <column name="action_name" value="CANCEL_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
