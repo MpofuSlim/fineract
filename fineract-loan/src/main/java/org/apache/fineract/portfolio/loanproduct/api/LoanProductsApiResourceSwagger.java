@@ -116,6 +116,16 @@ public final class LoanProductsApiResourceSwagger {
         public Integer repaymentEvery;
         @Schema(example = "5.5")
         public BigDecimal fixedPrincipalPercentagePerInstallment;
+        @Schema(example = "12", description = "The penalty charge added when a loan is foreclosed early: an active, flat loan penalty "
+                + "due on a specified date, in the product's currency. Sent together with prepaymentPenaltyPercentage; null removes "
+                + "the penalty.")
+        public Long prepaymentPenaltyChargeId;
+        @Schema(example = "2.5", description = "Percentage of the principal outstanding at the foreclosure date charged as the "
+                + "prepayment penalty, above 0 and at most 100.")
+        public BigDecimal prepaymentPenaltyPercentage;
+        @Schema(example = "90", description = "Optional: the penalty applies only to a foreclosure no more than this many days after "
+                + "disbursement. Absent, any foreclosure before maturity is charged.")
+        public Integer prepaymentPenaltyWithinDays;
         @Schema(example = "true")
         public Boolean canDefineInstallmentAmount;
         @Schema(example = "10")
@@ -680,6 +690,15 @@ public final class LoanProductsApiResourceSwagger {
         public GetLoanProductsAmortizationType amortizationType;
         @Schema(example = "5.5")
         public BigDecimal fixedPrincipalPercentagePerInstallment;
+        @Schema(example = "12", description = "The penalty charge added when a loan is foreclosed early: an active, flat loan penalty "
+                + "due on a specified date, in the product's currency. Null when the product has none.")
+        public Long prepaymentPenaltyChargeId;
+        @Schema(example = "2.5", description = "Percentage of the principal outstanding at the foreclosure date charged as the "
+                + "prepayment penalty, above 0 and at most 100.")
+        public BigDecimal prepaymentPenaltyPercentage;
+        @Schema(example = "90", description = "Optional: the penalty applies only to a foreclosure no more than this many days after "
+                + "disbursement. Absent, any foreclosure before maturity is charged.")
+        public Integer prepaymentPenaltyWithinDays;
         public GetLoanProductsInterestType interestType;
         public GetLoansProductsInterestCalculationPeriodType interestCalculationPeriodType;
         @Schema(example = "mifos-standard-strategy")
@@ -1444,6 +1463,15 @@ public final class LoanProductsApiResourceSwagger {
         public GetLoanProductsResponse.GetLoanProductsAmortizationType amortizationType;
         @Schema(example = "5.5")
         public BigDecimal fixedPrincipalPercentagePerInstallment;
+        @Schema(example = "12", description = "The penalty charge added when a loan is foreclosed early: an active, flat loan penalty "
+                + "due on a specified date, in the product's currency. Null when the product has none.")
+        public Long prepaymentPenaltyChargeId;
+        @Schema(example = "2.5", description = "Percentage of the principal outstanding at the foreclosure date charged as the "
+                + "prepayment penalty, above 0 and at most 100.")
+        public BigDecimal prepaymentPenaltyPercentage;
+        @Schema(example = "90", description = "Optional: the penalty applies only to a foreclosure no more than this many days after "
+                + "disbursement. Absent, any foreclosure before maturity is charged.")
+        public Integer prepaymentPenaltyWithinDays;
         public GetLoanProductsTemplateResponse.GetLoanProductsInterestTemplateType interestType;
         public GetLoanProductsResponse.GetLoansProductsInterestCalculationPeriodType interestCalculationPeriodType;
         @Schema(example = "false")
@@ -1617,6 +1645,16 @@ public final class LoanProductsApiResourceSwagger {
         public Integer repaymentEvery;
         @Schema(example = "5.5")
         public BigDecimal fixedPrincipalPercentagePerInstallment;
+        @Schema(example = "12", description = "The penalty charge added when a loan is foreclosed early: an active, flat loan penalty "
+                + "due on a specified date, in the product's currency. Sent together with prepaymentPenaltyPercentage; null removes "
+                + "the penalty.")
+        public Long prepaymentPenaltyChargeId;
+        @Schema(example = "2.5", description = "Percentage of the principal outstanding at the foreclosure date charged as the "
+                + "prepayment penalty, above 0 and at most 100.")
+        public BigDecimal prepaymentPenaltyPercentage;
+        @Schema(example = "90", description = "Optional: the penalty applies only to a foreclosure no more than this many days after "
+                + "disbursement. Absent, any foreclosure before maturity is charged.")
+        public Integer prepaymentPenaltyWithinDays;
         @Schema(example = "true")
         public Boolean canDefineInstallmentAmount;
         @Schema(example = "10.0")

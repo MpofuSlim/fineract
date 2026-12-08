@@ -209,7 +209,9 @@ public final class LoanProductDataValidator {
             LoanProductConstants.MERCHANT_BUY_DOWN_FEE_PARAM_NAME,
             LoanProductAccountingParams.CAPITALIZED_INCOME_CLASSIFICATION_TO_INCOME_ACCOUNT_MAPPINGS.getValue(), //
             LoanProductAccountingParams.BUYDOWN_FEE_CLASSIFICATION_TO_INCOME_ACCOUNT_MAPPINGS.getValue(), //
-            LoanProductConstants.ALLOW_FULL_TERM_FOR_TRANCHE_PARAM_NAME //
+            LoanProductConstants.ALLOW_FULL_TERM_FOR_TRANCHE_PARAM_NAME, //
+            LoanProductConstants.PREPAYMENT_PENALTY_CHARGE_ID, LoanProductConstants.PREPAYMENT_PENALTY_PERCENTAGE, //
+            LoanProductConstants.PREPAYMENT_PENALTY_WITHIN_DAYS //
     ));
 
     private static final String[] SUPPORTED_LOAN_CONFIGURABLE_ATTRIBUTES = { LoanProductConstants.amortizationTypeParamName,
@@ -228,6 +230,31 @@ public final class LoanProductDataValidator {
     private final AdvancedPaymentAllocationsJsonParser advancedPaymentAllocationsJsonParser;
     private final AdvancedPaymentAllocationsValidator advancedPaymentAllocationsValidator;
     private final ProductToGLAccountMappingHelper productToGLAccountMappingHelper;
+
+    /**
+     * The prepayment penalty's values (row 202): a charge id, a percentage above 0 and at most 100, a window of at
+     * least one day. That the charge suits and that the values come together is checked against the product as it will
+     * be.
+     */
+    private void validatePrepaymentPenalty(final JsonElement element, final DataValidatorBuilder baseDataValidator) {
+        if (this.fromApiJsonHelper.parameterExists(LoanProductConstants.PREPAYMENT_PENALTY_CHARGE_ID, element)) {
+            final Long chargeId = this.fromApiJsonHelper.extractLongNamed(LoanProductConstants.PREPAYMENT_PENALTY_CHARGE_ID, element);
+            baseDataValidator.reset().parameter(LoanProductConstants.PREPAYMENT_PENALTY_CHARGE_ID).value(chargeId).ignoreIfNull()
+                    .longGreaterThanZero();
+        }
+        if (this.fromApiJsonHelper.parameterExists(LoanProductConstants.PREPAYMENT_PENALTY_PERCENTAGE, element)) {
+            final BigDecimal percentage = this.fromApiJsonHelper
+                    .extractBigDecimalWithLocaleNamed(LoanProductConstants.PREPAYMENT_PENALTY_PERCENTAGE, element);
+            baseDataValidator.reset().parameter(LoanProductConstants.PREPAYMENT_PENALTY_PERCENTAGE).value(percentage).ignoreIfNull()
+                    .positiveAmount().notGreaterThanMax(BigDecimal.valueOf(100));
+        }
+        if (this.fromApiJsonHelper.parameterExists(LoanProductConstants.PREPAYMENT_PENALTY_WITHIN_DAYS, element)) {
+            final Integer withinDays = this.fromApiJsonHelper
+                    .extractIntegerWithLocaleNamed(LoanProductConstants.PREPAYMENT_PENALTY_WITHIN_DAYS, element);
+            baseDataValidator.reset().parameter(LoanProductConstants.PREPAYMENT_PENALTY_WITHIN_DAYS).value(withinDays).ignoreIfNull()
+                    .integerGreaterThanZero();
+        }
+    }
 
     public void validateForCreate(final JsonCommand command) {
         String json = command.json();
@@ -908,6 +935,8 @@ public final class LoanProductDataValidator {
         validateIncomeCapitalization(transactionProcessingStrategyCode, element, baseDataValidator, accountingRuleType);
 
         validateBuyDownFee(transactionProcessingStrategyCode, element, baseDataValidator, accountingRuleType);
+
+        validatePrepaymentPenalty(element, baseDataValidator);
 
         throwExceptionIfValidationWarningsExist(dataValidationErrors);
     }
@@ -2031,6 +2060,8 @@ public final class LoanProductDataValidator {
         validateIncomeCapitalization(transactionProcessingStrategyCode, element, baseDataValidator, accountingRuleType);
 
         validateBuyDownFee(transactionProcessingStrategyCode, element, baseDataValidator, accountingRuleType);
+
+        validatePrepaymentPenalty(element, baseDataValidator);
 
         throwExceptionIfValidationWarningsExist(dataValidationErrors);
     }

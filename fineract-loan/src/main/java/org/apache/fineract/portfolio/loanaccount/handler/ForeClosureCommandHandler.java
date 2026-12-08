@@ -23,6 +23,7 @@ import org.apache.fineract.commands.annotation.CommandType;
 import org.apache.fineract.commands.handler.NewCommandSourceHandler;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
 import org.apache.fineract.infrastructure.core.data.CommandProcessingResult;
+import org.apache.fineract.portfolio.loanaccount.service.LoanPrepaymentPenalty;
 import org.apache.fineract.portfolio.loanaccount.service.LoanWritePlatformService;
 import org.springframework.stereotype.Service;
 
@@ -32,9 +33,12 @@ import org.springframework.stereotype.Service;
 public class ForeClosureCommandHandler implements NewCommandSourceHandler {
 
     private final LoanWritePlatformService writePlatformService;
+    private final LoanPrepaymentPenalty prepaymentPenalty;
 
     @Override
     public CommandProcessingResult processCommand(final JsonCommand command) {
+        // Same transaction as the foreclosure: a refused foreclosure leaves no penalty behind.
+        prepaymentPenalty.chargeBeforeForeclosure(command.getLoanId(), command);
         return writePlatformService.forecloseLoan(command.getLoanId(), command);
     }
 

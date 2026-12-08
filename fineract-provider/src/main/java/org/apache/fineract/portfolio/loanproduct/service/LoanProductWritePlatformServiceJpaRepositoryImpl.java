@@ -97,6 +97,7 @@ public class LoanProductWritePlatformServiceJpaRepositoryImpl implements LoanPro
     private final CreditAllocationsJsonParser creditAllocationsJsonParser;
     private final LoanProductAssembler loanProductAssembler;
     private final LoanProductUpdateUtil loanProductUpdateUtil;
+    private final LoanProductPrepaymentPenalty prepaymentPenalty;
     private final LoanProductPaymentAllocationRuleMerger loanProductPaymentAllocationRuleMerger = new LoanProductPaymentAllocationRuleMerger();
     private final LoanProductCreditAllocationRuleMerger loanProductCreditAllocationRuleMerger = new LoanProductCreditAllocationRuleMerger();
 
@@ -138,6 +139,7 @@ public class LoanProductWritePlatformServiceJpaRepositoryImpl implements LoanPro
                 loanProduct
                         .setDelinquencyBucket(findDelinquencyBucketIdIfProvided(command.longValueOfParameterNamed("delinquencyBucketId")));
             }
+            this.prepaymentPenalty.apply(loanProduct, command);
 
             this.loanProductRepository.saveAndFlush(loanProduct);
 
@@ -297,6 +299,8 @@ public class LoanProductWritePlatformServiceJpaRepositoryImpl implements LoanPro
                 product.getLoanProductRelatedDetail().setChargeOffBehaviour(
                         command.enumValueOfParameterNamed(LoanProductConstants.CHARGE_OFF_BEHAVIOUR, LoanChargeOffBehaviour.class));
             }
+
+            changes.putAll(this.prepaymentPenalty.apply(product, command));
 
             if (!changes.isEmpty()) {
                 product.validateLoanProductPreSave();
