@@ -2090,14 +2090,18 @@ public class LoanReadPlatformServiceImpl implements LoanReadPlatformService, Loa
         final BigDecimal outstandingLoanBalance = loanRepaymentScheduleInstallment.getPrincipalOutstanding(currency).getAmount();
         final Boolean isManuallyReversed = false;
 
-        final Money outStandingAmount = loanRepaymentScheduleInstallment.getTotalOutstanding(currency);
+        // The product's prepayment penalty, which the foreclosure adds before it collects (BR comparison row 202).
+        final Money prepaymentPenalty = LoanPrepaymentPenalty.forForeclosure(loan,
+                loanRepaymentScheduleInstallment.getPrincipalOutstanding(currency), transactionDate);
+        final Money outStandingAmount = loanRepaymentScheduleInstallment.getTotalOutstanding(currency).plus(prepaymentPenalty);
 
         return LoanTransactionData.builder().type(transactionType).currency(currencyData).date(earliestUnpaidInstallmentDate)
                 .amount(outStandingAmount.getAmount()).netDisbursalAmount(loan.getNetDisbursalAmount())
                 .principalPortion(loanRepaymentScheduleInstallment.getPrincipalOutstanding(currency).getAmount())
                 .interestPortion(loanRepaymentScheduleInstallment.getInterestOutstanding(currency).getAmount())
                 .feeChargesPortion(loanRepaymentScheduleInstallment.getFeeChargesOutstanding(currency).getAmount())
-                .penaltyChargesPortion(loanRepaymentScheduleInstallment.getPenaltyChargesOutstanding(currency).getAmount())
+                .penaltyChargesPortion(
+                        loanRepaymentScheduleInstallment.getPenaltyChargesOutstanding(currency).plus(prepaymentPenalty).getAmount())
                 .unrecognizedIncomePortion(unrecognizedIncomePortion).paymentTypeOptions(paymentTypeOptions).externalId(ExternalId.empty())
                 .outstandingLoanBalance(outstandingLoanBalance).manuallyReversed(isManuallyReversed).loanId(loanId)
                 .externalLoanId(loan.getExternalId()).build();

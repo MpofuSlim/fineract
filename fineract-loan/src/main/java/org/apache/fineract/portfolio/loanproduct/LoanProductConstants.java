@@ -185,4 +185,9 @@ public interface LoanProductConstants {
     String BUY_DOWN_FEE_STRATEGY_PARAM_NAME = "buyDownFeeStrategy";
     String BUY_DOWN_FEE_INCOME_TYPE_PARAM_NAME = "buyDownFeeIncomeType";
     String MERCHANT_BUY_DOWN_FEE_PARAM_NAME = "merchantBuyDownFee";
+
+    // Prepayment penalty (BR comparison row 202): a penalty charged when a loan is foreclosed before its maturity date
+    public static final String PREPAYMENT_PENALTY_CHARGE_ID = "prepaymentPenaltyChargeId";
+    public static final String PREPAYMENT_PENALTY_PERCENTAGE = "prepaymentPenaltyPercentage";
+    public static final String PREPAYMENT_PENALTY_WITHIN_DAYS = "prepaymentPenaltyWithinDays";
 }
