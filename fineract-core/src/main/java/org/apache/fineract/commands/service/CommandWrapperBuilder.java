@@ -3681,6 +3681,15 @@ public class CommandWrapperBuilder {
         return this;
     }
 
+    public CommandWrapperBuilder reactivateSavingsAccount(final Long accountId) {
+        this.actionName = ACTION_REACTIVATE;
+        this.entityName = ENTITY_SAVINGSACCOUNT;
+        this.savingsId = accountId;
+        this.entityId = null;
+        this.href = "/savingsaccounts/" + accountId + "?command=reactivate";
+        return this;
+    }
+
     public CommandWrapperBuilder createAdHoc() {
         this.actionName = ACTION_CREATE;
         this.entityName = ENTITY_ADHOC;

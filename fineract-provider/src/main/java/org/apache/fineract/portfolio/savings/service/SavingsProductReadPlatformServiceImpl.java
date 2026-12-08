@@ -124,6 +124,9 @@ public class SavingsProductReadPlatformServiceImpl implements SavingsProductRead
             sqlBuilder.append("sp.is_lien_allowed as lienAllowed, ");
             sqlBuilder.append("sp.min_balance_for_interest_calculation as minBalanceForInterestCalculation,");
             sqlBuilder.append("sp.max_balance_for_interest_calculation as maxBalanceForInterestCalculation, ");
+            sqlBuilder.append("sp.reactivation_min_transactions as reactivationMinTransactions, ");
+            sqlBuilder.append("sp.reactivation_window_days as reactivationWindowDays, ");
+            sqlBuilder.append("sp.reactivation_requires_approval as reactivationRequiresApproval, ");
             sqlBuilder.append("sp.accounting_type as accountingType, ");
             sqlBuilder.append("sp.withhold_tax as withHoldTax,");
             sqlBuilder.append("tg.id as taxGroupId, tg.name as taxGroupName, ");
@@ -222,6 +225,9 @@ public class SavingsProductReadPlatformServiceImpl implements SavingsProductRead
                     nominalAnnualInterestRateOverdraft, minOverdraftForInterestCalculation, withHoldTax, taxGroupData,
                     isDormancyTrackingActive, daysToInactive, daysToDormancy, daysToEscheat);
             product.setMaxBalanceForInterestCalculation(rs.getBigDecimal("maxBalanceForInterestCalculation"));
+            product.setReactivationMinTransactions(JdbcSupport.getInteger(rs, "reactivationMinTransactions"));
+            product.setReactivationWindowDays(JdbcSupport.getInteger(rs, "reactivationWindowDays"));
+            product.setReactivationRequiresApproval(rs.getBoolean("reactivationRequiresApproval"));
             return product;
         }
     }

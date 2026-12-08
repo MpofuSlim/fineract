@@ -49,6 +49,9 @@ import static org.apache.fineract.portfolio.savings.SavingsApiConstants.namePara
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.nominalAnnualInterestRateOverdraftParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.nominalAnnualInterestRateParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.overdraftLimitParamName;
+import static org.apache.fineract.portfolio.savings.SavingsApiConstants.reactivationMinTransactionsParamName;
+import static org.apache.fineract.portfolio.savings.SavingsApiConstants.reactivationRequiresApprovalParamName;
+import static org.apache.fineract.portfolio.savings.SavingsApiConstants.reactivationWindowDaysParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.shortNameParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.taxGroupIdParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.withHoldTaxParamName;
@@ -216,6 +219,20 @@ public class SavingsProduct extends AbstractPersistableCustom<Long> {
 
     @Column(name = "days_to_escheat")
     private Long daysToEscheat;
+
+    /**
+     * How an inactive or dormant account is reactivated (BR comparison row 76): this many deposits or withdrawals
+     * within reactivationWindowDays, counting the one that reactivates it. Null, with the window, for the first one.
+     */
+    @Column(name = "reactivation_min_transactions")
+    private Integer reactivationMinTransactions;
+
+    @Column(name = "reactivation_window_days")
+    private Integer reactivationWindowDays;
+
+    /** Whether only the reactivate command reactivates an account: no transaction does. */
+    @Column(name = "reactivation_requires_approval", nullable = false)
+    private boolean reactivationRequiresApproval;
 
     public static SavingsProduct createNew(final String name, final String shortName, final String description,
             final MonetaryCurrency currency, final BigDecimal interestRate,
@@ -628,14 +645,32 @@ public class SavingsProduct extends AbstractPersistableCustom<Long> {
             this.daysToEscheat = newValue;
         }
 
+        if (command.isChangeInIntegerSansLocaleParameterNamed(reactivationMinTransactionsParamName, this.reactivationMinTransactions)) {
+            final Integer newValue = command.integerValueSansLocaleOfParameterNamed(reactivationMinTransactionsParamName);
+            actualChanges.put(reactivationMinTransactionsParamName, newValue);
+            this.reactivationMinTransactions = newValue;
+        }
+        if (command.isChangeInIntegerSansLocaleParameterNamed(reactivationWindowDaysParamName, this.reactivationWindowDays)) {
+            final Integer newValue = command.integerValueSansLocaleOfParameterNamed(reactivationWindowDaysParamName);
+            actualChanges.put(reactivationWindowDaysParamName, newValue);
+            this.reactivationWindowDays = newValue;
+        }
+        if (command.isChangeInBooleanParameterNamed(reactivationRequiresApprovalParamName, this.reactivationRequiresApproval)) {
+            final boolean newValue = command.booleanPrimitiveValueOfParameterNamed(reactivationRequiresApprovalParamName);
+            actualChanges.put(reactivationRequiresApprovalParamName, newValue);
+            this.reactivationRequiresApproval = newValue;
+        }
+
         if (this.isDormancyTrackingActive == null || !this.isDormancyTrackingActive) {
             this.daysToInactive = null;
             this.daysToDormancy = null;
             this.daysToEscheat = null;
+            clearReactivationRules();
         }
 
         validateLockinDetails();
         validateInterestBalanceRange();
+        validateReactivationRules();
         esnureOverdraftLimitsSetForOverdraftAccounts();
 
         return actualChanges;
@@ -652,6 +687,56 @@ public class SavingsProduct extends AbstractPersistableCustom<Long> {
                 ? null
                 : maxBalanceForInterestCalculation;
         validateInterestBalanceRange();
+    }
+
+    /**
+     * Sets how an inactive or dormant account is reactivated. A product without dormancy tracking has no rules.
+     */
+    public void updateReactivationRules(final Integer minTransactions, final Integer windowDays, final Boolean requiresApproval) {
+        this.reactivationMinTransactions = minTransactions;
+        this.reactivationWindowDays = windowDays;
+        this.reactivationRequiresApproval = Boolean.TRUE.equals(requiresApproval);
+        if (this.isDormancyTrackingActive == null || !this.isDormancyTrackingActive) {
+            clearReactivationRules();
+        }
+        validateReactivationRules();
+    }
+
+    private void clearReactivationRules() {
+        this.reactivationMinTransactions = null;
+        this.reactivationWindowDays = null;
+        this.reactivationRequiresApproval = false;
+    }
+
+    /** A number of transactions needs the days they fall within, and the other way round. */
+    private void validateReactivationRules() {
+        final List<ApiParameterError> dataValidationErrors = new ArrayList<>();
+        final DataValidatorBuilder baseDataValidator = new DataValidatorBuilder(dataValidationErrors)
+                .resource(SAVINGS_PRODUCT_RESOURCE_NAME);
+        if (this.reactivationMinTransactions != null && this.reactivationWindowDays == null) {
+            baseDataValidator.reset().parameter(reactivationWindowDaysParamName).value(null).notNull();
+        } else if (this.reactivationMinTransactions == null && this.reactivationWindowDays != null) {
+            baseDataValidator.reset().parameter(reactivationMinTransactionsParamName).value(null).notNull();
+        }
+        baseDataValidator.reset().parameter(reactivationMinTransactionsParamName).value(this.reactivationMinTransactions).ignoreIfNull()
+                .integerGreaterThanZero();
+        baseDataValidator.reset().parameter(reactivationWindowDaysParamName).value(this.reactivationWindowDays).ignoreIfNull()
+                .inMinMaxRange(1, 3650);
+        if (!dataValidationErrors.isEmpty()) {
+            throw new PlatformApiDataValidationException(dataValidationErrors);
+        }
+    }
+
+    public Integer getReactivationMinTransactions() {
+        return this.reactivationMinTransactions;
+    }
+
+    public Integer getReactivationWindowDays() {
+        return this.reactivationWindowDays;
+    }
+
+    public boolean isReactivationRequiresApproval() {
+        return this.reactivationRequiresApproval;
     }
 
     /** A balance that earns interest lies between the minimum and the maximum, so the maximum is above the minimum. */

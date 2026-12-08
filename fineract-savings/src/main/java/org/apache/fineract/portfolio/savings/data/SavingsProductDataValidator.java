@@ -46,6 +46,9 @@ import static org.apache.fineract.portfolio.savings.SavingsApiConstants.namePara
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.nominalAnnualInterestRateOverdraftParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.nominalAnnualInterestRateParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.overdraftLimitParamName;
+import static org.apache.fineract.portfolio.savings.SavingsApiConstants.reactivationMinTransactionsParamName;
+import static org.apache.fineract.portfolio.savings.SavingsApiConstants.reactivationRequiresApprovalParamName;
+import static org.apache.fineract.portfolio.savings.SavingsApiConstants.reactivationWindowDaysParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.shortNameParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.taxGroupIdParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.withHoldTaxParamName;
@@ -111,7 +114,8 @@ public class SavingsProductDataValidator {
             minOverdraftForInterestCalculationParamName, SavingsApiConstants.minRequiredBalanceParamName,
             SavingsApiConstants.enforceMinRequiredBalanceParamName, SavingsApiConstants.maxAllowedLienLimitParamName,
             SavingsApiConstants.lienAllowedParamName, minBalanceForInterestCalculationParamName, withHoldTaxParamName, taxGroupIdParamName,
-            maxBalanceForInterestCalculationParamName));
+            maxBalanceForInterestCalculationParamName, reactivationMinTransactionsParamName, reactivationWindowDaysParamName,
+            reactivationRequiresApprovalParamName));
 
     public void validateForCreate(final String json) {
 
@@ -273,6 +277,7 @@ public class SavingsProductDataValidator {
                     .ignoreIfNull().zeroOrPositiveAmount();
         }
         validateMaxBalanceForInterestCalculation(baseDataValidator, element);
+        validateReactivationRules(baseDataValidator, element);
         validateTaxWithHoldingParams(baseDataValidator, element, true);
         validateLienParams(baseDataValidator, element);
         throwExceptionIfValidationWarningsExist(dataValidationErrors);
@@ -442,6 +447,7 @@ public class SavingsProductDataValidator {
                     .ignoreIfNull().zeroOrPositiveAmount();
         }
         validateMaxBalanceForInterestCalculation(baseDataValidator, element);
+        validateReactivationRules(baseDataValidator, element);
 
         validateTaxWithHoldingParams(baseDataValidator, element, false);
         validateLienParams(baseDataValidator, element);
@@ -464,6 +470,29 @@ public class SavingsProductDataValidator {
                     .extractBigDecimalWithLocaleNamed(maxBalanceForInterestCalculationParamName, element);
             baseDataValidator.reset().parameter(maxBalanceForInterestCalculationParamName).value(maxBalanceForInterestCalculation)
                     .ignoreIfNull().zeroOrPositiveAmount();
+        }
+    }
+
+    /**
+     * How an inactive or dormant account is reactivated (row 76): a number of deposits or withdrawals above zero,
+     * within 1 to 3650 days, and whether only the reactivate command does it. That the two numbers come together is
+     * checked on the product, against the values it will have.
+     */
+    private void validateReactivationRules(final DataValidatorBuilder baseDataValidator, final JsonElement element) {
+        if (this.fromApiJsonHelper.parameterExists(reactivationMinTransactionsParamName, element)) {
+            final Integer minTransactions = this.fromApiJsonHelper.extractIntegerSansLocaleNamed(reactivationMinTransactionsParamName,
+                    element);
+            baseDataValidator.reset().parameter(reactivationMinTransactionsParamName).value(minTransactions).ignoreIfNull()
+                    .integerGreaterThanZero();
+        }
+        if (this.fromApiJsonHelper.parameterExists(reactivationWindowDaysParamName, element)) {
+            final Integer windowDays = this.fromApiJsonHelper.extractIntegerSansLocaleNamed(reactivationWindowDaysParamName, element);
+            baseDataValidator.reset().parameter(reactivationWindowDaysParamName).value(windowDays).ignoreIfNull().inMinMaxRange(1, 3650);
+        }
+        if (this.fromApiJsonHelper.parameterExists(reactivationRequiresApprovalParamName, element)) {
+            final Boolean requiresApproval = this.fromApiJsonHelper.extractBooleanNamed(reactivationRequiresApprovalParamName, element);
+            baseDataValidator.reset().parameter(reactivationRequiresApprovalParamName).value(requiresApproval).ignoreIfNull()
+                    .validateForBooleanValue();
         }
     }
 

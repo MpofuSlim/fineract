@@ -31,7 +31,9 @@ import static org.apache.fineract.portfolio.savings.SavingsApiConstants.withdraw
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.reflect.TypeToken;
 import io.github.resilience4j.retry.annotation.Retry;
+import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.LocalDate;
@@ -63,6 +65,7 @@ import org.apache.fineract.infrastructure.core.exception.GeneralPlatformDomainRu
 import org.apache.fineract.infrastructure.core.exception.PlatformApiDataValidationException;
 import org.apache.fineract.infrastructure.core.exception.PlatformDataIntegrityException;
 import org.apache.fineract.infrastructure.core.exception.PlatformServiceUnavailableException;
+import org.apache.fineract.infrastructure.core.serialization.FromJsonHelper;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
 import org.apache.fineract.infrastructure.core.service.ExternalIdFactory;
 import org.apache.fineract.infrastructure.core.service.MathUtil;
@@ -115,6 +118,7 @@ import org.apache.fineract.portfolio.savings.domain.SavingsAccount;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountAssembler;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountCharge;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountChargeRepositoryWrapper;
+import org.apache.fineract.portfolio.savings.domain.SavingsAccountReactivationRule;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountRepositoryWrapper;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountStatusType;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountTransaction;
@@ -123,6 +127,7 @@ import org.apache.fineract.portfolio.savings.exception.PostInterestAsOnDateExcep
 import org.apache.fineract.portfolio.savings.exception.PostInterestAsOnDateException.PostInterestAsOnExceptionType;
 import org.apache.fineract.portfolio.savings.exception.PostInterestClosingDateException;
 import org.apache.fineract.portfolio.savings.exception.SavingsAccountClosingNotAllowedException;
+import org.apache.fineract.portfolio.savings.exception.SavingsAccountReactivationException;
 import org.apache.fineract.portfolio.savings.exception.SavingsAccountTransactionNotFoundException;
 import org.apache.fineract.portfolio.savings.exception.SavingsOfficerAssignmentException;
 import org.apache.fineract.portfolio.savings.exception.SavingsOfficerUnassignmentException;
@@ -168,6 +173,8 @@ public class SavingsAccountWritePlatformServiceJpaRepositoryImpl implements Savi
     private final SavingsAccountInterestPostingService savingsAccountInterestPostingService;
     private final ExternalIdFactory externalIdFactory;
     private final ErrorHandler errorHandler;
+    private final SavingsAccountReactivationRule reactivationRule;
+    private final FromJsonHelper fromJsonHelper;
 
     @Transactional
     @Override
@@ -1834,6 +1841,57 @@ public class SavingsAccountWritePlatformServiceJpaRepositoryImpl implements Savi
                 .withSavingsId(savingsId) //
                 .with(changes) //
                 .build();
+    }
+
+    @Transactional
+    @Override
+    public CommandProcessingResult reactivateAccount(final Long savingsId, final JsonCommand command) {
+        final AppUser user = this.context.authenticatedUser();
+        final String note = validateReactivation(command.json());
+
+        final SavingsAccount account = this.savingAccountAssembler.assembleFrom(savingsId, false);
+        checkClientOrGroupActive(account);
+        final LocalDate today = DateUtils.getBusinessLocalDate();
+        if (!account.isInactiveOrDormant()) {
+            throw SavingsAccountReactivationException.notDormant(savingsId, account.subStatusName());
+        }
+        this.reactivationRule.checkCanReactivate(account, today);
+
+        final Map<String, Object> changes = account.reactivate(today, user);
+        this.savingAccountRepositoryWrapper.saveAndFlush(account);
+        if (note != null) {
+            // on the account, where the console shows its notes, beside who reactivated it and when
+            this.noteRepository.save(Note.savingNote(account, note));
+            changes.put("note", note);
+        }
+        return new CommandProcessingResultBuilder() //
+                .withCommandId(command.commandId()) //
+                .withEntityId(savingsId) //
+                .withOfficeId(account.officeId()) //
+                .withClientId(account.clientId()) //
+                .withGroupId(account.groupId()) //
+                .withSavingsId(savingsId) //
+                .with(changes) //
+                .build();
+    }
+
+    /**
+     * A reactivation takes an optional note of at most 500 characters, and nothing else.
+     *
+     * @return the note, trimmed, or null
+     */
+    private String validateReactivation(final String json) {
+        final String body = StringUtils.isBlank(json) ? "{}" : json;
+        final Type typeOfMap = new TypeToken<Map<String, Object>>() {}.getType();
+        this.fromJsonHelper.checkForUnsupportedParameters(typeOfMap, body, Set.of("note", "locale"));
+        final String note = StringUtils.trimToNull(this.fromJsonHelper.extractStringNamed("note", this.fromJsonHelper.parse(body)));
+        final List<ApiParameterError> errors = new ArrayList<>();
+        new DataValidatorBuilder(errors).resource("savingsaccount.reactivate").parameter("note").value(note).ignoreIfNull()
+                .notExceedingLengthOf(500);
+        if (!errors.isEmpty()) {
+            throw new PlatformApiDataValidationException(errors);
+        }
+        return note;
     }
 
     @Override
