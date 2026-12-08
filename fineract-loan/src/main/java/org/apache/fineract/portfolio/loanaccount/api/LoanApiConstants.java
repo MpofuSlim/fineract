@@ -55,6 +55,8 @@ public interface LoanApiConstants {
 
     String transactionProcessingStrategyCodeParameterName = "transactionProcessingStrategyCode";
     String loanPurposeIdParameterName = "loanPurposeId";
+    /** The loan code a loan application names (row 175): an id of /loanproducts/{productId}/codes. Optional. */
+    String loanProductCodeIdParameterName = "loanProductCodeId";
     String loanOfficerIdParameterName = "loanOfficerId";
     String fundIdParameterName = "fundId";
     String externalIdParameterName = "externalId";
