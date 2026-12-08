@@ -77,6 +77,10 @@ public final class SavingsProductData implements Serializable {
     private final BigDecimal maxAllowedLienLimit;
     private final boolean lienAllowed;
     private final BigDecimal minBalanceForInterestCalculation;
+    /** The most of an account's balance that earns interest on any day; null for no limit. */
+    @Getter
+    @Setter
+    private BigDecimal maxBalanceForInterestCalculation;
     private final BigDecimal nominalAnnualInterestRateOverdraft;
     private final BigDecimal minOverdraftForInterestCalculation;
     private final boolean withHoldTax;

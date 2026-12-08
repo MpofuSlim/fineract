@@ -32,6 +32,11 @@ public class EndOfDayBalance {
     private final Money openingBalance;
     private final Money endOfDayBalance;
     private final int numberOfDays;
+    /**
+     * The most of a positive balance that earns interest on any day; null for no limit. It changes only what interest
+     * is worked out on: the balance itself, and the opening and closing balances, stay what they are.
+     */
+    private final BigDecimal interestBalanceCap;
 
     public static EndOfDayBalance from(final LocalDate date, final Money openingBalance, final Money endOfDayBalance,
             final int numberOfDays) {
@@ -39,10 +44,40 @@ public class EndOfDayBalance {
     }
 
     public EndOfDayBalance(final LocalDate date, final Money openingBalance, final Money endOfDayBalance, final int numberOfDays) {
+        this(date, openingBalance, endOfDayBalance, numberOfDays, null);
+    }
+
+    private EndOfDayBalance(final LocalDate date, final Money openingBalance, final Money endOfDayBalance, final int numberOfDays,
+            final BigDecimal interestBalanceCap) {
         this.date = date;
         this.openingBalance = openingBalance;
         this.endOfDayBalance = endOfDayBalance;
         this.numberOfDays = numberOfDays;
+        this.interestBalanceCap = interestBalanceCap;
+    }
+
+    /**
+     * @param cap
+     *            the most of a positive balance that earns interest on any day; null for no limit
+     * @return the same balance, earning interest on no more than the cap
+     */
+    public EndOfDayBalance withInterestBalanceCap(final BigDecimal cap) {
+        return new EndOfDayBalance(this.date, this.openingBalance, this.endOfDayBalance, this.numberOfDays, cap);
+    }
+
+    public BigDecimal getInterestBalanceCap() {
+        return this.interestBalanceCap;
+    }
+
+    /**
+     * What earns interest out of a balance: all of it, or no more than the cap when the balance is above it. A balance
+     * below zero (an overdraft) is never capped.
+     */
+    BigDecimal earning(final BigDecimal balance) {
+        if (this.interestBalanceCap == null || balance.compareTo(this.interestBalanceCap) <= 0) {
+            return balance;
+        }
+        return this.interestBalanceCap;
     }
 
     public LocalDate date() {
@@ -55,8 +90,18 @@ public class EndOfDayBalance {
 
     public BigDecimal cumulativeBalance(final BigDecimal interestToCompound) {
         final BigDecimal daysAsBigDecimal = BigDecimal.valueOf(this.numberOfDays);
-        final BigDecimal realBalanceForInterestCalculation = this.endOfDayBalance.getAmount().add(interestToCompound);
+        // each day counts no more than the cap towards the average daily balance
+        final BigDecimal realBalanceForInterestCalculation = earning(this.endOfDayBalance.getAmount().add(interestToCompound));
         return realBalanceForInterestCalculation.multiply(daysAsBigDecimal, MathContext.DECIMAL64).setScale(9,
+                MoneyHelper.getRoundingMode());
+    }
+
+    /**
+     * The whole balance over its days, cap or not: what the minimum balance for interest is checked against.
+     */
+    public BigDecimal uncappedCumulativeBalance(final BigDecimal interestToCompound) {
+        final BigDecimal daysAsBigDecimal = BigDecimal.valueOf(this.numberOfDays);
+        return this.endOfDayBalance.getAmount().add(interestToCompound).multiply(daysAsBigDecimal, MathContext.DECIMAL64).setScale(9,
                 MoneyHelper.getRoundingMode());
     }
 
@@ -67,12 +112,13 @@ public class EndOfDayBalance {
         BigDecimal interest = BigDecimal.ZERO.setScale(9, MoneyHelper.getRoundingMode());
         final BigDecimal realBalanceForInterestCalculation = this.endOfDayBalance.getAmount().add(interestToCompound);
         if (realBalanceForInterestCalculation.compareTo(BigDecimal.ZERO) >= 0) {
+            // the minimum is met by the whole balance; interest is paid on no more than the cap
             if (realBalanceForInterestCalculation.compareTo(minBalanceForInterestCalculation) >= 0) {
                 final BigDecimal multiplicand = BigDecimal.ONE.divide(BigDecimal.valueOf(daysInYear), MathContext.DECIMAL64);
                 final BigDecimal dailyInterestRate = interestRateAsFraction.multiply(multiplicand, MathContext.DECIMAL64);
                 final BigDecimal periodicInterestRate = dailyInterestRate.multiply(BigDecimal.valueOf(this.numberOfDays),
                         MathContext.DECIMAL64);
-                interest = realBalanceForInterestCalculation.multiply(periodicInterestRate, MathContext.DECIMAL64).setScale(9,
+                interest = earning(realBalanceForInterestCalculation).multiply(periodicInterestRate, MathContext.DECIMAL64).setScale(9,
                         MoneyHelper.getRoundingMode());
             }
         } else {
@@ -110,8 +156,11 @@ public class EndOfDayBalance {
 
                 final double interestRateForCompoundingPeriodPowered = Math.pow(interestRateForCompoundingPeriodPlusOne.doubleValue(),
                         Integer.valueOf(this.numberOfDays).doubleValue());
-                futureValue = presentValue.multiply(BigDecimal.valueOf(interestRateForCompoundingPeriodPowered), MathContext.DECIMAL64)
-                        .setScale(9, MoneyHelper.getRoundingMode());
+                // only what is within the cap grows: the rest of the balance is carried as it is
+                final BigDecimal principal = earning(presentValue);
+                futureValue = presentValue.subtract(principal)
+                        .add(principal.multiply(BigDecimal.valueOf(interestRateForCompoundingPeriodPowered), MathContext.DECIMAL64)
+                                .setScale(9, MoneyHelper.getRoundingMode()));
             }
         } else {
             if (presentValue.compareTo(minOverdraftForInterestCalculation.negate()) < 0) {
@@ -163,7 +212,7 @@ public class EndOfDayBalance {
             daysOfBalance = balancePeriodInterval.daysInPeriodInclusiveOfEndDate();
         }
 
-        return new EndOfDayBalance(balanceStartDate, startingBalance, this.endOfDayBalance, daysOfBalance);
+        return new EndOfDayBalance(balanceStartDate, startingBalance, this.endOfDayBalance, daysOfBalance, this.interestBalanceCap);
     }
 
     public boolean contains(final LocalDateInterval compoundingPeriodInterval) {

@@ -144,8 +144,8 @@ public class SavingsAccrualWritePlatformServiceImpl implements SavingsAccrualWri
             final PostingPeriod postingPeriod = PostingPeriod.createFrom(periodInterval, periodStartingBalance,
                     savingsAccountTransactionDetailsForPostingPeriodList, currency, compoundingPeriodType, interestCalculationType,
                     interestRateAsFraction, daysInYearType.getValue(), tillDate, interestPostTransactions, isInterestTransfer,
-                    minBalanceForInterestCalculation, isSavingsInterestPostingAtCurrentPeriodEnd, isUserPosting,
-                    financialYearBeginningMonth);
+                    minBalanceForInterestCalculation, isSavingsInterestPostingAtCurrentPeriodEnd, BigDecimal.ZERO, Money.zero(currency),
+                    isUserPosting, financialYearBeginningMonth, savingsAccount.getMaxBalanceForInterestCalculation());
 
             postingPeriod.setOverdraftInterestRateAsFraction(
                     savingsAccount.getNominalAnnualInterestRateOverdraft().divide(BigDecimal.valueOf(100), mc));

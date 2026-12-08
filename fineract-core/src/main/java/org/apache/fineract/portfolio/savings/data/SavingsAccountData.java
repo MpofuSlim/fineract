@@ -86,6 +86,8 @@ public final class SavingsAccountData implements Serializable {
     private final BigDecimal maxAllowedLienLimit;
     private final boolean lienAllowed;
     private final BigDecimal minBalanceForInterestCalculation;
+    /** The most of the balance that earns interest on any day; null for no limit. */
+    private BigDecimal maxBalanceForInterestCalculation;
     private final BigDecimal onHoldFunds;
     private final boolean withHoldTax;
     private final TaxGroupData taxGroup;

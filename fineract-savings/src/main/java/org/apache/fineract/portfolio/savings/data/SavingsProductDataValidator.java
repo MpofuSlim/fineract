@@ -38,6 +38,7 @@ import static org.apache.fineract.portfolio.savings.SavingsApiConstants.lienAllo
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.lockinPeriodFrequencyParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.lockinPeriodFrequencyTypeParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.maxAllowedLienLimitParamName;
+import static org.apache.fineract.portfolio.savings.SavingsApiConstants.maxBalanceForInterestCalculationParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.minBalanceForInterestCalculationParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.minOverdraftForInterestCalculationParamName;
 import static org.apache.fineract.portfolio.savings.SavingsApiConstants.minRequiredOpeningBalanceParamName;
@@ -109,8 +110,8 @@ public class SavingsProductDataValidator {
             allowOverdraftParamName, overdraftLimitParamName, nominalAnnualInterestRateOverdraftParamName,
             minOverdraftForInterestCalculationParamName, SavingsApiConstants.minRequiredBalanceParamName,
             SavingsApiConstants.enforceMinRequiredBalanceParamName, SavingsApiConstants.maxAllowedLienLimitParamName,
-            SavingsApiConstants.lienAllowedParamName, minBalanceForInterestCalculationParamName, withHoldTaxParamName,
-            taxGroupIdParamName));
+            SavingsApiConstants.lienAllowedParamName, minBalanceForInterestCalculationParamName, withHoldTaxParamName, taxGroupIdParamName,
+            maxBalanceForInterestCalculationParamName));
 
     public void validateForCreate(final String json) {
 
@@ -271,6 +272,7 @@ public class SavingsProductDataValidator {
             baseDataValidator.reset().parameter(minBalanceForInterestCalculationParamName).value(minBalanceForInterestCalculation)
                     .ignoreIfNull().zeroOrPositiveAmount();
         }
+        validateMaxBalanceForInterestCalculation(baseDataValidator, element);
         validateTaxWithHoldingParams(baseDataValidator, element, true);
         validateLienParams(baseDataValidator, element);
         throwExceptionIfValidationWarningsExist(dataValidationErrors);
@@ -439,6 +441,7 @@ public class SavingsProductDataValidator {
             baseDataValidator.reset().parameter(minBalanceForInterestCalculationParamName).value(minBalanceForInterestCalculation)
                     .ignoreIfNull().zeroOrPositiveAmount();
         }
+        validateMaxBalanceForInterestCalculation(baseDataValidator, element);
 
         validateTaxWithHoldingParams(baseDataValidator, element, false);
         validateLienParams(baseDataValidator, element);
@@ -448,6 +451,19 @@ public class SavingsProductDataValidator {
     private void throwExceptionIfValidationWarningsExist(final List<ApiParameterError> dataValidationErrors) {
         if (!dataValidationErrors.isEmpty()) {
             throw new PlatformApiDataValidationException(dataValidationErrors);
+        }
+    }
+
+    /**
+     * The most of a balance that earns interest: above zero when given (zero or null removes it). That it is above the
+     * minimum is checked on the product, against the minimum it will have.
+     */
+    private void validateMaxBalanceForInterestCalculation(final DataValidatorBuilder baseDataValidator, final JsonElement element) {
+        if (this.fromApiJsonHelper.parameterExists(maxBalanceForInterestCalculationParamName, element)) {
+            final BigDecimal maxBalanceForInterestCalculation = this.fromApiJsonHelper
+                    .extractBigDecimalWithLocaleNamed(maxBalanceForInterestCalculationParamName, element);
+            baseDataValidator.reset().parameter(maxBalanceForInterestCalculationParamName).value(maxBalanceForInterestCalculation)
+                    .ignoreIfNull().zeroOrPositiveAmount();
         }
     }
 
