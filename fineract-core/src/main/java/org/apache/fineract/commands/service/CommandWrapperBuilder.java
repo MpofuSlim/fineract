@@ -16,6 +16,24 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+/**
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
 package org.apache.fineract.commands.service;
 
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_ACCEPTTRANSFER;
@@ -4518,6 +4536,78 @@ public class CommandWrapperBuilder {
         this.entityName = "CLIENTEXPOSURELIMIT";
         this.entityId = limitId;
         this.href = "/clientexposurelimits/" + limitId;
+        return this;
+    }
+
+    /** Permission CREATE_EXCHANGERATE. */
+    public CommandWrapperBuilder createExchangeRate() {
+        this.actionName = "CREATE";
+        this.entityName = "EXCHANGERATE";
+        this.entityId = null;
+        this.href = "/exchangerates";
+        return this;
+    }
+
+    /** Permission CREATE_ACCOUNTINGRATE. */
+    public CommandWrapperBuilder createAccountingRate() {
+        this.actionName = "CREATE";
+        this.entityName = "ACCOUNTINGRATE";
+        this.entityId = null;
+        this.href = "/accountingrates";
+        return this;
+    }
+
+    /** Permission UPDATE_GLACCOUNTCURRENCY. */
+    public CommandWrapperBuilder updateGlAccountCurrency(final Long glAccountId) {
+        this.actionName = "UPDATE";
+        this.entityName = "GLACCOUNTCURRENCY";
+        this.entityId = glAccountId;
+        this.href = "/glaccounts/" + glAccountId + "/currency";
+        return this;
+    }
+
+    /** Permission UPDATE_FXPOSITION. */
+    public CommandWrapperBuilder updateFxPositionAccount(final String currencyCode) {
+        this.actionName = "UPDATE";
+        this.entityName = "FXPOSITION";
+        this.entityId = null;
+        this.href = "/fxpositionaccounts/" + currencyCode;
+        return this;
+    }
+
+    /** Permission DELETE_FXPOSITION. */
+    public CommandWrapperBuilder deleteFxPositionAccount(final String currencyCode) {
+        this.actionName = "DELETE";
+        this.entityName = "FXPOSITION";
+        this.entityId = null;
+        this.href = "/fxpositionaccounts/" + currencyCode;
+        return this;
+    }
+
+    /** Permission CREATE_FXCONVERSION. */
+    public CommandWrapperBuilder createFxConversion() {
+        this.actionName = "CREATE";
+        this.entityName = "FXCONVERSION";
+        this.entityId = null;
+        this.href = "/fxconversions";
+        return this;
+    }
+
+    /** Permission CREATE_REVALUATION. */
+    public CommandWrapperBuilder createRevaluation() {
+        this.actionName = "CREATE";
+        this.entityName = "REVALUATION";
+        this.entityId = null;
+        this.href = "/revaluations";
+        return this;
+    }
+
+    /** Permission REVERSE_REVALUATION. */
+    public CommandWrapperBuilder reverseRevaluation(final Long runId) {
+        this.actionName = "REVERSE";
+        this.entityName = "REVALUATION";
+        this.entityId = runId;
+        this.href = "/revaluations/" + runId + "?command=reverse";
         return this;
     }
 }

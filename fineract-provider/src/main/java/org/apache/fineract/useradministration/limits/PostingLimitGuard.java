@@ -16,6 +16,24 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+/**
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
 package org.apache.fineract.useradministration.limits;
 
 import com.google.gson.JsonArray;
@@ -27,6 +45,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.fineract.commands.domain.CommandSource;
 import org.apache.fineract.commands.service.CommandPostingGuard;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
+import org.apache.fineract.infrastructure.core.data.CommandProcessingResult;
 import org.apache.fineract.useradministration.domain.AppUser;
 import org.springframework.stereotype.Component;
 
@@ -47,13 +66,15 @@ public class PostingLimitGuard implements CommandPostingGuard {
     private final LimitStore store;
 
     @Override
-    public LimitBreach check(final CommandSource commandSource, final JsonCommand command, final AppUser user) {
+    public LimitBreach check(final CommandSource commandSource, final JsonCommand command, final CommandProcessingResult result,
+            final AppUser user) {
         final String entity = commandSource.getEntityName();
         final String action = commandSource.getActionName();
         if ("LOAN".equals(entity) && "APPROVE".equals(action)) {
             checkExposure(loanId(command));
         }
-        final Posting posting = posting(entity, action, command);
+        final Posting posting = "FXCONVERSION".equals(entity) && "CREATE".equals(action) ? conversion(result)
+                : posting(entity, action, command);
         if (posting == null || posting.amount() == null || posting.currencyCode() == null || user == null || user.getId() == null) {
             return null;
         }
@@ -116,6 +137,16 @@ public class PostingLimitGuard implements CommandPostingGuard {
                 return null;
             }
         }
+    }
+
+    /** A conversion is a transfer out of the account paid from, of what it paid: its handler works that out. */
+    private static Posting conversion(final CommandProcessingResult result) {
+        if (result == null || result.getChanges() == null) {
+            return null;
+        }
+        final Object currency = result.getChanges().get("fromCurrency");
+        final Object amount = result.getChanges().get("fromAmount");
+        return currency instanceof String code && amount instanceof BigDecimal value ? new Posting(LimitType.TRANSFER, code, value) : null;
     }
 
     private Posting loanPosting(final String action, final JsonCommand command) {

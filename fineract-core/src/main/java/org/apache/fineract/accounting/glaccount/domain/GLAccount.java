@@ -16,6 +16,24 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+/**
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
 package org.apache.fineract.accounting.glaccount.domain;
 
 import jakarta.persistence.Column;
@@ -35,6 +53,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import org.apache.fineract.accounting.glaccount.api.GLAccountJsonInputParams;
+import org.apache.fineract.accounting.glaccount.exception.GLAccountCurrencyException;
 import org.apache.fineract.accounting.glaccount.exception.GLAccountOffBalanceSheetException;
 import org.apache.fineract.infrastructure.codes.domain.CodeValue;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
@@ -86,6 +105,13 @@ public class GLAccount extends AbstractPersistableCustom<Long> {
      */
     @Column(name = "off_balance_sheet", nullable = false)
     private boolean offBalanceSheet;
+
+    /**
+     * The one currency the account takes entries in, when it is bound to one. Set only through the GL account currency
+     * command, never by saving the entity, so a stale copy can't write an old value back.
+     */
+    @Column(name = "currency_code", length = 3, insertable = false, updatable = false)
+    private String currencyCode;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tag_id")
@@ -214,6 +240,14 @@ public class GLAccount extends AbstractPersistableCustom<Long> {
      *            what the account is being used for, named in the refusal
      * @return this account, when it is on the balance sheet
      */
+    /** Refuses an entry in another currency when the account is bound to one. */
+    public GLAccount requireCurrency(final String entryCurrency) {
+        if (this.currencyCode != null && !this.currencyCode.equals(entryCurrency)) {
+            throw GLAccountCurrencyException.mismatch(getId(), this.glCode, this.currencyCode, entryCurrency);
+        }
+        return this;
+    }
+
     public GLAccount requireOnBalanceSheet(final String use) {
         if (this.offBalanceSheet) {
             throw GLAccountOffBalanceSheetException.notAllowed(getId(), use);
