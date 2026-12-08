@@ -249,13 +249,25 @@ public class AccountTransferStandingInstruction extends AbstractPersistableCusto
             }
         }
 
+        final StandingInstructionType type = StandingInstructionType.fromInt(this.instructionType);
         if (this.accountTransferDetails.toSavingsAccount() != null) {
-            baseDataValidator.reset().parameter(instructionTypeParamName).value(this.instructionType).notNull().inMinMaxRange(1, 1);
+            // a savings account is paid a fixed amount, a sweep or a top-up; never dues, which are a loan's
+            if (!type.isBalanceTarget()) {
+                baseDataValidator.reset().parameter(instructionTypeParamName).value(this.instructionType).notNull().inMinMaxRange(1, 1);
+            }
             baseDataValidator.reset().parameter(recurrenceTypeParamName).value(this.recurrenceType).notNull().inMinMaxRange(1, 1);
         }
+        if (type.isBalanceTarget()
+                && (this.accountTransferDetails.fromSavingsAccount() == null || this.accountTransferDetails.toSavingsAccount() == null)) {
+            baseDataValidator.reset().parameter(instructionTypeParamName).value(this.instructionType).failWithCode("needs.two.savings.accounts");
+        }
 
-        if (StandingInstructionType.fromInt(this.instructionType).isFixedAmoutTransfer()) {
+        if (type.isFixedAmoutTransfer() || type.isBalanceTarget()) {
             baseDataValidator.reset().parameter(amountParamName).value(this.amount).notNull();
+        }
+        // a fixed amount and a top-up's target are above zero; a sweep may leave nothing behind
+        if (type.isFixedAmoutTransfer() || type.isTopUp()) {
+            baseDataValidator.reset().parameter(amountParamName).value(this.amount).ignoreIfNull().positiveAmount();
         }
 
         String errorCode = null;

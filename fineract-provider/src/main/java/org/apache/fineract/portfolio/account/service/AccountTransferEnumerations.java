@@ -193,6 +193,14 @@ public final class AccountTransferEnumerations {
                     optionData = new EnumOptionData(StandingInstructionType.FIXED.getValue().longValue(),
                             StandingInstructionType.FIXED.getCode(), "Fixed");
                 break;
+                case SWEEP:
+                    optionData = new EnumOptionData(StandingInstructionType.SWEEP.getValue().longValue(),
+                            StandingInstructionType.SWEEP.getCode(), "Sweep");
+                break;
+                case TOP_UP:
+                    optionData = new EnumOptionData(StandingInstructionType.TOP_UP.getValue().longValue(),
+                            StandingInstructionType.TOP_UP.getCode(), "Top up");
+                break;
 
             }
         }

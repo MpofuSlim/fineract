@@ -25,7 +25,11 @@ public enum StandingInstructionType {
 
     INVALID(0, "standingInstructionType.invalid"), //
     FIXED(1, "standingInstructionType.fixed"), //
-    DUES(2, "standingInstructionType.dues"); //
+    DUES(2, "standingInstructionType.dues"), //
+    /** Moves whatever the paying savings account holds above the amount, which is its target balance. */
+    SWEEP(3, "standingInstructionType.sweep"), //
+    /** Brings the receiving savings account up to the amount, which is its target balance. */
+    TOP_UP(4, "standingInstructionType.top.up"); //
 
     private final Integer value;
     private final String code;
@@ -39,6 +43,12 @@ public enum StandingInstructionType {
             break;
             case 2:
                 enumeration = StandingInstructionType.DUES;
+            break;
+            case 3:
+                enumeration = StandingInstructionType.SWEEP;
+            break;
+            case 4:
+                enumeration = StandingInstructionType.TOP_UP;
             break;
         }
         return enumeration;
@@ -67,6 +77,19 @@ public enum StandingInstructionType {
 
     public boolean isDuesAmoutTransfer() {
         return this.value.equals(StandingInstructionType.DUES.getValue());
+    }
+
+    public boolean isSweep() {
+        return this.value.equals(StandingInstructionType.SWEEP.getValue());
+    }
+
+    public boolean isTopUp() {
+        return this.value.equals(StandingInstructionType.TOP_UP.getValue());
+    }
+
+    /** A sweep or a top-up: the amount is a target balance, and what moves is worked out from the balances on each run. */
+    public boolean isBalanceTarget() {
+        return isSweep() || isTopUp();
     }
 
 }

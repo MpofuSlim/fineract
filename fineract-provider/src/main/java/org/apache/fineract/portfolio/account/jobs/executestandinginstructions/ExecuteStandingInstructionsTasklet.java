@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.fineract.infrastructure.core.domain.ExternalId;
@@ -59,6 +60,7 @@ public class ExecuteStandingInstructionsTasklet implements Tasklet {
     private final JdbcTemplate jdbcTemplate;
     private final DatabaseSpecificSQLGenerator sqlGenerator;
     private final AccountTransfersWritePlatformService accountTransfersWritePlatformService;
+    private final StandingInstructionBalances balances;
 
     @Override
     public RepeatStatus execute(StepContribution contribution, ChunkContext chunkContext) throws Exception {
@@ -100,6 +102,12 @@ public class ExecuteStandingInstructionsTasklet implements Tasklet {
                 if (recurrenceType.isDuesRecurrence()) {
                     isDueForTransfer = isDueForTransfer(standingInstructionDuesData);
                 }
+            }
+
+            if (isDueForTransfer && instructionType.isBalanceTarget()) {
+                // the amount is a target balance; what moves is worked out from the balances now
+                transactionAmount = balanceTargetAmount(instructionType, data.getAmount(), data.getFromAccount().getId(),
+                        data.getToAccount().getId());
             }
 
             if (isDueForTransfer && transactionAmount != null && transactionAmount.compareTo(BigDecimal.ZERO) > 0) {
@@ -164,6 +172,24 @@ public class ExecuteStandingInstructionsTasklet implements Tasklet {
         updateQuery.append("'").append(errorLog).append("')");
         jdbcTemplate.update(updateQuery.toString());
         return transferCompleted;
+    }
+
+    /**
+     * What a sweep or a top-up moves on this run: zero, so nothing is transferred and nothing recorded, when the
+     * balances already stand at the target or either account cannot be read.
+     */
+    BigDecimal balanceTargetAmount(final StandingInstructionType instructionType, final BigDecimal targetBalance, final Long fromAccountId,
+            final Long toAccountId) {
+        final BigDecimal target = targetBalance == null ? BigDecimal.ZERO : targetBalance;
+        final Optional<StandingInstructionBalances.SavingsBalance> from = this.balances.savingsBalance(fromAccountId);
+        if (from.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        if (instructionType.isSweep()) {
+            return StandingInstructionBalances.sweepAmount(from.get(), target);
+        }
+        return this.balances.savingsBalance(toAccountId)
+                .map(to -> StandingInstructionBalances.topUpAmount(from.get(), to, target)).orElse(BigDecimal.ZERO);
     }
 
     public boolean isDueForTransfer(StandingInstructionDuesData standingInstructionDuesData) {

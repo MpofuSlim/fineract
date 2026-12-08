@@ -117,7 +117,6 @@ public class StandingInstructionDataValidator {
 
         final BigDecimal transferAmount = this.fromApiJsonHelper
                 .extractBigDecimalWithLocaleNamed(StandingInstructionApiConstants.amountParamName, element);
-        baseDataValidator.reset().parameter(StandingInstructionApiConstants.amountParamName).value(transferAmount).positiveAmount();
 
         final Integer transferType = this.fromApiJsonHelper.extractIntegerNamed(transferTypeParamName, element, Locale.getDefault());
         baseDataValidator.reset().parameter(transferTypeParamName).value(transferType).notNull().inMinMaxRange(1, 3);
@@ -130,7 +129,20 @@ public class StandingInstructionDataValidator {
         final Integer standingInstructionType = this.fromApiJsonHelper
                 .extractIntegerNamed(StandingInstructionApiConstants.instructionTypeParamName, element, Locale.getDefault());
         baseDataValidator.reset().parameter(StandingInstructionApiConstants.instructionTypeParamName).value(standingInstructionType)
-                .notNull().inMinMaxRange(1, 2);
+                .notNull().inMinMaxRange(1, 4);
+        final boolean sweep = standingInstructionType != null && StandingInstructionType.fromInt(standingInstructionType).isSweep();
+        final boolean balanceTarget = standingInstructionType != null
+                && StandingInstructionType.fromInt(standingInstructionType).isBalanceTarget();
+        if (sweep) {
+            // a sweep's amount is the balance it leaves behind, and leaving nothing is the zero-balance account
+            baseDataValidator.reset().parameter(StandingInstructionApiConstants.amountParamName).value(transferAmount).notNull()
+                    .zeroOrPositiveAmount();
+        } else {
+            baseDataValidator.reset().parameter(StandingInstructionApiConstants.amountParamName).value(transferAmount).positiveAmount();
+            if (balanceTarget) {
+                baseDataValidator.reset().parameter(StandingInstructionApiConstants.amountParamName).value(transferAmount).notNull();
+            }
+        }
 
         final Integer recurrenceType = this.fromApiJsonHelper.extractIntegerNamed(StandingInstructionApiConstants.recurrenceTypeParamName,
                 element, Locale.getDefault());
@@ -172,11 +184,20 @@ public class StandingInstructionDataValidator {
 
         final Integer toAccountType = this.fromApiJsonHelper.extractIntegerSansLocaleNamed(toAccountTypeParamName, element);
         if (toAccountType != null && PortfolioAccountType.SAVINGS.equals(PortfolioAccountType.fromInt(toAccountType))) {
-            baseDataValidator.reset().parameter(StandingInstructionApiConstants.instructionTypeParamName).value(standingInstructionType)
-                    .notNull().inMinMaxRange(1, 1);
+            // a savings account is paid a fixed amount, a sweep or a top-up; never dues, which are a loan's
+            if (standingInstructionType == null || !balanceTarget) {
+                baseDataValidator.reset().parameter(StandingInstructionApiConstants.instructionTypeParamName).value(standingInstructionType)
+                        .notNull().inMinMaxRange(1, 1);
+            }
             baseDataValidator.reset().parameter(StandingInstructionApiConstants.recurrenceTypeParamName).value(recurrenceType).notNull()
                     .inMinMaxRange(1, 1);
 
+        }
+        final Integer fromAccountTypeForTarget = this.fromApiJsonHelper.extractIntegerSansLocaleNamed(fromAccountTypeParamName, element);
+        if (balanceTarget && (!PortfolioAccountType.SAVINGS.equals(PortfolioAccountType.fromInt(fromAccountTypeForTarget))
+                || !PortfolioAccountType.SAVINGS.equals(PortfolioAccountType.fromInt(toAccountType)))) {
+            baseDataValidator.reset().parameter(StandingInstructionApiConstants.instructionTypeParamName).value(standingInstructionType)
+                    .failWithCode("needs.two.savings.accounts");
         }
         if (standingInstructionType != null && StandingInstructionType.fromInt(standingInstructionType).isFixedAmoutTransfer()) {
             baseDataValidator.reset().parameter(StandingInstructionApiConstants.amountParamName).value(transferAmount).notNull();
@@ -233,7 +254,8 @@ public class StandingInstructionDataValidator {
         if (this.fromApiJsonHelper.parameterExists(StandingInstructionApiConstants.amountParamName, element)) {
             final BigDecimal transferAmount = this.fromApiJsonHelper
                     .extractBigDecimalWithLocaleNamed(StandingInstructionApiConstants.amountParamName, element);
-            baseDataValidator.reset().parameter(StandingInstructionApiConstants.amountParamName).value(transferAmount).positiveAmount();
+            baseDataValidator.reset().parameter(StandingInstructionApiConstants.amountParamName).value(transferAmount)
+                    .zeroOrPositiveAmount();
         }
 
         if (this.fromApiJsonHelper.parameterExists(StandingInstructionApiConstants.statusParamName, element)) {
@@ -254,7 +276,7 @@ public class StandingInstructionDataValidator {
             final Integer standingInstructionType = this.fromApiJsonHelper
                     .extractIntegerNamed(StandingInstructionApiConstants.instructionTypeParamName, element, Locale.getDefault());
             baseDataValidator.reset().parameter(StandingInstructionApiConstants.instructionTypeParamName).value(standingInstructionType)
-                    .notNull().inMinMaxRange(1, 2);
+                    .notNull().inMinMaxRange(1, 4);
         }
 
         if (this.fromApiJsonHelper.parameterExists(StandingInstructionApiConstants.recurrenceTypeParamName, element)) {
