@@ -70,7 +70,8 @@ class VaultCashGuardTest {
     void withTheSettingOnTheVaultMustHoldTheAmountByTheBooks() {
         setting(CashTransferSettings.VAULT_CASH_REQUIRED_FOR_ALLOCATION, true, 0L);
 
-        assertThatCode(() -> this.underTest.checkVaultCoversAllocation(OFFICE, "USD", new BigDecimal("1000.00"))).doesNotThrowAnyException();
+        assertThatCode(() -> this.underTest.checkVaultCoversAllocation(OFFICE, "USD", new BigDecimal("1000.00")))
+                .doesNotThrowAnyException();
         // the vault's row is locked before its books are read
         final InOrder inOrder = inOrder(this.store);
         inOrder.verify(this.store).lockVault(OFFICE, "USD");

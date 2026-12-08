@@ -27,10 +27,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /**
  * What a sweep or a top-up moves on a run, worked out from the two savings accounts' balances as they stand.
  *
- * A sweep moves what the paying account holds above its target balance. A top-up moves what the receiving account
- * lacks below its target. Neither moves more than the paying account can release: its balance less what is held on
- * it, less its minimum balance when that is enforced, plus its overdraft when it has one, exactly as a withdrawal
- * would allow. Amounts are rounded down to the currency's decimal places, so a run never moves more than is there.
+ * A sweep moves what the paying account holds above its target balance. A top-up moves what the receiving account lacks
+ * below its target. Neither moves more than the paying account can release: its balance less what is held on it, less
+ * its minimum balance when that is enforced, plus its overdraft when it has one, exactly as a withdrawal would allow.
+ * Amounts are rounded down to the currency's decimal places, so a run never moves more than is there.
  */
 @RequiredArgsConstructor
 public class StandingInstructionBalances {
@@ -45,11 +45,9 @@ public class StandingInstructionBalances {
      * @return the account's balance, or empty when there is no savings account by that id
      */
     public Optional<SavingsBalance> savingsBalance(final Long accountId) {
-        return this.jdbcTemplate.query(
-                "select sa.account_balance_derived, sa.on_hold_funds_derived, sa.total_savings_amount_on_hold, "
-                        + "sa.enforce_min_required_balance, sa.min_required_balance, sa.allow_overdraft, sa.overdraft_limit, "
-                        + "sa.currency_digits from m_savings_account sa where sa.id = ?",
-                (rs, rowNum) -> {
+        return this.jdbcTemplate.query("select sa.account_balance_derived, sa.on_hold_funds_derived, sa.total_savings_amount_on_hold, "
+                + "sa.enforce_min_required_balance, sa.min_required_balance, sa.allow_overdraft, sa.overdraft_limit, "
+                + "sa.currency_digits from m_savings_account sa where sa.id = ?", (rs, rowNum) -> {
                     final BigDecimal balance = zeroIfNull(rs.getBigDecimal("account_balance_derived"));
                     BigDecimal floor = BigDecimal.ZERO;
                     if (rs.getBoolean("enforce_min_required_balance")) {
@@ -65,8 +63,8 @@ public class StandingInstructionBalances {
     }
 
     /**
-     * @return what a sweep moves: the paying account's balance above the target, no more than it can release; zero
-     *         when there is nothing to move
+     * @return what a sweep moves: the paying account's balance above the target, no more than it can release; zero when
+     *         there is nothing to move
      */
     public static BigDecimal sweepAmount(final SavingsBalance from, final BigDecimal target) {
         return positiveOrZero(from.balance().subtract(target).min(from.withdrawable()), from.currencyDigits());

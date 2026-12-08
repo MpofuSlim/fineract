@@ -33,15 +33,15 @@ import org.springframework.stereotype.Component;
  * it should hold is the figure the count was set against. And where the bank requires it, a cashier posts no customer
  * cash before opening the day.
  *
- * A till that has opened no day today works as it did before days existed, unless the setting says otherwise. So a
- * cell that does not use till days is not touched by them.
+ * A till that has opened no day today works as it did before days existed, unless the setting says otherwise. So a cell
+ * that does not use till days is not touched by them.
  *
  * The count reads what the till should hold while it has the till allocation's row lock. Everything that moves the
  * till's cash takes that lock before it looks at the day, so a movement and a count happen one after the other: either
- * the count includes the movement, or the movement finds the day counted and is refused. The look at the day after
- * the lock is a new statement, which sees what was committed while this one waited (the database's READ COMMITTED,
- * which is what tenant connections run at on PostgreSQL). A batch run as one REPEATABLE READ transaction reads the day
- * as it stood when the batch began, so a count taken while such a batch runs is not seen by it.
+ * the count includes the movement, or the movement finds the day counted and is refused. The look at the day after the
+ * lock is a new statement, which sees what was committed while this one waited (the database's READ COMMITTED, which is
+ * what tenant connections run at on PostgreSQL). A batch run as one REPEATABLE READ transaction reads the day as it
+ * stood when the batch began, so a count taken while such a batch runs is not seen by it.
  */
 @Component
 @RequiredArgsConstructor
@@ -52,9 +52,9 @@ public class TillDayGuard {
     private final TellerLimitStore tellerStore;
 
     /**
-     * For the bank's own movements of the till's cash: an allocation, a settlement, a transfer from or to another
-     * till. Refused when the till's day of today is closed or waiting for a difference to be authorised. A till that
-     * has not opened today's day yet may still be given its float. The caller holds the till allocation's row lock.
+     * For the bank's own movements of the till's cash: an allocation, a settlement, a transfer from or to another till.
+     * Refused when the till's day of today is closed or waiting for a difference to be authorised. A till that has not
+     * opened today's day yet may still be given its float. The caller holds the till allocation's row lock.
      */
     public void checkNotClosed(final Long cashierId) {
         if (cashierId == null) {

@@ -74,8 +74,8 @@ class StandingInstructionBalancesSqlPostgreSQLTest {
             assertThat(balance.withdrawable()).isEqualByComparingTo("1500");
             assertThat(balance.currencyDigits()).isEqualTo(2);
         });
-        assertThat(this.underTest.savingsBalance(2L).map(SavingsBalance::withdrawable)).hasValueSatisfying(
-                withdrawable -> assertThat(withdrawable).isEqualByComparingTo("1150"));
+        assertThat(this.underTest.savingsBalance(2L).map(SavingsBalance::withdrawable))
+                .hasValueSatisfying(withdrawable -> assertThat(withdrawable).isEqualByComparingTo("1150"));
         assertThat(this.underTest.savingsBalance(3L)).hasValueSatisfying(balance -> {
             assertThat(balance.withdrawable()).isEqualByComparingTo("2500");
             assertThat(balance.currencyDigits()).isZero();

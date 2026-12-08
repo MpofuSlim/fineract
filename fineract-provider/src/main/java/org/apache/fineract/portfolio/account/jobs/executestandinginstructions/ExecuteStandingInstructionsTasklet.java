@@ -188,8 +188,8 @@ public class ExecuteStandingInstructionsTasklet implements Tasklet {
         if (instructionType.isSweep()) {
             return StandingInstructionBalances.sweepAmount(from.get(), target);
         }
-        return this.balances.savingsBalance(toAccountId)
-                .map(to -> StandingInstructionBalances.topUpAmount(from.get(), to, target)).orElse(BigDecimal.ZERO);
+        return this.balances.savingsBalance(toAccountId).map(to -> StandingInstructionBalances.topUpAmount(from.get(), to, target))
+                .orElse(BigDecimal.ZERO);
     }
 
     public boolean isDueForTransfer(StandingInstructionDuesData standingInstructionDuesData) {

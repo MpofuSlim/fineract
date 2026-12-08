@@ -59,9 +59,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Moves the bank's own cash in two steps. Sending takes the cash out of where it was at once: a till's cash out, or
- * the vault's ledger balance into the cash-in-transit account. It stays in transit until someone else, on the side it
- * was sent to, says it arrived, or the sender takes it back.
+ * Moves the bank's own cash in two steps. Sending takes the cash out of where it was at once: a till's cash out, or the
+ * vault's ledger balance into the cash-in-transit account. It stays in transit until someone else, on the side it was
+ * sent to, says it arrived, or the sender takes it back.
  */
 @Service
 @RequiredArgsConstructor
@@ -354,8 +354,8 @@ public class CashTransferWritePlatformServiceImpl implements CashTransferWritePl
         int changed = this.store.clearVaultLimitsExcept(officeId, requested.stream().map(VaultLimitRequest::currencyCode).toList(), now,
                 user.getId());
         for (final VaultLimitRequest limit : requested) {
-            final boolean same = before.stream().anyMatch(
-                    one -> one.currencyCode().equals(limit.currencyCode()) && one.cashLimit().compareTo(limit.cashLimit()) == 0);
+            final boolean same = before.stream()
+                    .anyMatch(one -> one.currencyCode().equals(limit.currencyCode()) && one.cashLimit().compareTo(limit.cashLimit()) == 0);
             if (!same) {
                 this.store.saveVaultLimit(officeId, limit.currencyCode(), limit.cashLimit(), now, user.getId());
                 changed++;
@@ -426,7 +426,10 @@ public class CashTransferWritePlatformServiceImpl implements CashTransferWritePl
         return this.tellerStore.worksTill(user.getStaffId(), cashierId, tenantNow.toLocalDate(), tenantNow.toLocalTime());
     }
 
-    /** Takes the row lock of each vault a transfer touches, the lower office id first, so two transfers cannot wait on each other. */
+    /**
+     * Takes the row lock of each vault a transfer touches, the lower office id first, so two transfers cannot wait on
+     * each other.
+     */
     private void lockVaults(final OfficeFacts from, final OfficeFacts to, final String currencyCode) {
         final List<Long> officeIds = new ArrayList<>(2);
         if (from != null) {

@@ -70,8 +70,8 @@ import org.testcontainers.utility.DockerImageName;
  * currency; the till's side of an authorised difference; the commands still waiting for a checker; and the list and
  * read endpoints. Nothing else executes this SQL before a cell does.
  *
- * The schema is the minimum the statements read, with m_cashier_day and m_cashier_day_balance as changelog 0248
- * creates them.
+ * The schema is the minimum the statements read, with m_cashier_day and m_cashier_day_balance as changelog 0248 creates
+ * them.
  */
 @Testcontainers(disabledWithoutDocker = true)
 class TillDaySqlPostgreSQLTest {
@@ -167,8 +167,8 @@ class TillDaySqlPostgreSQLTest {
         // a second count, by anyone, finds the day no longer open and changes nothing
         assertThat(this.store.endCount(dayId, TillDayStatus.CLOSED, CHIEF, NOW.plusHours(10), "Mine")).isZero();
 
-        final Map<String, Object> row = this.jdbc.queryForMap(
-                "select status, open_key, closed_by, closed_on_utc, close_note from m_cashier_day where id = ?", dayId);
+        final Map<String, Object> row = this.jdbc
+                .queryForMap("select status, open_key, closed_by, closed_on_utc, close_note from m_cashier_day where id = ?", dayId);
         assertThat(row.get("status")).isEqualTo(200);
         assertThat(row.get("open_key")).isEqualTo(1);
         assertThat(row.get("closed_by")).isEqualTo(USER);
@@ -185,8 +185,8 @@ class TillDaySqlPostgreSQLTest {
         assertThat(this.store.decide(dayId, TillDayStatus.OPEN, CHIEF, NOW.plusMinutes(5), "Count the 20s again")).isEqualTo(1);
         assertThat(this.store.decide(dayId, TillDayStatus.CLOSED, CHIEF, NOW.plusMinutes(6), null)).isZero();
         this.store.clearCount(dayId);
-        final Map<String, Object> sentBack = this.jdbc
-                .queryForMap("select status, open_key, closed_by, close_note, decided_by, decision_note from m_cashier_day where id = ?", dayId);
+        final Map<String, Object> sentBack = this.jdbc.queryForMap(
+                "select status, open_key, closed_by, close_note, decided_by, decision_note from m_cashier_day where id = ?", dayId);
         assertThat(sentBack.get("status")).isEqualTo(100);
         assertThat(sentBack.get("open_key")).isEqualTo(1);
         assertThat(sentBack.get("closed_by")).isNull();

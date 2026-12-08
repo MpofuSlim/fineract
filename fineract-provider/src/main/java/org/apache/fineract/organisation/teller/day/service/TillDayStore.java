@@ -82,7 +82,9 @@ public class TillDayStore {
         }
     }
 
-    /** A day's cash in one currency as stored; everything but the opening cash is null until the cashier has counted. */
+    /**
+     * A day's cash in one currency as stored; everything but the opening cash is null until the cashier has counted.
+     */
     public record BalanceFacts(String currencyCode, BigDecimal openingCash, BigDecimal expectedCash, BigDecimal declaredCash,
             BigDecimal difference) {
     }
@@ -97,13 +99,13 @@ public class TillDayStore {
      * @return the day of a till allocation on a business date, or empty when it opened none
      */
     public Optional<DayFacts> findDayOn(final Long cashierId, final LocalDate businessDate) {
-        return this.jdbcTemplate.query(DAY_FACTS + "where d.cashier_id = ? and d.business_date = ?", TillDayStore::dayFacts, cashierId,
-                businessDate).stream().findFirst();
+        return this.jdbcTemplate
+                .query(DAY_FACTS + "where d.cashier_id = ? and d.business_date = ?", TillDayStore::dayFacts, cashierId, businessDate)
+                .stream().findFirst();
     }
 
     /**
-     * @return the earliest day of a member of staff that is not closed, on whichever till, or empty when they have
-     *         none
+     * @return the earliest day of a member of staff that is not closed, on whichever till, or empty when they have none
      */
     public Optional<DayFacts> unclosedDayOfStaff(final Long staffId) {
         return this.jdbcTemplate.query(DAY_FACTS + "where d.staff_id = ? and d.open_key = 1 order by d.business_date, d.id",
@@ -128,9 +130,10 @@ public class TillDayStore {
                 note };
         final KeyHolder keyHolder = new GeneratedKeyHolder();
         this.jdbcTemplate.update(connection -> {
-            final PreparedStatement statement = connection
-                    .prepareStatement("insert into m_cashier_day (cashier_id, teller_id, office_id, staff_id, business_date, status, "
-                            + "open_key, opened_by, opened_on_utc, open_note) values (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)", new String[] { "id" });
+            final PreparedStatement statement = connection.prepareStatement(
+                    "insert into m_cashier_day (cashier_id, teller_id, office_id, staff_id, business_date, status, "
+                            + "open_key, opened_by, opened_on_utc, open_note) values (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
+                    new String[] { "id" });
             new ArgumentPreparedStatementSetter(arguments).setValues(statement);
             return statement;
         }, keyHolder);
@@ -191,8 +194,10 @@ public class TillDayStore {
      */
     public void saveCount(final Long dayId, final String currencyCode, final BigDecimal expected, final BigDecimal declared,
             final BigDecimal difference) {
-        final int updated = this.jdbcTemplate.update("update m_cashier_day_balance set expected_cash = ?, declared_cash = ?, "
-                + "difference = ? where cashier_day_id = ? and currency_code = ?", expected, declared, difference, dayId, currencyCode);
+        final int updated = this.jdbcTemplate.update(
+                "update m_cashier_day_balance set expected_cash = ?, declared_cash = ?, "
+                        + "difference = ? where cashier_day_id = ? and currency_code = ?",
+                expected, declared, difference, dayId, currencyCode);
         if (updated == 0) {
             this.jdbcTemplate.update("insert into m_cashier_day_balance (cashier_day_id, currency_code, opening_cash, expected_cash, "
                     + "declared_cash, difference) values (?, ?, 0, ?, ?, ?)", dayId, currencyCode, expected, declared, difference);
@@ -226,9 +231,10 @@ public class TillDayStore {
      * @return how many commands made by the users of a member of staff are recorded and still wait for a checker
      */
     public int countCommandsAwaitingApproval(final Long staffId) {
-        final Integer found = this.jdbcTemplate.queryForObject("select count(*) from m_portfolio_command_source c "
-                + "join m_appuser u on u.id = c.maker_id where u.staff_id = ? and c.status = ?", Integer.class, staffId,
-                COMMAND_AWAITING_APPROVAL);
+        final Integer found = this.jdbcTemplate.queryForObject(
+                "select count(*) from m_portfolio_command_source c "
+                        + "join m_appuser u on u.id = c.maker_id where u.staff_id = ? and c.status = ?",
+                Integer.class, staffId, COMMAND_AWAITING_APPROVAL);
         return found == null ? 0 : found;
     }
 

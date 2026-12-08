@@ -33,8 +33,9 @@ public class BulkTransferException extends AbstractPlatformDomainRuleException {
 
     /** A second submission of the same batch is refused rather than paid twice. */
     public static BulkTransferException referenceUsed(final Long accountId, final String reference, final Long bulkTransferId) {
-        return new BulkTransferException("error.msg.bulk.transfer.reference.already.used", "Savings account " + accountId
-                + " already made bulk transfer " + bulkTransferId + " with the reference " + reference + ". Nothing was transferred",
+        return new BulkTransferException(
+                "error.msg.bulk.transfer.reference.already.used", "Savings account " + accountId + " already made bulk transfer "
+                        + bulkTransferId + " with the reference " + reference + ". Nothing was transferred",
                 accountId, reference, bulkTransferId);
     }
 
@@ -51,8 +52,9 @@ public class BulkTransferException extends AbstractPlatformDomainRuleException {
     }
 
     public static BulkTransferException accountHasNoClient(final int legNo, final PortfolioAccountType type, final Long accountId) {
-        return new BulkTransferException("error.msg.bulk.transfer.account.has.no.client", "Payment " + legNo + ": " + name(type)
-                + " account " + accountId + " is not held by a client, so it cannot be paid by account transfer. Nothing was transferred",
+        return new BulkTransferException("error.msg.bulk.transfer.account.has.no.client",
+                "Payment " + legNo + ": " + name(type) + " account " + accountId
+                        + " is not held by a client, so it cannot be paid by account transfer. Nothing was transferred",
                 legNo, type.getValue(), accountId);
     }
 
@@ -70,9 +72,9 @@ public class BulkTransferException extends AbstractPlatformDomainRuleException {
      */
     public static BulkTransferException paymentRefused(final int legNo, final PortfolioAccountType type, final Long accountId,
             final String reasonCode, final String reason, final Throwable cause) {
-        return new BulkTransferException("error.msg.bulk.transfer.payment.refused",
-                "Payment " + legNo + " to " + name(type) + " account " + accountId + " was refused: " + reason
-                        + ". Nothing was transferred",
+        return new BulkTransferException(
+                "error.msg.bulk.transfer.payment.refused", "Payment " + legNo + " to " + name(type) + " account " + accountId
+                        + " was refused: " + reason + ". Nothing was transferred",
                 legNo, type.getValue(), accountId, reasonCode, reason, cause);
     }
 

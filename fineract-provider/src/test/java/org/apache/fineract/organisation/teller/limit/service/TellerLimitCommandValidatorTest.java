@@ -144,11 +144,15 @@ class TellerLimitCommandValidatorTest {
     void theLetterCaseOfATransactionTypeIsNotWhatTellsOneFromAnother() {
         // the validation accepts a type in any letter case, so the request must come out with that type and never none
         assertThat(this.underTest
-                .validateRequest("{\"transactionType\":\"SAVINGSDEPOSIT\",\"accountId\":12,\"amount\":5000,\"note\":\"n\",\"locale\":\"en\"}")
+                .validateRequest(
+                        "{\"transactionType\":\"SAVINGSDEPOSIT\",\"accountId\":12,\"amount\":5000,\"note\":\"n\",\"locale\":\"en\"}")
                 .type()).isEqualTo(TellerLimitTransactionType.SAVINGS_DEPOSIT);
-        assertThat(this.underTest
-                .validateRequest("{\"transactionType\":\"loanrepayment\",\"accountId\":12,\"amount\":5000,\"note\":\"n\",\"locale\":\"en\"}")
-                .type()).isEqualTo(TellerLimitTransactionType.LOAN_REPAYMENT);
+        assertThat(
+                this.underTest
+                        .validateRequest(
+                                "{\"transactionType\":\"loanrepayment\",\"accountId\":12,\"amount\":5000,\"note\":\"n\",\"locale\":\"en\"}")
+                        .type())
+                .isEqualTo(TellerLimitTransactionType.LOAN_REPAYMENT);
     }
 
     // ---- a decision ------------------------------------------------------------------------------------------------

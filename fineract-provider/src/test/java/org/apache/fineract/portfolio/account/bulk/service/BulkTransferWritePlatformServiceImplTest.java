@@ -63,8 +63,8 @@ import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 
 /**
- * What a bulk transfer checks before money moves, how it pays each payment, and that a refusal of any payment stops
- * all of them. The request is read by the real validator; the SQL is covered by BulkTransferSqlPostgreSQLTest.
+ * What a bulk transfer checks before money moves, how it pays each payment, and that a refusal of any payment stops all
+ * of them. The request is read by the real validator; the SQL is covered by BulkTransferSqlPostgreSQLTest.
  */
 class BulkTransferWritePlatformServiceImplTest {
 
@@ -102,8 +102,10 @@ class BulkTransferWritePlatformServiceImplTest {
         when(this.store.lockSavingsAccount(PAYER)).thenReturn(true);
         when(this.store.findSource(PAYER)).thenReturn(Optional.of(new SourceFacts(PAYER, "000000012", "USD", CLIENT, BRANCH, ".2.")));
         when(this.store.findByReference(eq(PAYER), any())).thenReturn(Optional.empty());
-        when(this.store.findTarget(PortfolioAccountType.SAVINGS, 88L)).thenReturn(Optional.of(new TargetFacts(88L, "000000088", "USD", 6L)));
-        when(this.store.findTarget(PortfolioAccountType.SAVINGS, 89L)).thenReturn(Optional.of(new TargetFacts(89L, "000000089", "USD", 7L)));
+        when(this.store.findTarget(PortfolioAccountType.SAVINGS, 88L))
+                .thenReturn(Optional.of(new TargetFacts(88L, "000000088", "USD", 6L)));
+        when(this.store.findTarget(PortfolioAccountType.SAVINGS, 89L))
+                .thenReturn(Optional.of(new TargetFacts(89L, "000000089", "USD", 7L)));
         when(this.store.findTarget(PortfolioAccountType.LOAN, 91L)).thenReturn(Optional.of(new TargetFacts(91L, "000000091", "USD", 8L)));
         when(this.store.insertBatch(any(), any(), anyLong(), anyLong(), any(), any(), anyInt(), any(), anyLong(), any())).thenReturn(BATCH);
 
@@ -112,8 +114,8 @@ class BulkTransferWritePlatformServiceImplTest {
 
         this.command = mock(JsonCommand.class);
         when(this.command.json()).thenReturn(REQUEST);
-        this.underTest = new BulkTransferWritePlatformServiceImpl(context, this.store, new BulkTransferCommandValidator(new FromJsonHelper()),
-                this.accountTransfers);
+        this.underTest = new BulkTransferWritePlatformServiceImpl(context, this.store,
+                new BulkTransferCommandValidator(new FromJsonHelper()), this.accountTransfers);
     }
 
     @AfterEach

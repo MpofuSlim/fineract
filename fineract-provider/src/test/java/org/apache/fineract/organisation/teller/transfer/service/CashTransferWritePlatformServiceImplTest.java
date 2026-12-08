@@ -139,11 +139,12 @@ class CashTransferWritePlatformServiceImplTest {
         when(this.store.organisationCurrencies()).thenReturn(List.of("USD", "ZWG"));
         when(this.store.findTill(FROM_TILL))
                 .thenReturn(Optional.of(new TillFacts(FROM_TILL, FROM_TELLER, "Till 1", STAFF, BRANCH, LONG_AGO, FAR_AHEAD)));
-        when(this.store.findTill(TO_TILL)).thenReturn(Optional.of(new TillFacts(TO_TILL, TO_TELLER, "Till 2", 10L, BRANCH, LONG_AGO, FAR_AHEAD)));
+        when(this.store.findTill(TO_TILL))
+                .thenReturn(Optional.of(new TillFacts(TO_TILL, TO_TELLER, "Till 2", 10L, BRANCH, LONG_AGO, FAR_AHEAD)));
         when(this.store.findOffice(BRANCH)).thenReturn(Optional.of(new OfficeFacts(BRANCH, "Harare Branch", ".2.")));
         when(this.store.findOffice(OTHER_BRANCH)).thenReturn(Optional.of(new OfficeFacts(OTHER_BRANCH, "Bulawayo Branch", ".3.")));
-        when(this.store.insertTransfer(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), anyLong(), any()))
-                .thenReturn(TRANSFER);
+        when(this.store.insertTransfer(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), anyLong(),
+                any())).thenReturn(TRANSFER);
         when(this.store.close(anyLong(), any(), any(), any(), anyLong(), any(), any())).thenReturn(1);
         when(this.store.ledgerBalance(anyLong(), anyLong(), any())).thenReturn(new BigDecimal("100000"));
         when(this.store.inTransitToVault(anyLong(), any())).thenReturn(BigDecimal.ZERO);

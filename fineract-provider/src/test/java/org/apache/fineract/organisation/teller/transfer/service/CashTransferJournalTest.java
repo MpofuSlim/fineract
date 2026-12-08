@@ -93,8 +93,8 @@ class CashTransferJournalTest {
         final GLAccount shortage = account(500L, GLAccountType.EXPENSE, false, true);
         final GLAccount transit = account(104L, GLAccountType.ASSET, false, true);
 
-        this.underTest.post("CT77-R", OFFICE, TODAY, "USD", "Cash transfer 77 received", "SEAL-1", List.of(Line.debit(vault, amount("19980")),
-                Line.debit(shortage, amount("20")), Line.credit(transit, amount("20000"))));
+        this.underTest.post("CT77-R", OFFICE, TODAY, "USD", "Cash transfer 77 received", "SEAL-1",
+                List.of(Line.debit(vault, amount("19980")), Line.debit(shortage, amount("20")), Line.credit(transit, amount("20000"))));
 
         final ArgumentCaptor<JournalEntry> saved = ArgumentCaptor.forClass(JournalEntry.class);
         verify(this.journalEntries, times(3)).saveAndFlush(saved.capture());
@@ -125,8 +125,8 @@ class CashTransferJournalTest {
         final GLAccount shortage = account(500L, GLAccountType.EXPENSE, false, true);
         final GLAccount transit = account(104L, GLAccountType.ASSET, false, true);
 
-        this.underTest.post("CT77-R", OFFICE, TODAY, "USD", "Cash transfer 77 received", null, List.of(Line.debit(vault, amount("0")),
-                Line.debit(shortage, amount("20000")), Line.credit(transit, amount("20000"))));
+        this.underTest.post("CT77-R", OFFICE, TODAY, "USD", "Cash transfer 77 received", null,
+                List.of(Line.debit(vault, amount("0")), Line.debit(shortage, amount("20000")), Line.credit(transit, amount("20000"))));
 
         final ArgumentCaptor<JournalEntry> saved = ArgumentCaptor.forClass(JournalEntry.class);
         verify(this.journalEntries, times(2)).saveAndFlush(saved.capture());
@@ -152,9 +152,11 @@ class CashTransferJournalTest {
 
         // closed up to today, and up to a later day: refused
         when(this.store.latestClosure(OFFICE)).thenReturn(Optional.of(TODAY));
-        assertRefused(() -> this.underTest.post("CT77-S", OFFICE, TODAY, "USD", "x", null, lines), "error.msg.cash.transfer.accounting.closed");
+        assertRefused(() -> this.underTest.post("CT77-S", OFFICE, TODAY, "USD", "x", null, lines),
+                "error.msg.cash.transfer.accounting.closed");
         when(this.store.latestClosure(OFFICE)).thenReturn(Optional.of(TODAY.plusDays(3)));
-        assertRefused(() -> this.underTest.post("CT77-S", OFFICE, TODAY, "USD", "x", null, lines), "error.msg.cash.transfer.accounting.closed");
+        assertRefused(() -> this.underTest.post("CT77-S", OFFICE, TODAY, "USD", "x", null, lines),
+                "error.msg.cash.transfer.accounting.closed");
         verify(this.journalEntries, never()).saveAndFlush(any());
 
         // closed up to yesterday: today is open

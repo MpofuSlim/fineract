@@ -204,8 +204,10 @@ public class TellerLimitStore {
         if (updateLimits(tellerId, currencyCode, cashLimit, transactionLimit, at, userId) > 0) {
             return;
         }
-        this.jdbcTemplate.update("insert into m_teller_cash_limit (teller_id, currency_code, cash_limit, transaction_limit, "
-                + "updated_on_utc, updated_by) values (?, ?, ?, ?, ?, ?)", tellerId, currencyCode, cashLimit, transactionLimit, at, userId);
+        this.jdbcTemplate.update(
+                "insert into m_teller_cash_limit (teller_id, currency_code, cash_limit, transaction_limit, "
+                        + "updated_on_utc, updated_by) values (?, ?, ?, ?, ?, ?)",
+                tellerId, currencyCode, cashLimit, transactionLimit, at, userId);
     }
 
     private int updateLimits(final Long tellerId, final String currencyCode, final BigDecimal cashLimit, final BigDecimal transactionLimit,

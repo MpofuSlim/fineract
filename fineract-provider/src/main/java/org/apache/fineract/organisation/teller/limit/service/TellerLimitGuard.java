@@ -162,9 +162,9 @@ public class TellerLimitGuard {
     /**
      * What an allocation of cash from the vault to a till must pass. It is refused when it would take the till past its
      * cash limit, counting cash other tills have sent it that it has not yet received; and, where the bank asks for
-     * that check, when the vault's books do not hold the amount; and always once the till's day has been counted.
-     * Takes the allocation's row lock first, so two movements of cash into one till, or a movement and a count, are
-     * checked one after the other.
+     * that check, when the vault's books do not hold the amount; and always once the till's day has been counted. Takes
+     * the allocation's row lock first, so two movements of cash into one till, or a movement and a count, are checked
+     * one after the other.
      */
     public void checkAllocation(final Long cashierId, final String currencyCode, final BigDecimal amount) {
         if (cashierId == null || currencyCode == null || amount == null) {
