@@ -4327,4 +4327,80 @@ public class CommandWrapperBuilder {
         this.href = "/clients/" + clientId + "/signature";
         return this;
     }
+
+    /** Permission CREATE_FINANCIALSTATEMENT: a client's balance sheet, income statement and cash flow. */
+    public CommandWrapperBuilder createFinancialStatement(final Long clientId) {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "FINANCIALSTATEMENT";
+        this.clientId = clientId;
+        this.entityId = null;
+        this.href = "/clients/" + clientId + "/financialstatements";
+        return this;
+    }
+
+    /** Permission UPDATE_FINANCIALSTATEMENT. */
+    public CommandWrapperBuilder updateFinancialStatement(final Long clientId, final Long statementId) {
+        this.actionName = ACTION_UPDATE;
+        this.entityName = "FINANCIALSTATEMENT";
+        this.clientId = clientId;
+        this.entityId = statementId;
+        this.href = "/clients/" + clientId + "/financialstatements/" + statementId;
+        return this;
+    }
+
+    /** Permission VOID_FINANCIALSTATEMENT. */
+    public CommandWrapperBuilder voidFinancialStatement(final Long clientId, final Long statementId) {
+        this.actionName = "VOID";
+        this.entityName = "FINANCIALSTATEMENT";
+        this.clientId = clientId;
+        this.entityId = statementId;
+        this.href = "/clients/" + clientId + "/financialstatements/" + statementId;
+        return this;
+    }
+
+    /** Permission CREATE_CREDITSCORECARD. */
+    public CommandWrapperBuilder createCreditScorecard() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "CREDITSCORECARD";
+        this.entityId = null;
+        this.href = "/creditscorecards";
+        return this;
+    }
+
+    /** Permission UPDATE_CREDITSCORECARD: only a scorecard that has scored no one. */
+    public CommandWrapperBuilder updateCreditScorecard(final Long scorecardId) {
+        this.actionName = ACTION_UPDATE;
+        this.entityName = "CREDITSCORECARD";
+        this.entityId = scorecardId;
+        this.href = "/creditscorecards/" + scorecardId;
+        return this;
+    }
+
+    /** Permission DEACTIVATE_CREDITSCORECARD. */
+    public CommandWrapperBuilder deactivateCreditScorecard(final Long scorecardId) {
+        this.actionName = "DEACTIVATE";
+        this.entityName = "CREDITSCORECARD";
+        this.entityId = scorecardId;
+        this.href = "/creditscorecards/" + scorecardId;
+        return this;
+    }
+
+    /** Permission ACTIVATE_CREDITSCORECARD. */
+    public CommandWrapperBuilder activateCreditScorecard(final Long scorecardId) {
+        this.actionName = "ACTIVATE";
+        this.entityName = "CREDITSCORECARD";
+        this.entityId = scorecardId;
+        this.href = "/creditscorecards/" + scorecardId;
+        return this;
+    }
+
+    /** Permission CREATE_CREDITSCORE: score a client on a scorecard. */
+    public CommandWrapperBuilder computeCreditScore(final Long clientId) {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "CREDITSCORE";
+        this.clientId = clientId;
+        this.entityId = null;
+        this.href = "/clients/" + clientId + "/creditscores";
+        return this;
+    }
 }

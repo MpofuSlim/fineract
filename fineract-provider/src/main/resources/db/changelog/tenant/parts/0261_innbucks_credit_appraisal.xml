@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <!-- Credit appraisal (BR comparison rows 187, 233-236). A client's
+         financial statements: one row per statement (the period it covers,
+         its basis and currency) and one line per head of the balance sheet,
+         income statement or cash flow, with the head codes defined in code.
+         Ratios are computed from the lines, never stored. A voided statement
+         keeps its row, with who voided it, when and why. -->
+    <changeSet author="innbucks" id="innbucks-financial-statement-tables">
+        <createTable tableName="m_financial_statement">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_fin_statement_client" references="m_client(id)"/>
+            </column>
+            <column name="loan_id" type="BIGINT">
+                <constraints foreignKeyName="fk_fin_statement_loan" references="m_loan(id)"/>
+            </column>
+            <column name="period_end" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="period_months" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="statement_basis" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="notes" type="VARCHAR(500)"/>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="captured_by" type="BIGINT">
+                <constraints foreignKeyName="fk_fin_statement_captured_by" references="m_appuser(id)"/>
+            </column>
+            <column name="captured_on_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="voided_by" type="BIGINT">
+                <constraints foreignKeyName="fk_fin_statement_voided_by" references="m_appuser(id)"/>
+            </column>
+            <column name="voided_on_date" type="DATE"/>
+            <column name="void_reason" type="VARCHAR(500)"/>
+        </createTable>
+        <createIndex tableName="m_financial_statement" indexName="idx_fin_statement_client">
+            <column name="client_id"/>
+        </createIndex>
+        <createTable tableName="m_financial_statement_line">
+            <column name="statement_id" type="BIGINT">
+                <constraints primaryKey="true" nullable="false" foreignKeyName="fk_fin_statement_line_statement" references="m_financial_statement(id)"/>
+            </column>
+            <column name="head_code" type="VARCHAR(40)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <!-- Scorecards the bank defines: factors (a ratio or a fact about the
+         client), each with bands that give points, and rating grades by
+         minimum score. A scorecard that has scored someone never changes:
+         the bank makes a new one and deactivates the old. -->
+    <changeSet author="innbucks" id="innbucks-credit-scorecard-tables">
+        <createTable tableName="m_credit_scorecard">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_credit_scorecard_name"/>
+            </column>
+            <column name="description" type="VARCHAR(500)"/>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_scorecard_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_on_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_scorecard_updated_by" references="m_appuser(id)"/>
+            </column>
+            <column name="updated_on_date" type="DATE"/>
+        </createTable>
+        <createTable tableName="m_credit_scorecard_factor">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="scorecard_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_credit_factor_scorecard" references="m_credit_scorecard(id)"/>
+            </column>
+            <column name="factor_code" type="VARCHAR(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="label" type="VARCHAR(100)"/>
+            <column name="missing_points" type="DECIMAL(19,6)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sort_order" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_credit_scorecard_factor" indexName="idx_credit_factor_scorecard">
+            <column name="scorecard_id"/>
+        </createIndex>
+        <createTable tableName="m_credit_scorecard_band">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="factor_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_credit_band_factor" references="m_credit_scorecard_factor(id)"/>
+            </column>
+            <column name="min_value" type="DECIMAL(19,6)"/>
+            <column name="max_value" type="DECIMAL(19,6)"/>
+            <column name="points" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="label" type="VARCHAR(100)"/>
+            <column name="sort_order" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_credit_scorecard_band" indexName="idx_credit_band_factor">
+            <column name="factor_id"/>
+        </createIndex>
+        <createTable tableName="m_credit_rating_grade">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="scorecard_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_credit_grade_scorecard" references="m_credit_scorecard(id)"/>
+            </column>
+            <column name="grade" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="min_score" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(200)"/>
+            <column name="sort_order" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_credit_rating_grade" indexName="idx_credit_grade_scorecard">
+            <column name="scorecard_id"/>
+        </createIndex>
+    </changeSet>
+    <!-- Every score computed, with what it was computed from (the factor
+         values, bands and points, as JSON), so a past score can always be
+         explained even after the scorecard is retired. -->
+    <changeSet author="innbucks" id="innbucks-credit-score-table">
+        <createTable tableName="m_credit_score">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_credit_score_client" references="m_client(id)"/>
+            </column>
+            <column name="scorecard_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_credit_score_scorecard" references="m_credit_scorecard(id)"/>
+            </column>
+            <column name="statement_id" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_score_statement" references="m_financial_statement(id)"/>
+            </column>
+            <column name="loan_id" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_score_loan" references="m_loan(id)"/>
+            </column>
+            <column name="score" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="max_score" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="grade" type="VARCHAR(20)"/>
+            <column name="grade_description" type="VARCHAR(200)"/>
+            <column name="breakdown" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="computed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_credit_score_computed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="computed_on_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_credit_score" indexName="idx_credit_score_client">
+            <column name="client_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-credit-appraisal-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE entity_name IN ('FINANCIALSTATEMENT', 'CREDITSCORECARD', 'CREDITSCORE')
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_FINANCIALSTATEMENT"/>
+            <column name="entity_name" value="FINANCIALSTATEMENT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_FINANCIALSTATEMENT"/>
+            <column name="entity_name" value="FINANCIALSTATEMENT"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_FINANCIALSTATEMENT_CHECKER"/>
+            <column name="entity_name" value="FINANCIALSTATEMENT"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_FINANCIALSTATEMENT"/>
+            <column name="entity_name" value="FINANCIALSTATEMENT"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_FINANCIALSTATEMENT_CHECKER"/>
+            <column name="entity_name" value="FINANCIALSTATEMENT"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="VOID_FINANCIALSTATEMENT"/>
+            <column name="entity_name" value="FINANCIALSTATEMENT"/>
+            <column name="action_name" value="VOID"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="VOID_FINANCIALSTATEMENT_CHECKER"/>
+            <column name="entity_name" value="FINANCIALSTATEMENT"/>
+            <column name="action_name" value="VOID_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_CREDITSCORECARD"/>
+            <column name="entity_name" value="CREDITSCORECARD"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CREDITSCORECARD"/>
+            <column name="entity_name" value="CREDITSCORECARD"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CREDITSCORECARD_CHECKER"/>
+            <column name="entity_name" value="CREDITSCORECARD"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CREDITSCORECARD"/>
+            <column name="entity_name" value="CREDITSCORECARD"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CREDITSCORECARD_CHECKER"/>
+            <column name="entity_name" value="CREDITSCORECARD"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DEACTIVATE_CREDITSCORECARD"/>
+            <column name="entity_name" value="CREDITSCORECARD"/>
+            <column name="action_name" value="DEACTIVATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DEACTIVATE_CREDITSCORECARD_CHECKER"/>
+            <column name="entity_name" value="CREDITSCORECARD"/>
+            <column name="action_name" value="DEACTIVATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="ACTIVATE_CREDITSCORECARD"/>
+            <column name="entity_name" value="CREDITSCORECARD"/>
+            <column name="action_name" value="ACTIVATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="ACTIVATE_CREDITSCORECARD_CHECKER"/>
+            <column name="entity_name" value="CREDITSCORECARD"/>
+            <column name="action_name" value="ACTIVATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_CREDITSCORE"/>
+            <column name="entity_name" value="CREDITSCORE"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CREDITSCORE"/>
+            <column name="entity_name" value="CREDITSCORE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="true"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CREDITSCORE_CHECKER"/>
+            <column name="entity_name" value="CREDITSCORE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
