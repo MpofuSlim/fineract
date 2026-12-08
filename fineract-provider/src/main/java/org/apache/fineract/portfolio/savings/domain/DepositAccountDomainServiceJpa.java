@@ -52,7 +52,9 @@ import org.apache.fineract.portfolio.calendar.domain.CalendarEntityType;
 import org.apache.fineract.portfolio.calendar.domain.CalendarFrequencyType;
 import org.apache.fineract.portfolio.calendar.domain.CalendarInstance;
 import org.apache.fineract.portfolio.calendar.domain.CalendarInstanceRepository;
+import org.apache.fineract.portfolio.calendar.domain.CalendarRepository;
 import org.apache.fineract.portfolio.calendar.domain.CalendarType;
+import org.apache.fineract.portfolio.calendar.exception.CalendarNotFoundException;
 import org.apache.fineract.portfolio.calendar.service.CalendarUtils;
 import org.apache.fineract.portfolio.common.domain.PeriodFrequencyType;
 import org.apache.fineract.portfolio.paymentdetail.domain.PaymentDetail;
@@ -80,6 +82,7 @@ public class DepositAccountDomainServiceJpa implements DepositAccountDomainServi
     private final AccountNumberFormatRepositoryWrapper accountNumberFormatRepository;
     private final CalendarInstanceRepository calendarInstanceRepository;
     private final ExternalIdFactory externalIdFactory;
+    private final CalendarRepository calendarRepository;
 
     @Transactional
     @Override
@@ -405,7 +408,13 @@ public class DepositAccountDomainServiceJpa implements DepositAccountDomainServi
         CalendarInstance parentCalendarInstance = this.calendarInstanceRepository.findByEntityIdAndEntityTypeIdAndCalendarTypeId(
                 account.getId(), CalendarEntityType.SAVINGS.getValue(), CalendarType.COLLECTION.getValue());
         if (account.isCalendarInherited()) {
-            calendarInstance = CalendarInstance.from(parentCalendarInstance.getCalendar(), reinvestedDeposit.getId(),
+            // The lookup above can be answered from the cache, with a calendar read by an earlier request that JPA does not
+            // manage in this transaction. A new instance pointing at it would write that calendar again as a new row (the
+            // relation cascades PERSIST), so it points at the calendar as this transaction loads it.
+            final Long inheritedCalendarId = parentCalendarInstance.getCalendar().getId();
+            final Calendar inheritedCalendar = this.calendarRepository.findById(inheritedCalendarId)
+                    .orElseThrow(() -> new CalendarNotFoundException(inheritedCalendarId));
+            calendarInstance = CalendarInstance.from(inheritedCalendar, reinvestedDeposit.getId(),
                     CalendarEntityType.SAVINGS.getValue());
         } else {
             LocalDate calendarStartDate = reinvestedDeposit.depositStartDate();

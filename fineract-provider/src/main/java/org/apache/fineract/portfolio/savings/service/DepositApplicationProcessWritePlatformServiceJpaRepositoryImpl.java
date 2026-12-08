@@ -64,7 +64,9 @@ import org.apache.fineract.portfolio.calendar.domain.CalendarEntityType;
 import org.apache.fineract.portfolio.calendar.domain.CalendarFrequencyType;
 import org.apache.fineract.portfolio.calendar.domain.CalendarInstance;
 import org.apache.fineract.portfolio.calendar.domain.CalendarInstanceRepository;
+import org.apache.fineract.portfolio.calendar.domain.CalendarRepository;
 import org.apache.fineract.portfolio.calendar.domain.CalendarType;
+import org.apache.fineract.portfolio.calendar.exception.CalendarNotFoundException;
 import org.apache.fineract.portfolio.calendar.service.CalendarUtils;
 import org.apache.fineract.portfolio.client.domain.Client;
 import org.apache.fineract.portfolio.client.domain.ClientRepositoryWrapper;
@@ -121,6 +123,7 @@ public class DepositApplicationProcessWritePlatformServiceJpaRepositoryImpl impl
     private final ConfigurationDomainService configurationDomainService;
     private final AccountNumberFormatRepositoryWrapper accountNumberFormatRepository;
     private final BusinessEventNotifierService businessEventNotifierService;
+    private final CalendarRepository calendarRepository;
 
     /*
      * Guaranteed to throw an exception no matter what the data integrity issue is.
@@ -317,8 +320,13 @@ public class DepositApplicationProcessWritePlatformServiceJpaRepositoryImpl impl
                             "error.msg.meeting.frequency.not.attached.to.group.to.which.client.belongs.to", defaultUserMessage,
                             account.clientId());
                 }
-                calendarInstance = CalendarInstance.from(parentCalendarInstance.getCalendar(), account.getId(),
-                        CalendarEntityType.SAVINGS.getValue());
+                // The lookup above can be answered from the cache, with a calendar read by an earlier request that JPA does not
+                // manage in this transaction. A new instance pointing at it would write that calendar again as a new row (the
+                // relation cascades PERSIST), so it points at the calendar as this transaction loads it.
+                final Long groupCalendarId = parentCalendarInstance.getCalendar().getId();
+                final Calendar groupCalendar = this.calendarRepository.findById(groupCalendarId)
+                        .orElseThrow(() -> new CalendarNotFoundException(groupCalendarId));
+                calendarInstance = CalendarInstance.from(groupCalendar, account.getId(), CalendarEntityType.SAVINGS.getValue());
             }
         } else {
             LocalDate calendarStartDate = account.depositStartDate();
