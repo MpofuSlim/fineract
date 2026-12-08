@@ -136,7 +136,18 @@ public class ProvisioningCriteriaAssembler {
         ProvisioningCategory provisioningCategory = provisioningCategoryRepository.findById(categoryId).orElse(null);
         GLAccount liabilityAccount = glAccountRepository.findById(liabilityAccountId).orElse(null);
         GLAccount expenseAccount = glAccountRepository.findById(expenseAccountId).orElse(null);
+        requireOnBalanceSheet(liabilityAccount, expenseAccount);
         return ProvisioningCriteriaDefinition.newPrivisioningCriteria(criteria, provisioningCategory, minimumAge, maximumAge,
                 provisioningpercentage, liabilityAccount, expenseAccount);
+    }
+
+    /** Provisioning posts automatically, so its accounts are on the balance sheet (row 38). */
+    private static void requireOnBalanceSheet(final GLAccount liabilityAccount, final GLAccount expenseAccount) {
+        if (liabilityAccount != null) {
+            liabilityAccount.requireOnBalanceSheet("provisioning");
+        }
+        if (expenseAccount != null) {
+            expenseAccount.requireOnBalanceSheet("provisioning");
+        }
     }
 }

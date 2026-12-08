@@ -723,7 +723,7 @@ public class ProductToGLAccountMappingHelper {
      * @return
      */
     public GLAccount getAccountByIdAndType(final String paramName, final GLAccountType expectedAccountType, final Long accountId) {
-        final GLAccount glAccount = this.accountRepositoryWrapper.findOneWithNotFoundDetection(accountId);
+        final GLAccount glAccount = this.accountRepositoryWrapper.findOneWithNotFoundDetection(accountId).requireOnBalanceSheet(paramName);
 
         // validate account is of the expected Type
         if (glAccount.getType().intValue() != expectedAccountType.getValue()) {
@@ -734,12 +734,12 @@ public class ProductToGLAccountMappingHelper {
     }
 
     public GLAccount getAccountById(final String paramName, final Long accountId) {
-        final GLAccount glAccount = this.accountRepositoryWrapper.findOneWithNotFoundDetection(accountId);
+        final GLAccount glAccount = this.accountRepositoryWrapper.findOneWithNotFoundDetection(accountId).requireOnBalanceSheet(paramName);
         return glAccount;
     }
 
     public GLAccount getAccountByIdAndType(final String paramName, final List<GLAccountType> expectedAccountTypes, final Long accountId) {
-        final GLAccount glAccount = this.accountRepositoryWrapper.findOneWithNotFoundDetection(accountId);
+        final GLAccount glAccount = this.accountRepositoryWrapper.findOneWithNotFoundDetection(accountId).requireOnBalanceSheet(paramName);
         // validate account is of the expected Type
         List<Integer> glAccountTypeValues = new ArrayList<>();
         for (GLAccountType glAccountType : expectedAccountTypes) {

@@ -35,6 +35,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import org.apache.fineract.accounting.glaccount.api.GLAccountJsonInputParams;
+import org.apache.fineract.accounting.glaccount.exception.GLAccountOffBalanceSheetException;
 import org.apache.fineract.infrastructure.codes.domain.CodeValue;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
 import org.apache.fineract.infrastructure.core.domain.AbstractPersistableCustom;
@@ -79,6 +80,13 @@ public class GLAccount extends AbstractPersistableCustom<Long> {
     @Column(name = "description", nullable = true, length = 500)
     private String description;
 
+    /**
+     * A memorandum account kept off the balance sheet (row 38): it takes only manual journal entries whose every line
+     * is off the balance sheet too. Set when the account is created, never changed.
+     */
+    @Column(name = "off_balance_sheet", nullable = false)
+    private boolean offBalanceSheet;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tag_id")
     private CodeValue tagId;
@@ -92,12 +100,17 @@ public class GLAccount extends AbstractPersistableCustom<Long> {
         final Integer usage = command.integerValueSansLocaleOfParameterNamed(GLAccountJsonInputParams.USAGE.getValue());
         final Integer type = command.integerValueSansLocaleOfParameterNamed(GLAccountJsonInputParams.TYPE.getValue());
         final String description = command.stringValueOfParameterNamed(GLAccountJsonInputParams.DESCRIPTION.getValue());
-        return new GLAccount().setParent(parent).setName(name).setGlCode(glCode).setDisabled(disabled)
+        final boolean offBalanceSheet = command
+                .booleanPrimitiveValueOfParameterNamed(GLAccountJsonInputParams.OFF_BALANCE_SHEET.getValue());
+        return new GLAccount().setOffBalanceSheet(offBalanceSheet).setParent(parent).setName(name).setGlCode(glCode).setDisabled(disabled)
                 .setManualEntriesAllowed(manualEntriesAllowed).setType(type).setUsage(usage).setDescription(description)
                 .setTagId(glAccountTagType);
     }
 
     public Map<String, Object> update(final JsonCommand command) {
+        if (command.isChangeInBooleanParameterNamed(GLAccountJsonInputParams.OFF_BALANCE_SHEET.getValue(), this.offBalanceSheet)) {
+            throw GLAccountOffBalanceSheetException.cannotChange(getId());
+        }
         final Map<String, Object> actualChanges = new LinkedHashMap<>(15);
         handlePropertyUpdate(command, actualChanges, GLAccountJsonInputParams.DESCRIPTION.getValue(), this.description);
         handlePropertyUpdate(command, actualChanges, GLAccountJsonInputParams.DISABLED.getValue(), this.disabled);
@@ -194,6 +207,18 @@ public class GLAccount extends AbstractPersistableCustom<Long> {
 
     private String hierarchyOf(final Long id) {
         return this.hierarchy + id.toString() + ".";
+    }
+
+    /**
+     * @param use
+     *            what the account is being used for, named in the refusal
+     * @return this account, when it is on the balance sheet
+     */
+    public GLAccount requireOnBalanceSheet(final String use) {
+        if (this.offBalanceSheet) {
+            throw GLAccountOffBalanceSheetException.notAllowed(getId(), use);
+        }
+        return this;
     }
 
     public boolean isDetailAccount() {
