@@ -158,8 +158,9 @@ public final class LoanApplicationValidator {
             LoanApiConstants.interestChargedFromDateParameterName, LoanApiConstants.submittedOnDateParameterName,
             LoanApiConstants.submittedOnNoteParameterName, LoanApiConstants.accountNoParameterName,
             LoanApiConstants.externalIdParameterName, LoanApiConstants.fundIdParameterName, LoanApiConstants.loanOfficerIdParameterName, // optional
-            LoanApiConstants.loanPurposeIdParameterName, LoanApiConstants.inArrearsToleranceParameterName,
-            LoanApiConstants.chargesParameterName, LoanApiConstants.collateralParameterName, // optional
+            LoanApiConstants.loanPurposeIdParameterName, LoanApiConstants.loanProductCodeIdParameterName,
+            LoanApiConstants.inArrearsToleranceParameterName, LoanApiConstants.chargesParameterName,
+            LoanApiConstants.collateralParameterName, // optional
             LoanApiConstants.transactionProcessingStrategyCodeParameterName, // settings
             LoanApiConstants.calendarIdParameterName, // optional
             LoanApiConstants.syncDisbursementWithMeetingParameterName, // optional

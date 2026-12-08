@@ -274,4 +274,5 @@
     <include file="parts/0253_innbucks_gl_closure_types.xml" relativeToChangelogFile="true" />
     <include file="parts/0254_innbucks_loan_prepayment_penalty.xml" relativeToChangelogFile="true" />
     <include file="parts/0255_innbucks_fixed_deposit_amend.xml" relativeToChangelogFile="true" />
+    <include file="parts/0257_innbucks_loan_product_codes.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>
