@@ -108,6 +108,8 @@ public final class CommandWrapperConstants {
     public static final String ACTION_UPDATESAVINGSACCOUNT = "UPDATESAVINGSACCOUNT";
     public static final String ACTION_EXECUTEJOB = "EXECUTEJOB";
     public static final String ACTION_PREMATURECLOSE = "PREMATURECLOSE";
+    public static final String ACTION_AMEND = "AMEND";
+    public static final String ACTION_REBOOK = "REBOOK";
     public static final String ACTION_UPDATESAVINGSOFFICER = "UPDATESAVINGSOFFICER";
     public static final String ACTION_REMOVESAVINGSOFFICER = "REMOVESAVINGSOFFICER";
     public static final String ACTION_ALLOCATECASHIER = "ALLOCATECASHIER";

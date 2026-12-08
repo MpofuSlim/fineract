@@ -25,6 +25,7 @@ import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_ADJUSTTRANSACTION;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_ALLOCATECASHIER;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_ALLOCATECASHTOCASHIER;
+import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_AMEND;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_APPLYANNUALFEE;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_APPROVALUNDO;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_APPROVE;
@@ -100,6 +101,7 @@ import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_REACTIVATE;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_REAGE;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_REAMORTIZE;
+import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_REBOOK;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_RECOVERGUARANTEES;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_RECOVERYPAYMENT;
 import static org.apache.fineract.commands.domain.CommandWrapperConstants.ACTION_RECREATE;
@@ -2683,6 +2685,24 @@ public class CommandWrapperBuilder {
         this.entityId = accountId;
         this.savingsId = accountId;
         this.href = "/fixeddepositaccounts/" + accountId + "?command=close";
+        return this;
+    }
+
+    public CommandWrapperBuilder amendFixedDepositAccount(final Long accountId) {
+        this.actionName = ACTION_AMEND;
+        this.entityName = ENTITY_FIXEDDEPOSITACCOUNT;
+        this.entityId = accountId;
+        this.savingsId = accountId;
+        this.href = "/fixeddepositaccounts/" + accountId + "?command=amend";
+        return this;
+    }
+
+    public CommandWrapperBuilder rebookFixedDepositAccount(final Long accountId) {
+        this.actionName = ACTION_REBOOK;
+        this.entityName = ENTITY_FIXEDDEPOSITACCOUNT;
+        this.entityId = accountId;
+        this.savingsId = accountId;
+        this.href = "/fixeddepositaccounts/" + accountId + "?command=rebook";
         return this;
     }
 
