@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Inter-branch clearing (BR comparison row 34). Fineract books a posting
+         in the branch that holds the account, whoever made it. When a teller in
+         one branch takes or pays out cash for another branch's account, the
+         cash moved in the teller's branch but the books show it in the
+         account's. A clearing run moves that cash, as booked on the product's
+         fund source account, to the branch where it was handled, through the
+         account mapped to the financial activity "inter-branch clearing" (what
+         each branch is owed by, or owes, the others; it nets to zero across the
+         bank). A run is one row; each branch pair, currency and cash account it
+         moved is a line with the two journal postings it made; each posting it
+         cleared is an item. A line whose items cancel out posts nothing
+         (its transaction ids are empty). A posting undone after it was cleared is cleared
+         back by a later run, as a negative item. -->
+    <changeSet author="innbucks" id="innbucks-interbranch-clearing-table">
+        <createTable tableName="m_interbranch_clearing">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="clearing_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_interbranch_clearing_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createTable tableName="m_interbranch_clearing_line">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="clearing_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_interbranch_line_clearing" references="m_interbranch_clearing(id)"/>
+            </column>
+            <column name="cash_office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_interbranch_line_cash_office" references="m_office(id)"/>
+            </column>
+            <column name="account_office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_interbranch_line_account_office" references="m_office(id)"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="gl_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_interbranch_line_gl_account" references="acc_gl_account(id)"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cash_office_transaction_id" type="VARCHAR(50)"/>
+            <column name="account_office_transaction_id" type="VARCHAR(50)"/>
+        </createTable>
+        <createTable tableName="m_interbranch_clearing_item">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="clearing_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_interbranch_item_clearing" references="m_interbranch_clearing(id)"/>
+            </column>
+            <column name="line_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_interbranch_item_line" references="m_interbranch_clearing_line(id)"/>
+            </column>
+            <column name="source_type" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_interbranch_clearing_item" indexName="idx_interbranch_item_source">
+            <column name="source_type"/>
+            <column name="source_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- Reading pending items and runs, and making a run (which can be put
+         under maker-checker). -->
+    <changeSet author="innbucks" id="innbucks-interbranch-clearing-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE entity_name = 'INTERBRANCHCLEARING'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_INTERBRANCHCLEARING"/>
+            <column name="entity_name" value="INTERBRANCHCLEARING"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_INTERBRANCHCLEARING"/>
+            <column name="entity_name" value="INTERBRANCHCLEARING"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_INTERBRANCHCLEARING_CHECKER"/>
+            <column name="entity_name" value="INTERBRANCHCLEARING"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

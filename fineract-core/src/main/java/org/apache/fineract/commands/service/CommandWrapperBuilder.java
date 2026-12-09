@@ -4311,6 +4311,14 @@ public class CommandWrapperBuilder {
         return this;
     }
 
+    public CommandWrapperBuilder runInterBranchClearing() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "INTERBRANCHCLEARING";
+        this.entityId = null;
+        this.href = "/interbranchclearing";
+        return this;
+    }
+
     public CommandWrapperBuilder createPrintTemplate() {
         this.actionName = ACTION_CREATE;
         this.entityName = "PRINTTEMPLATE";

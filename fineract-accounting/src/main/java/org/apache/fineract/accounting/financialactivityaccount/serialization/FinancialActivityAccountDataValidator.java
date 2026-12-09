@@ -64,7 +64,8 @@ public final class FinancialActivityAccountDataValidator {
                 FinancialActivity.CASH_AT_MAINVAULT.getValue(), FinancialActivity.CASH_AT_TELLER.getValue(),
                 FinancialActivity.OPENING_BALANCES_TRANSFER_CONTRA.getValue(), FinancialActivity.ASSET_FUND_SOURCE.getValue(),
                 FinancialActivity.PAYABLE_DIVIDENDS.getValue(), FinancialActivity.CASH_IN_TRANSIT.getValue(),
-                FinancialActivity.CASH_EXCESS.getValue(), FinancialActivity.CASH_SHORTAGE.getValue());
+                FinancialActivity.INTER_BRANCH_CLEARING.getValue(), FinancialActivity.CASH_EXCESS.getValue(),
+                FinancialActivity.CASH_SHORTAGE.getValue());
 
         final Long glAccountId = this.fromApiJsonHelper.extractLongNamed(paramNameForGLAccount, element);
         baseDataValidator.reset().parameter(paramNameForGLAccount).value(glAccountId).notNull().integerGreaterThanZero();
@@ -91,7 +92,8 @@ public final class FinancialActivityAccountDataValidator {
                     FinancialActivity.ASSET_TRANSFER.getValue(), FinancialActivity.LIABILITY_TRANSFER.getValue(),
                     FinancialActivity.OPENING_BALANCES_TRANSFER_CONTRA.getValue(), FinancialActivity.ASSET_FUND_SOURCE.getValue(),
                     FinancialActivity.PAYABLE_DIVIDENDS.getValue(), FinancialActivity.CASH_IN_TRANSIT.getValue(),
-                    FinancialActivity.CASH_EXCESS.getValue(), FinancialActivity.CASH_SHORTAGE.getValue());
+                    FinancialActivity.INTER_BRANCH_CLEARING.getValue(), FinancialActivity.CASH_EXCESS.getValue(),
+                    FinancialActivity.CASH_SHORTAGE.getValue());
         }
 
         if (this.fromApiJsonHelper.parameterExists(paramNameForGLAccount, element)) {

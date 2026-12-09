@@ -445,6 +445,8 @@ public final class AccountingConstants {
         PAYABLE_DIVIDENDS(201, "payableDividends", GLAccountType.LIABILITY), //
         // the bank's own cash on its way between vaults, or between a vault and a bank account
         CASH_IN_TRANSIT(104, "cashInTransit", GLAccountType.ASSET), //
+        // what branches owe each other for cash one handled for another's accounts; nets to zero across the bank
+        INTER_BRANCH_CLEARING(105, "interBranchClearing", GLAccountType.ASSET), //
         // cash counted over, and under, what the books say
         CASH_EXCESS(400, "cashExcess", GLAccountType.INCOME), //
         CASH_SHORTAGE(500, "cashShortage", GLAccountType.EXPENSE); //
