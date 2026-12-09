@@ -51,9 +51,10 @@ public class UpdateNpaTasklet implements Tasklet {
         resetNPASqlBuilder.append("update m_loan loan ");
         String fromPart = " (SELECT loan2.* FROM m_loan loan2 left join m_loan_arrears_aging laa on laa.loan_id = loan2.id "
                 + "inner join m_product_loan mpl on mpl.id = loan2.product_id and mpl.overdue_days_for_npa is not null "
-                + "WHERE loan2.loan_status_id = 300 and mpl.account_moves_out_of_npa_only_on_arrears_completion = false"
-                + " or (mpl.account_moves_out_of_npa_only_on_arrears_completion = true"
-                + " and laa.overdue_since_date_derived is null)) sl";
+                + "WHERE (loan2.loan_status_id = 300 and mpl.account_moves_out_of_npa_only_on_arrears_completion = false"
+                + " or (mpl.account_moves_out_of_npa_only_on_arrears_completion = true" + " and laa.overdue_since_date_derived is null))"
+                // a loan whose income an officer has locked stays non-performing until it is unlocked
+                + " and not exists (select 1 from m_loan_income_lock lock2 where lock2.loan_id = loan2.id and lock2.unlocked_at is null)) sl";
         String wherePart = " where loan.id = sl.id ";
 
         if (databaseTypeResolver.isMySQL()) {

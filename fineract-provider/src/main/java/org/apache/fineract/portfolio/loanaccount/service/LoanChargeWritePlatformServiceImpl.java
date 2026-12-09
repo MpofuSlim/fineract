@@ -72,6 +72,7 @@ import org.apache.fineract.portfolio.account.exception.AccountTransferNotFoundEx
 import org.apache.fineract.portfolio.account.service.AccountAssociationsReadPlatformService;
 import org.apache.fineract.portfolio.account.service.AccountTransfersWritePlatformService;
 import org.apache.fineract.portfolio.charge.domain.Charge;
+import org.apache.fineract.portfolio.charge.domain.ChargeCalculationType;
 import org.apache.fineract.portfolio.charge.domain.ChargeRepositoryWrapper;
 import org.apache.fineract.portfolio.charge.domain.ChargeTimeType;
 import org.apache.fineract.portfolio.charge.exception.ChargeCannotBeAppliedToException;
@@ -128,6 +129,7 @@ import org.apache.fineract.portfolio.loanaccount.serialization.LoanChargeValidat
 import org.apache.fineract.portfolio.loanaccount.serialization.LoanDownPaymentTransactionValidator;
 import org.apache.fineract.portfolio.loanaccount.service.adjustment.LoanAdjustmentParameter;
 import org.apache.fineract.portfolio.loanaccount.service.adjustment.LoanAdjustmentService;
+import org.apache.fineract.portfolio.loanaccount.servicing.LoanCostCapService;
 import org.apache.fineract.portfolio.loanproduct.data.LoanOverdueDTO;
 import org.apache.fineract.portfolio.loanproduct.exception.LinkedAccountRequiredException;
 import org.apache.fineract.portfolio.note.domain.Note;
@@ -135,6 +137,7 @@ import org.apache.fineract.portfolio.note.domain.NoteRepository;
 import org.apache.fineract.portfolio.paymentdetail.domain.PaymentDetail;
 import org.apache.fineract.portfolio.paymentdetail.service.PaymentDetailWritePlatformService;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccount;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
@@ -142,6 +145,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoanChargeWritePlatformServiceImpl implements LoanChargeWritePlatformService {
 
     private static final String AMOUNT = "amount";
+    private LoanCostCapService costCaps;
+
+    /** The cost cap stops overdue penalties once a loan reaches it; absent in a context without it. */
+    @Autowired(required = false)
+    public void setCostCaps(final LoanCostCapService costCaps) {
+        this.costCaps = costCaps;
+    }
+
     private final LoanChargeApiJsonValidator loanChargeApiJsonValidator;
     private final LoanAssembler loanAssembler;
     private final ChargeRepositoryWrapper chargeRepository;
@@ -812,7 +823,14 @@ public class LoanChargeWritePlatformServiceImpl implements LoanChargeWritePlatfo
         boolean runInterestRecalculation = false;
         LocalDate recalculateFrom = DateUtils.getBusinessLocalDate();
         LocalDate lastChargeDate = null;
+        int applied = 0;
         for (final OverdueLoanScheduleData overdueInstallment : overdueLoanScheduleDataList) {
+            if (!penaltyWithinCostCap(loan, overdueInstallment)) {
+                log.info("Loan {}: overdue penalty for installment {} not applied, the loan has reached its cost cap", loanId,
+                        overdueInstallment.getPeriodNumber());
+                continue;
+            }
+            applied++;
 
             final JsonElement parsedCommand = this.fromApiJsonHelper.parse(overdueInstallment.toString());
             final JsonCommand command = JsonCommand.from(overdueInstallment.toString(), parsedCommand, this.fromApiJsonHelper, null, null,
@@ -829,6 +847,9 @@ public class LoanChargeWritePlatformServiceImpl implements LoanChargeWritePlatfo
             if (lastChargeDate == null || DateUtils.isAfter(overdueDTO.getLastChargeAppliedDate(), lastChargeDate)) {
                 lastChargeDate = overdueDTO.getLastChargeAppliedDate();
             }
+        }
+        if (applied == 0) {
+            return;
         }
         if (loan != null) {
             boolean reprocessRequired = true;
@@ -1078,6 +1099,26 @@ public class LoanChargeWritePlatformServiceImpl implements LoanChargeWritePlatfo
         }
 
         return DateUtils.isBeforeBusinessDate(loanCharge.getDueLocalDate());
+    }
+
+    /**
+     * Whether an overdue penalty may still be added under the loan's cost cap: never once the cap is reached, and a
+     * flat penalty only when it fits in what is left. A percentage penalty is added while the loan is below its cap.
+     */
+    private boolean penaltyWithinCostCap(final Loan loan, final OverdueLoanScheduleData overdueInstallment) {
+        if (this.costCaps == null) {
+            return true;
+        }
+        final Optional<BigDecimal> room = this.costCaps.room(loan);
+        if (room.isEmpty()) {
+            return true;
+        }
+        if (room.get().signum() <= 0) {
+            return false;
+        }
+        final Charge charge = this.chargeRepository.findOneWithNotFoundDetection(overdueInstallment.getChargeId());
+        return !ChargeCalculationType.fromInt(charge.getChargeCalculation()).isFlat() || overdueInstallment.getAmount() == null
+                || overdueInstallment.getAmount().compareTo(room.get()) <= 0;
     }
 
     private LoanOverdueDTO applyChargeToOverdueLoanInstallment(final Loan loan, final Long loanChargeId, final Integer periodNumber,

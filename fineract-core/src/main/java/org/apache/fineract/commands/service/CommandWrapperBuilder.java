@@ -4875,4 +4875,74 @@ public class CommandWrapperBuilder {
         this.href = "/cardauthorizations/" + authorizationId + "?command=refund";
         return this;
     }
+
+    /** Permission LOCK_LOANINCOMELOCK. */
+    public CommandWrapperBuilder lockLoanIncome(final Long loanId) {
+        this.actionName = "LOCK";
+        this.entityName = "LOANINCOMELOCK";
+        this.entityId = loanId;
+        this.loanId = loanId;
+        this.href = "/loans/" + loanId + "/incomelock?command=lock";
+        return this;
+    }
+
+    /** Permission UNLOCK_LOANINCOMELOCK. */
+    public CommandWrapperBuilder unlockLoanIncome(final Long loanId) {
+        this.actionName = "UNLOCK";
+        this.entityName = "LOANINCOMELOCK";
+        this.entityId = loanId;
+        this.loanId = loanId;
+        this.href = "/loans/" + loanId + "/incomelock?command=unlock";
+        return this;
+    }
+
+    /** Permission UPDATE_LOANSECURITYCOVER. */
+    public CommandWrapperBuilder updateLoanSecurityCover(final Long productId) {
+        this.actionName = "UPDATE";
+        this.entityName = "LOANSECURITYCOVER";
+        this.entityId = productId;
+        this.productId = productId;
+        this.href = "/loanproducts/" + productId + "/securitycover";
+        return this;
+    }
+
+    /** Permission DELETE_LOANSECURITYCOVER. */
+    public CommandWrapperBuilder deleteLoanSecurityCover(final Long productId) {
+        this.actionName = "DELETE";
+        this.entityName = "LOANSECURITYCOVER";
+        this.entityId = productId;
+        this.productId = productId;
+        this.href = "/loanproducts/" + productId + "/securitycover";
+        return this;
+    }
+
+    /** Permission UPDATE_GUARANTORCOVERAMOUNT. */
+    public CommandWrapperBuilder updateGuarantorCoverAmount(final Long loanId, final Long guarantorId) {
+        this.actionName = "UPDATE";
+        this.entityName = "GUARANTORCOVERAMOUNT";
+        this.entityId = guarantorId;
+        this.loanId = loanId;
+        this.href = "/loans/" + loanId + "/guarantors/" + guarantorId + "/coveramount";
+        return this;
+    }
+
+    /** Permission UPDATE_LOANCOSTCAP. */
+    public CommandWrapperBuilder updateLoanCostCap(final Long productId) {
+        this.actionName = "UPDATE";
+        this.entityName = "LOANCOSTCAP";
+        this.entityId = productId;
+        this.productId = productId;
+        this.href = "/loanproducts/" + productId + "/costcap";
+        return this;
+    }
+
+    /** Permission DELETE_LOANCOSTCAP. */
+    public CommandWrapperBuilder deleteLoanCostCap(final Long productId) {
+        this.actionName = "DELETE";
+        this.entityName = "LOANCOSTCAP";
+        this.entityId = productId;
+        this.productId = productId;
+        this.href = "/loanproducts/" + productId + "/costcap";
+        return this;
+    }
 }
