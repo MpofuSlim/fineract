@@ -54,7 +54,8 @@ class SecretCommandsNeverParkedTest {
 
     @Test
     void aCommandThatAnswersWithASecretCannotBePutUnderMakerChecker() {
-        for (final String[] code : new String[][] { { "CREATE", "APIKEY" }, { "ROTATE", "APIKEY" }, { "UPDATE", "HOOKSIGNINGSECRET" } }) {
+        for (final String[] code : new String[][] { { "CREATE", "APIKEY" }, { "ROTATE", "APIKEY" }, { "UPDATE", "HOOKSIGNINGSECRET" },
+                { "ACKNOWLEDGE", "ACCOUNTALERT" } }) {
             final Permission permission = new Permission("authorisation", code[1], code[0]);
             ask(Map.of(permission.getCode(), true), permission);
             final GeneralPlatformDomainRuleException refused = assertThrows(GeneralPlatformDomainRuleException.class,
