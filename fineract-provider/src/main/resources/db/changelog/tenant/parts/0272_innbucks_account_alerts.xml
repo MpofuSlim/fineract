@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Account alerts (BR comparison row 136): a note the bank puts on a
+         client, a savings account or a loan so that a teller sees it BEFORE
+         acting ("check ID: holder reported a stolen card", "court order:
+         pay out only to the attorney"). An alert can require acknowledgement:
+         then a cash deposit, withdrawal or loan repayment on the account (or on
+         an account of the client) is refused until the teller making it has
+         acknowledged the alert. Closing an alert keeps the row, with who closed
+         it, when and why. revision counts changes to what the alert says: an
+         acknowledgement counts only for the revision it was given for. -->
+    <changeSet author="innbucks" id="innbucks-account-alert-table">
+        <createTable tableName="m_account_alert">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints foreignKeyName="fk_account_alert_client" references="m_client(id)"/>
+            </column>
+            <column name="savings_account_id" type="BIGINT">
+                <constraints foreignKeyName="fk_account_alert_savings" references="m_savings_account(id)"/>
+            </column>
+            <column name="loan_id" type="BIGINT">
+                <constraints foreignKeyName="fk_account_alert_loan" references="m_loan(id)"/>
+            </column>
+            <column name="alert_type_cv_id" type="INT">
+                <constraints nullable="false" foreignKeyName="fk_account_alert_type" references="m_code_value(id)"/>
+            </column>
+            <column name="severity" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="message" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_date" type="DATE"/>
+            <column name="end_date" type="DATE"/>
+            <column name="requires_acknowledgement" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)" defaultValue="ACTIVE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="revision" type="INT" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_account_alert_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="BIGINT">
+                <constraints foreignKeyName="fk_account_alert_updated_by" references="m_appuser(id)"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+            <column name="closed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_account_alert_closed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="closed_at" type="TIMESTAMP"/>
+            <column name="close_reason" type="VARCHAR(500)"/>
+        </createTable>
+        <createIndex tableName="m_account_alert" indexName="idx_account_alert_client">
+            <column name="client_id"/>
+        </createIndex>
+        <createIndex tableName="m_account_alert" indexName="idx_account_alert_savings">
+            <column name="savings_account_id"/>
+        </createIndex>
+        <createIndex tableName="m_account_alert" indexName="idx_account_alert_loan">
+            <column name="loan_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- Who acknowledged which alert, when, and for which revision of it. -->
+    <changeSet author="innbucks" id="innbucks-account-alert-ack-table">
+        <createTable tableName="m_account_alert_ack">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="alert_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_account_alert_ack_alert" references="m_account_alert(id)"/>
+            </column>
+            <column name="revision" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="appuser_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_account_alert_ack_user" references="m_appuser(id)"/>
+            </column>
+            <column name="acknowledged_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_account_alert_ack" indexName="idx_account_alert_ack_alert_user">
+            <column name="alert_id"/>
+            <column name="appuser_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- The kinds of alert, a code the bank edits like any other. -->
+    <changeSet author="innbucks" id="innbucks-account-alert-code-sequences" context="postgresql">
+        <sql>
+            SELECT SETVAL('m_code_id_seq', COALESCE(MAX(id), 0)+1, false ) FROM m_code;
+            SELECT SETVAL('m_code_value_id_seq', COALESCE(MAX(id), 0)+1, false ) FROM m_code_value;
+        </sql>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-account-alert-type-code">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_code WHERE code_name = 'AccountAlertType'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_code">
+            <column name="code_name" value="AccountAlertType"/>
+            <column name="is_system_defined" valueBoolean="true"/>
+        </insert>
+        <sql>
+            INSERT INTO m_code_value (code_id, code_value, code_description, order_position, is_active, is_mandatory)
+            SELECT id, 'Identity check', 'Check the person''s identity before acting', 1, true, false FROM m_code WHERE code_name = 'AccountAlertType';
+            INSERT INTO m_code_value (code_id, code_value, code_description, order_position, is_active, is_mandatory)
+            SELECT id, 'Fraud risk', 'Suspected fraud on the account or by the client', 2, true, false FROM m_code WHERE code_name = 'AccountAlertType';
+            INSERT INTO m_code_value (code_id, code_value, code_description, order_position, is_active, is_mandatory)
+            SELECT id, 'Court order', 'A court or legal order applies', 3, true, false FROM m_code WHERE code_name = 'AccountAlertType';
+            INSERT INTO m_code_value (code_id, code_value, code_description, order_position, is_active, is_mandatory)
+            SELECT id, 'Deceased holder', 'A holder has died', 4, true, false FROM m_code WHERE code_name = 'AccountAlertType';
+            INSERT INTO m_code_value (code_id, code_value, code_description, order_position, is_active, is_mandatory)
+            SELECT id, 'Customer care', 'Something to tell or ask the customer', 5, true, false FROM m_code WHERE code_name = 'AccountAlertType';
+        </sql>
+    </changeSet>
+
+    <!-- How long an acknowledgement counts for a cash posting (minutes before
+         the posting is made). Disabled: alerts are shown but no posting waits
+         for an acknowledgement. -->
+    <changeSet author="innbucks" id="innbucks-account-alert-config-sequence" context="postgresql">
+        <sql>
+            SELECT SETVAL('c_configuration_id_seq', COALESCE(MAX(id), 0)+1, false ) FROM c_configuration;
+        </sql>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-account-alert-config-acknowledgement-minutes">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'account-alert-acknowledgement-minutes'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="account-alert-acknowledgement-minutes"/>
+            <column name="value" valueNumeric="60"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="When enabled, a cash deposit, withdrawal or loan repayment on an account with an active alert that requires acknowledgement is refused unless the user making it acknowledged the alert within this many minutes before. Disabled: alerts are shown but nothing waits for them."/>
+        </insert>
+    </changeSet>
+
+    <!-- Reading alerts, putting one on, changing it and closing it. Putting on,
+         changing and closing can be put under maker-checker. Acknowledging
+         never can: it records the person who sends it, and a checker approving
+         it would record the checker instead. -->
+    <changeSet author="innbucks" id="innbucks-account-alert-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE entity_name = 'ACCOUNTALERT'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_ACCOUNTALERT"/>
+            <column name="entity_name" value="ACCOUNTALERT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_ACCOUNTALERT"/>
+            <column name="entity_name" value="ACCOUNTALERT"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_ACCOUNTALERT_CHECKER"/>
+            <column name="entity_name" value="ACCOUNTALERT"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_ACCOUNTALERT"/>
+            <column name="entity_name" value="ACCOUNTALERT"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_ACCOUNTALERT_CHECKER"/>
+            <column name="entity_name" value="ACCOUNTALERT"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CLOSE_ACCOUNTALERT"/>
+            <column name="entity_name" value="ACCOUNTALERT"/>
+            <column name="action_name" value="CLOSE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CLOSE_ACCOUNTALERT_CHECKER"/>
+            <column name="entity_name" value="ACCOUNTALERT"/>
+            <column name="action_name" value="CLOSE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="ACKNOWLEDGE_ACCOUNTALERT"/>
+            <column name="entity_name" value="ACCOUNTALERT"/>
+            <column name="action_name" value="ACKNOWLEDGE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

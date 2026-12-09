@@ -4332,6 +4332,35 @@ public class CommandWrapperBuilder {
         this.entityName = "PRINTTEMPLATE";
         this.entityId = templateId;
         this.href = "/printtemplates/" + templateId;
+    public CommandWrapperBuilder createAccountAlert() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "ACCOUNTALERT";
+        this.entityId = null;
+        this.href = "/accountalerts";
+        return this;
+    }
+
+    public CommandWrapperBuilder updateAccountAlert(final Long alertId) {
+        this.actionName = "UPDATE";
+        this.entityName = "ACCOUNTALERT";
+        this.entityId = alertId;
+        this.href = "/accountalerts/" + alertId;
+        return this;
+    }
+
+    public CommandWrapperBuilder closeAccountAlert(final Long alertId) {
+        this.actionName = "CLOSE";
+        this.entityName = "ACCOUNTALERT";
+        this.entityId = alertId;
+        this.href = "/accountalerts/" + alertId + "?command=close";
+        return this;
+    }
+
+    public CommandWrapperBuilder acknowledgeAccountAlert(final Long alertId) {
+        this.actionName = "ACKNOWLEDGE";
+        this.entityName = "ACCOUNTALERT";
+        this.entityId = alertId;
+        this.href = "/accountalerts/" + alertId + "?command=acknowledge";
         return this;
     }
 
