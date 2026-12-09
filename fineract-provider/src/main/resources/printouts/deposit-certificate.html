@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<html><head><meta charset="UTF-8"><title>Deposit certificate</title>
+<style>
+body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #111; margin: 16px; }
+.doc { max-width: 560px; margin: 0 auto; border: 1px solid #999; padding: 16px; }
+h1 { font-size: 16px; margin: 0; }
+h2 { font-size: 13px; margin: 4px 0 12px; font-weight: normal; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 3px 4px; vertical-align: top; text-align: left; }
+th { border-bottom: 1px solid #999; }
+.num { text-align: right; }
+.label { color: #555; width: 40%; }
+.copy { float: right; font-weight: bold; color: #b00; }
+.foot { margin-top: 14px; font-size: 10px; color: #555; }
+.sign { margin-top: 28px; }
+.sign td { border-top: 1px solid #999; padding-top: 2px; width: 45%; }
+</style>
+</head><body><div class="doc">
+{{#duplicate}}<div class="copy">COPY {{copy}}</div>{{/duplicate}}
+<h1>{{headOffice.name}}</h1>
+<h2>Deposit certificate &middot; {{office.name}}</h2>
+<p>This certifies that the following {{deposit.kind}} is held with us.</p>
+<table>
+<tr><td class="label">Certificate for account</td><td>{{deposit.number}} &middot; {{deposit.product}}</td></tr>
+<tr><td class="label">Held by</td><td>{{#holders}}{{name}}<br>{{/holders}}</td></tr>
+<tr><td class="label">Amount deposited</td><td><strong>{{deposit.currency}} {{deposit.amount}}</strong></td></tr>
+<tr><td class="label">In words</td><td>{{deposit.amountInWords}}</td></tr>
+<tr><td class="label">Interest rate</td><td>{{deposit.interestRate}}% a year</td></tr>
+<tr><td class="label">Term</td><td>{{deposit.term}}</td></tr>
+<tr><td class="label">Start date</td><td>{{deposit.startDate}}</td></tr>
+<tr><td class="label">Maturity date</td><td>{{deposit.maturityDate}}</td></tr>
+<tr><td class="label">Maturity amount</td><td>{{deposit.currency}} {{deposit.maturityAmount}}</td></tr>
+</table>
+<p>This certificate is not transferable and is not a negotiable instrument.</p>
+<table class="sign"><tr><td>Authorised signatory</td><td></td><td>Authorised signatory</td></tr></table>
+<div class="foot">Printed {{printedAt}} by {{printedBy.username}}.{{#duplicate}} This is copy {{copy}}, not the original.{{/duplicate}}</div>
+</div></body></html>

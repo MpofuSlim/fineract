@@ -291,4 +291,5 @@
     <include file="parts/0270_innbucks_configuration_export.xml" relativeToChangelogFile="true" />
     <include file="parts/0271_innbucks_secret_commands_never_parked.xml" relativeToChangelogFile="true" />
     <include file="parts/0272_innbucks_account_alerts.xml" relativeToChangelogFile="true" />
+    <include file="parts/0273_innbucks_printouts.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>
