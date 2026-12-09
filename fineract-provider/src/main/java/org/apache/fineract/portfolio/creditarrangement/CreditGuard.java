@@ -25,6 +25,7 @@ import org.apache.fineract.commands.domain.CommandSource;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
 import org.apache.fineract.infrastructure.core.data.CommandProcessingResult;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
+import org.apache.fineract.portfolio.client.identity.ClientIdentityGuard;
 import org.apache.fineract.portfolio.loanaccount.servicing.LoanServicingGuard;
 import org.apache.fineract.portfolio.savings.overdraft.OverdraftFacilityService;
 import org.apache.fineract.portfolio.savings.pricing.WithdrawalLimitService;
@@ -48,6 +49,7 @@ public class CreditGuard {
     private final OverdraftFacilityService overdrafts;
     private final WithdrawalLimitService withdrawalLimits;
     private final LoanServicingGuard loanServicing;
+    private final ClientIdentityGuard clientIdentity;
 
     public void check(final CommandSource commandSource, final JsonCommand command, final CommandProcessingResult result) {
         final String entity = commandSource.getEntityName();
@@ -55,6 +57,7 @@ public class CreditGuard {
         if (entity == null || action == null) {
             return;
         }
+        this.clientIdentity.check(entity, action, command, result);
         this.loanServicing.check(entity, action, command);
         if ("LOAN".equals(entity) && LOAN_DRAWS.contains(action)) {
             final Long loanId = command.getLoanId() != null ? command.getLoanId() : command.entityId();

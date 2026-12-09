@@ -29,10 +29,19 @@ import java.time.LocalDate;
  */
 public record BlacklistEntryData(Long id, Long clientId, String clientName, Integer documentTypeId, String documentTypeName,
         String documentKey, String mobileNo, String fullName, LocalDate dateOfBirth, String reason, String source, boolean active,
-        String addedBy, LocalDate addedOnDate, String removedBy, LocalDate removedOnDate, String removalReason, String matchedBy) {
+        String addedBy, LocalDate addedOnDate, String removedBy, LocalDate removedOnDate, String removalReason, String matchedBy,
+        String scope) {
+
+    /** Lending only (loans), or all new business. */
+    public static final String LENDING = "LENDING";
+    public static final String ALL = "ALL";
+
+    public boolean freezesAllNewBusiness() {
+        return ALL.equals(this.scope);
+    }
 
     public BlacklistEntryData withMatchedBy(final String how) {
         return new BlacklistEntryData(id, clientId, clientName, documentTypeId, documentTypeName, documentKey, mobileNo, fullName,
-                dateOfBirth, reason, source, active, addedBy, addedOnDate, removedBy, removedOnDate, removalReason, how);
+                dateOfBirth, reason, source, active, addedBy, addedOnDate, removedBy, removedOnDate, removalReason, how, scope);
     }
 }

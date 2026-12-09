@@ -65,9 +65,10 @@ public class BlacklistWriteService {
     static final String REASON = "reason";
     static final String SOURCE = "source";
     static final String REMOVAL_REASON = "removalReason";
+    static final String SCOPE = "scope";
     private static final Set<String> CREATE_PARAMS = Set.of(CLIENT_ID, DOCUMENT_TYPE_ID, DOCUMENT_KEY, MOBILE_NO, FULL_NAME, DATE_OF_BIRTH,
-            REASON, SOURCE, "locale", "dateFormat");
-    private static final Set<String> UPDATE_PARAMS = Set.of(FULL_NAME, DATE_OF_BIRTH, REASON, SOURCE, "locale", "dateFormat");
+            REASON, SOURCE, SCOPE, "locale", "dateFormat");
+    private static final Set<String> UPDATE_PARAMS = Set.of(FULL_NAME, DATE_OF_BIRTH, REASON, SOURCE, SCOPE, "locale", "dateFormat");
     private static final Set<String> REMOVE_PARAMS = Set.of(REMOVAL_REASON);
     private static final String RESOURCE = "blacklist";
 
@@ -86,8 +87,10 @@ public class BlacklistWriteService {
         final LocalDate dateOfBirth = this.fromJsonHelper.extractLocalDateNamed(DATE_OF_BIRTH, element);
         final String reason = trim(this.fromJsonHelper.extractStringNamed(REASON, element));
         final String source = trim(this.fromJsonHelper.extractStringNamed(SOURCE, element));
+        final String scope = scope(element, BlacklistEntryData.LENDING);
 
         final List<ApiParameterError> errors = new ArrayList<>();
+        requireScope(errors, scope);
         if (clientId == null && documentKey == null && mobileNo == null) {
             errors.add(fail(CLIENT_ID, "person.not.named", "Name the person: a clientId, a documentKey or a mobileNo.", null));
         }
@@ -137,8 +140,24 @@ public class BlacklistWriteService {
         if (!errors.isEmpty()) {
             throw new PlatformApiDataValidationException(errors);
         }
-        final Long entryId = this.store.insert(new NewEntry(clientId, documentTypeId, documentKey, mobileNo, fullName, dateOfBirth, reason,
-                source, this.context.authenticatedUser().getId(), DateUtils.getBusinessLocalDate()));
+        // An entry naming a client also records the client's mobile number and first identity document, when the
+        // request
+        // gives none: the person, not only the record, is listed, so the same person coming back as a new client (the
+        // number written another way, the document with other separators) still matches.
+        String recordedMobile = mobileNo;
+        Integer recordedDocumentType = documentTypeId;
+        String recordedDocument = documentKey;
+        if (facts != null) {
+            if (recordedMobile == null && BlacklistKeys.mobileKey(facts.mobileNo()) != null) {
+                recordedMobile = facts.mobileNo();
+            }
+            if (recordedDocument == null && recordedDocumentType == null && !facts.documents().isEmpty()) {
+                recordedDocumentType = facts.documents().get(0).documentTypeId();
+                recordedDocument = facts.documents().get(0).documentKey();
+            }
+        }
+        final Long entryId = this.store.insert(new NewEntry(clientId, recordedDocumentType, recordedDocument, recordedMobile, fullName,
+                dateOfBirth, reason, source, this.context.authenticatedUser().getId(), DateUtils.getBusinessLocalDate(), scope));
         return new CommandProcessingResultBuilder().withCommandId(command.commandId()).withEntityId(entryId).withClientId(clientId).build();
     }
 
@@ -155,8 +174,10 @@ public class BlacklistWriteService {
                 : current.dateOfBirth();
         final String reason = has(element, REASON) ? trim(this.fromJsonHelper.extractStringNamed(REASON, element)) : current.reason();
         final String source = has(element, SOURCE) ? trim(this.fromJsonHelper.extractStringNamed(SOURCE, element)) : current.source();
+        final String scope = scope(element, current.scope());
 
         final List<ApiParameterError> errors = new ArrayList<>();
+        requireScope(errors, scope);
         requireText(errors, FULL_NAME, fullName, 200);
         requireText(errors, REASON, reason, 500);
         if (source != null && source.length() > 100) {
@@ -165,13 +186,14 @@ public class BlacklistWriteService {
         if (!errors.isEmpty()) {
             throw new PlatformApiDataValidationException(errors);
         }
-        this.store.updateDetails(entryId, fullName, dateOfBirth, reason, source);
+        this.store.updateDetails(entryId, fullName, dateOfBirth, reason, source, scope);
 
         final Map<String, Object> changes = new LinkedHashMap<>();
         putIfChanged(changes, FULL_NAME, current.fullName(), fullName);
         putIfChanged(changes, DATE_OF_BIRTH, current.dateOfBirth(), dateOfBirth);
         putIfChanged(changes, REASON, current.reason(), reason);
         putIfChanged(changes, SOURCE, current.source(), source);
+        putIfChanged(changes, SCOPE, current.scope(), scope);
         return new CommandProcessingResultBuilder().withCommandId(command.commandId()).withEntityId(entryId)
                 .withClientId(current.clientId()).with(changes).build();
     }
@@ -201,6 +223,22 @@ public class BlacklistWriteService {
         final Type typeOfMap = new TypeToken<Map<String, Object>>() {}.getType();
         this.fromJsonHelper.checkForUnsupportedParameters(typeOfMap, json, supported);
         return this.fromJsonHelper.parse(json);
+    }
+
+    /** LENDING (the default: loans only) or ALL (all new business); null when the body sends something else. */
+    private String scope(final JsonElement element, final String otherwise) {
+        if (!has(element, SCOPE)) {
+            return otherwise;
+        }
+        final String value = trim(this.fromJsonHelper.extractStringNamed(SCOPE, element));
+        final String scope = value == null ? null : value.toUpperCase(java.util.Locale.ROOT);
+        return BlacklistEntryData.LENDING.equals(scope) || BlacklistEntryData.ALL.equals(scope) ? scope : "";
+    }
+
+    private static void requireScope(final List<ApiParameterError> errors, final String scope) {
+        if (scope == null || scope.isEmpty()) {
+            errors.add(fail(SCOPE, "invalid", "scope is LENDING (loans only) or ALL (all new business).", null));
+        }
     }
 
     private static void requireText(final List<ApiParameterError> errors, final String parameter, final String value, final int max) {
