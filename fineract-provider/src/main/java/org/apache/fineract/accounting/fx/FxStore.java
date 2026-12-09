@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.infrastructure.core.domain.JdbcSupport;
+import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -322,9 +323,32 @@ public class FxStore {
                 .findFirst();
     }
 
-    public List<Conversion> conversions(final Long savingsId, final LocalDate from, final LocalDate to, final int limit) {
-        final StringBuilder where = new StringBuilder("where 1 = 1");
+    /** The office of the savings account {@code savingsIdColumn} names: its client's, else its group's. */
+    private static String savingsOffice(final String savingsIdColumn) {
+        return "(select coalesce(sc.office_id, sg.office_id) from m_savings_account ss left join m_client sc on sc.id = ss.client_id "
+                + "left join m_group sg on sg.id = ss.group_id where ss.id = " + savingsIdColumn + ")";
+    }
+
+    /**
+     * The offices of a conversion's two accounts, for {@link OfficeScope#sees(Long)}: a user sees a conversion when
+     * either account is in their office tree.
+     */
+    public List<Long> conversionOffices(final Conversion conversion) {
+        return this.jdbcTemplate.queryForList("select " + savingsOffice("?") + " union select " + savingsOffice("?"), Long.class,
+                conversion.fromSavingsId(), conversion.toSavingsId());
+    }
+
+    /**
+     * Conversions with either account in the offices {@code officePattern} matches (see {@link OfficeScope}), newest
+     * first.
+     */
+    public List<Conversion> conversions(final Long savingsId, final LocalDate from, final LocalDate to, final int limit,
+            final String officePattern) {
+        final StringBuilder where = new StringBuilder("where (1 = 1").append(OfficeScope.within(savingsOffice("x.from_savings_id")))
+                .append(" or 1 = 1").append(OfficeScope.within(savingsOffice("x.to_savings_id"))).append(")");
         final List<Object> args = new ArrayList<>();
+        args.add(officePattern);
+        args.add(officePattern);
         if (savingsId != null) {
             where.append(" and (x.from_savings_id = ? or x.to_savings_id = ?)");
             args.add(savingsId);

@@ -114,8 +114,8 @@ public class LoanIncomeLockService {
         return view;
     }
 
-    public List<LoanServicingStore.IncomeLock> openLocks(final Long officeId, final Integer limit) {
-        return this.store.openLocks(officeId, limit == null ? 200 : limit);
+    public List<LoanServicingStore.IncomeLock> openLocks(final Long officeId, final Integer limit, final String officePattern) {
+        return this.store.openLocks(officeId, limit == null ? 200 : limit, officePattern);
     }
 
     private static Long loanId(final JsonCommand command) {

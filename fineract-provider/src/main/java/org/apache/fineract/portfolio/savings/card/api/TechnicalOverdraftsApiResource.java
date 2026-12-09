@@ -28,6 +28,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.infrastructure.core.serialization.DefaultToApiJsonSerializer;
+import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.portfolio.savings.card.CardStore;
 import org.springframework.stereotype.Component;
@@ -41,16 +42,19 @@ public class TechnicalOverdraftsApiResource {
 
     private final PlatformSecurityContext context;
     private final CardStore store;
+    private final OfficeScope officeScope;
     private final DefaultToApiJsonSerializer<Object> toApiJsonSerializer;
 
     @GET
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "Accounts in technical overdraft", operationId = "retrieveTechnicalOverdrafts", description = "Each with its "
             + "balance, what it may be overdrawn to, how far past that it is, and the latest card settlement that took it past. Filter by "
-            + "officeId; limit up to 500 (default 100). Needs READ_TECHNICALOVERDRAFT.")
+            + "officeId (that office and those under it); limit up to 500 (default 100). Only the user's office and those under it. "
+            + "Needs READ_TECHNICALOVERDRAFT.")
     public String list(@QueryParam("officeId") @Parameter(description = "officeId") final Long officeId,
             @QueryParam("limit") @Parameter(description = "limit") final Integer limit) {
         this.context.authenticatedUser().validateHasReadPermission("TECHNICALOVERDRAFT");
-        return this.toApiJsonSerializer.serialize(this.store.technicalOverdrafts(officeId, limit == null ? 100 : limit));
+        return this.toApiJsonSerializer
+                .serialize(this.store.technicalOverdrafts(officeId, limit == null ? 100 : limit, this.officeScope.pattern()));
     }
 }

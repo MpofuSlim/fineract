@@ -221,9 +221,10 @@ public class OverdraftFacilityService {
         return this.store.facility(savingsId).map(f -> view(f, account, withChanges));
     }
 
-    public List<View> portfolio(final String status, final Long officeId, final boolean inArrearsOnly, final int limit) {
+    public List<View> portfolio(final String status, final Long officeId, final boolean inArrearsOnly, final int limit,
+            final String officePattern) {
         final List<View> views = new ArrayList<>();
-        for (final OverdraftFacilityStore.Facility f : this.store.facilities(status, officeId, limit)) {
+        for (final OverdraftFacilityStore.Facility f : this.store.facilities(status, officeId, limit, officePattern)) {
             final View v = view(f, account(f.savingsId()), false);
             if (!inArrearsOnly || v.position().inArrears()) {
                 views.add(v);

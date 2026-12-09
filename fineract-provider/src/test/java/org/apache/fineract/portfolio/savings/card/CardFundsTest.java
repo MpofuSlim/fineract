@@ -21,9 +21,21 @@ package org.apache.fineract.portfolio.savings.card;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
+import org.apache.fineract.organisation.monetary.domain.MonetaryCurrency;
+import org.apache.fineract.organisation.monetary.domain.Money;
+import org.apache.fineract.organisation.monetary.domain.MoneyHelper;
+import org.apache.fineract.portfolio.savings.domain.SavingsAccount;
+import org.apache.fineract.portfolio.savings.domain.SavingsAccountSummary;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class CardFundsTest {
 
@@ -31,13 +43,40 @@ class CardFundsTest {
         return new BigDecimal(value);
     }
 
+    /**
+     * A savings account whose withdrawable balance is worked out by the core's own code, so the test fails if the card
+     * check ever adds the overdraft limit on top of it again.
+     */
+    private static SavingsAccount account(final String balance, final boolean allowOverdraft, final String overdraftLimit,
+            final String minRequired, final String onHold) {
+        final MonetaryCurrency usd = new MonetaryCurrency("USD", 2, null);
+        final SavingsAccountSummary summary = mock(SavingsAccountSummary.class);
+        final Money money = Money.of(usd, d(balance));
+        when(summary.getAccountBalance(usd)).thenReturn(money);
+        final SavingsAccount savings = mock(SavingsAccount.class, Mockito.CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(savings, "currency", usd);
+        ReflectionTestUtils.setField(savings, "summary", summary);
+        ReflectionTestUtils.setField(savings, "allowOverdraft", allowOverdraft);
+        ReflectionTestUtils.setField(savings, "overdraftLimit", overdraftLimit == null ? null : d(overdraftLimit));
+        ReflectionTestUtils.setField(savings, "enforceMinRequiredBalance", minRequired != null);
+        ReflectionTestUtils.setField(savings, "minRequiredBalance", minRequired == null ? null : d(minRequired));
+        ReflectionTestUtils.setField(savings, "onHoldFunds", onHold == null ? null : d(onHold));
+        return savings;
+    }
+
     @Test
-    void availableIsWhatCanBeWithdrawnPlusOverdraftRoom() {
-        assertEquals(0, d("70").compareTo(CardFunds.available(d("70"), false, d("500"))));
-        assertEquals(0, d("570").compareTo(CardFunds.available(d("70"), true, d("500"))));
-        assertEquals(0, d("70").compareTo(CardFunds.available(d("70"), true, null)));
-        // already below: an overdraft limit still leaves what is left of it
-        assertEquals(0, d("380").compareTo(CardFunds.available(d("-120"), true, d("500"))));
+    void availableIsWhatTheAccountCanPayOutCountingTheOverdraftOnce() {
+        try (MockedStatic<MoneyHelper> money = Mockito.mockStatic(MoneyHelper.class)) {
+            money.when(MoneyHelper::getMathContext).thenReturn(new MathContext(12, RoundingMode.HALF_EVEN));
+            money.when(MoneyHelper::getRoundingMode).thenReturn(RoundingMode.HALF_EVEN);
+            assertEquals(0, d("70").compareTo(CardFunds.available(account("70", false, "500", null, null))));
+            // balance 70 with a 500 overdraft: 570 can be paid out, not 1070
+            assertEquals(0, d("570").compareTo(CardFunds.available(account("70", true, "500", null, null))));
+            // already overdrawn by 120: what is left of the limit
+            assertEquals(0, d("380").compareTo(CardFunds.available(account("-120", true, "500", null, null))));
+            // amounts on hold (other card authorizations among them) and a minimum balance come off
+            assertEquals(0, d("520").compareTo(CardFunds.available(account("70", true, "500", "10", "40"))));
+        }
     }
 
     @Test

@@ -289,4 +289,5 @@
     <include file="parts/0268_innbucks_reliable_hooks_and_event_feed.xml" relativeToChangelogFile="true" />
     <include file="parts/0269_innbucks_client_identity_controls.xml" relativeToChangelogFile="true" />
     <include file="parts/0270_innbucks_configuration_export.xml" relativeToChangelogFile="true" />
+    <include file="parts/0271_innbucks_secret_commands_never_parked.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

@@ -36,6 +36,7 @@ import org.apache.fineract.infrastructure.core.exception.UnrecognizedQueryParamE
 import org.apache.fineract.infrastructure.core.serialization.DefaultToApiJsonSerializer;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.portfolio.loanaccount.servicing.LoanIncomeLockService;
+import org.apache.fineract.portfolio.loanaccount.servicing.LoanServicingAccess;
 import org.springframework.stereotype.Component;
 
 @Path("/v1/loans/{loanId}/incomelock")
@@ -49,6 +50,7 @@ public class LoanIncomeLockApiResource {
     private final PortfolioCommandSourceWritePlatformService commandsSourceWritePlatformService;
     private final DefaultToApiJsonSerializer<Object> toApiJsonSerializer;
     private final LoanIncomeLockService service;
+    private final LoanServicingAccess access;
 
     @GET
     @Produces({ MediaType.APPLICATION_JSON })
@@ -56,6 +58,7 @@ public class LoanIncomeLockApiResource {
             + "whether it is non-performing, and every lock and unlock with who did it and why, newest first. Needs READ_LOANINCOMELOCK.")
     public String get(@PathParam("loanId") @Parameter(description = "loanId") final Long loanId) {
         this.context.authenticatedUser().validateHasReadPermission("LOANINCOMELOCK");
+        this.access.requireVisible(loanId);
         return this.toApiJsonSerializer.serialize(this.service.view(loanId));
     }
 
@@ -69,6 +72,7 @@ public class LoanIncomeLockApiResource {
     public String command(@PathParam("loanId") @Parameter(description = "loanId") final Long loanId,
             @QueryParam("command") @Parameter(description = "command") final String command,
             @Parameter(hidden = true) final String apiRequestBodyAsJson) {
+        this.access.requireVisible(loanId);
         final CommandWrapperBuilder builder = new CommandWrapperBuilder();
         if ("lock".equals(command)) {
             builder.lockLoanIncome(loanId);

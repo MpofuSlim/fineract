@@ -42,6 +42,7 @@ import org.apache.fineract.commands.service.PortfolioCommandSourceWritePlatformS
 import org.apache.fineract.infrastructure.core.exception.UnrecognizedQueryParamException;
 import org.apache.fineract.infrastructure.core.serialization.DefaultToApiJsonSerializer;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
+import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.portfolio.creditarrangement.CreditArrangementNotFoundException;
 import org.apache.fineract.portfolio.creditarrangement.CreditArrangementService;
@@ -61,6 +62,7 @@ public class CreditArrangementsApiResource {
 
     private final PlatformSecurityContext context;
     private final CreditArrangementStore store;
+    private final OfficeScope officeScope;
     private final CreditArrangementService service;
     private final PortfolioCommandSourceWritePlatformService commandsSourceWritePlatformService;
     private final DefaultToApiJsonSerializer<Object> toApiJsonSerializer;
@@ -81,15 +83,18 @@ public class CreditArrangementsApiResource {
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "List credit arrangements", operationId = "retrieveCreditArrangements", description = "Newest first; by clientId, "
             + "groupId or status (PENDING, APPROVED, REJECTED, WITHDRAWN, CLOSED). Each with used and available. Needs "
-            + "READ_CREDITARRANGEMENT.")
+            + "READ_CREDITARRANGEMENT. Only clients and groups of the user's office and those under it.")
     public String list(@QueryParam("clientId") @Parameter(description = "clientId") final Long clientId,
             @QueryParam("groupId") @Parameter(description = "groupId") final Long groupId,
             @QueryParam("status") @Parameter(description = "status") final String status,
             @QueryParam("limit") @Parameter(description = "limit (default 200, at most 1000)") final Integer limit) {
         this.context.authenticatedUser().validateHasReadPermission("CREDITARRANGEMENT");
         return this.toApiJsonSerializer
-                .serialize(this.store.arrangements(clientId, groupId, status == null ? null : status.trim().toUpperCase(Locale.ROOT),
-                        limit == null ? 200 : limit).stream().map(a -> view(a, false)).toList());
+                .serialize(
+                        this.store
+                                .arrangements(clientId, groupId, status == null ? null : status.trim().toUpperCase(Locale.ROOT),
+                                        limit == null ? 200 : limit, this.officeScope.pattern())
+                                .stream().map(a -> view(a, false)).toList());
     }
 
     @GET
@@ -99,8 +104,10 @@ public class CreditArrangementsApiResource {
             + "account's share of the usage and every change to the terms. Needs READ_CREDITARRANGEMENT.")
     public String one(@PathParam("arrangementId") @Parameter(description = "arrangementId") final Long arrangementId) {
         this.context.authenticatedUser().validateHasReadPermission("CREDITARRANGEMENT");
-        return this.toApiJsonSerializer.serialize(view(this.store.arrangement(arrangementId)
-                .orElseThrow(() -> new CreditArrangementNotFoundException("creditarrangement", arrangementId)), true));
+        final CreditArrangementStore.Arrangement arrangement = this.store.arrangement(arrangementId)
+                .filter(a -> this.officeScope.sees(a.officeId()))
+                .orElseThrow(() -> new CreditArrangementNotFoundException("creditarrangement", arrangementId));
+        return this.toApiJsonSerializer.serialize(view(arrangement, true));
     }
 
     @POST

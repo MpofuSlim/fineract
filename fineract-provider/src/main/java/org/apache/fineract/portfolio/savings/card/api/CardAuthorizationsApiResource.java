@@ -36,7 +36,9 @@ import org.apache.fineract.commands.service.CommandWrapperBuilder;
 import org.apache.fineract.commands.service.PortfolioCommandSourceWritePlatformService;
 import org.apache.fineract.infrastructure.core.exception.UnrecognizedQueryParamException;
 import org.apache.fineract.infrastructure.core.serialization.DefaultToApiJsonSerializer;
+import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
+import org.apache.fineract.portfolio.creditarrangement.CreditArrangementNotFoundException;
 import org.apache.fineract.portfolio.savings.card.CardAuthorizationService;
 import org.apache.fineract.portfolio.savings.card.CardStore;
 import org.springframework.stereotype.Component;
@@ -55,6 +57,7 @@ public class CardAuthorizationsApiResource {
     private final PlatformSecurityContext context;
     private final CardAuthorizationService service;
     private final CardStore store;
+    private final OfficeScope officeScope;
     private final PortfolioCommandSourceWritePlatformService commandsSourceWritePlatformService;
     private final DefaultToApiJsonSerializer<Object> toApiJsonSerializer;
 
@@ -62,13 +65,13 @@ public class CardAuthorizationsApiResource {
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "Card authorizations", operationId = "retrieveCardAuthorizations", description = "Newest first; filter by "
             + "savingsId and status (PENDING, DECLINED, SETTLED, REVERSED, EXPIRED); limit up to 500 (default 100). Needs "
-            + "READ_CARDAUTHORIZATION.")
+            + "READ_CARDAUTHORIZATION. Only accounts of the user's office and the offices under it.")
     public String list(@QueryParam("savingsId") @Parameter(description = "savingsId") final Long savingsId,
             @QueryParam("status") @Parameter(description = "status") final String status,
             @QueryParam("limit") @Parameter(description = "limit") final Integer limit) {
         this.context.authenticatedUser().validateHasReadPermission("CARDAUTHORIZATION");
-        return this.toApiJsonSerializer.serialize(
-                this.store.list(savingsId, status == null ? null : status.toUpperCase(Locale.ROOT), limit == null ? 100 : limit));
+        return this.toApiJsonSerializer.serialize(this.store.list(savingsId, status == null ? null : status.toUpperCase(Locale.ROOT),
+                limit == null ? 100 : limit, this.officeScope.pattern()));
     }
 
     @GET
@@ -78,7 +81,7 @@ public class CardAuthorizationsApiResource {
             + "READ_CARDAUTHORIZATION.")
     public String get(@PathParam("authorizationId") @Parameter(description = "authorizationId") final Long authorizationId) {
         this.context.authenticatedUser().validateHasReadPermission("CARDAUTHORIZATION");
-        return this.toApiJsonSerializer.serialize(this.service.view(authorizationId));
+        return this.toApiJsonSerializer.serialize(visible(this.service.view(authorizationId), authorizationId));
     }
 
     @GET
@@ -87,7 +90,7 @@ public class CardAuthorizationsApiResource {
     @Operation(summary = "One card authorization by the processor's reference", operationId = "retrieveCardAuthorizationByExternalRef", description = "Needs READ_CARDAUTHORIZATION.")
     public String getByExternalRef(@PathParam("externalRef") @Parameter(description = "externalRef") final String externalRef) {
         this.context.authenticatedUser().validateHasReadPermission("CARDAUTHORIZATION");
-        return this.toApiJsonSerializer.serialize(this.service.viewByExternalRef(externalRef));
+        return this.toApiJsonSerializer.serialize(visible(this.service.viewByExternalRef(externalRef), externalRef));
     }
 
     @POST
@@ -153,5 +156,17 @@ public class CardAuthorizationsApiResource {
 
     private static String body(final String json) {
         return json == null || json.isBlank() ? "{}" : json;
+    }
+
+    /**
+     * The authorization, if its account is in the user's office or one under it; else not found, as if it did not
+     * exist.
+     */
+    private CardAuthorizationService.View visible(final CardAuthorizationService.View view, final Object id) {
+        final Long officeId = this.store.account(view.authorization().savingsId()).map(CardStore.Account::officeId).orElse(null);
+        if (!this.officeScope.sees(officeId)) {
+            throw new CreditArrangementNotFoundException("cardauthorization", id);
+        }
+        return view;
     }
 }

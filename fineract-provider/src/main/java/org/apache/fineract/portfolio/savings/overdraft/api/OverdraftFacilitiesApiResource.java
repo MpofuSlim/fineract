@@ -29,6 +29,7 @@ import jakarta.ws.rs.core.MediaType;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.infrastructure.core.serialization.DefaultToApiJsonSerializer;
+import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.portfolio.savings.overdraft.OverdraftFacilityService;
 import org.springframework.stereotype.Component;
@@ -41,12 +42,14 @@ public class OverdraftFacilitiesApiResource {
 
     private final PlatformSecurityContext context;
     private final OverdraftFacilityService service;
+    private final OfficeScope officeScope;
     private final DefaultToApiJsonSerializer<Object> toApiJsonSerializer;
 
     @GET
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "List facilities", operationId = "retrieveOverdraftFacilities", description = "Soonest expiry first; by status "
-            + "(ACTIVE, EXPIRED, CANCELLED), officeId, and inArrears=true for the collections list. Each with where its account stands. "
+            + "(ACTIVE, EXPIRED, CANCELLED), officeId (that office and those under it), and inArrears=true for the collections list. "
+            + "Each with where its account stands. Only accounts of the user's office and those under it. "
             + "Needs READ_SAVINGSOVERDRAFT.")
     public String list(@QueryParam("status") @Parameter(description = "status") final String status,
             @QueryParam("officeId") @Parameter(description = "officeId") final Long officeId,
@@ -54,6 +57,6 @@ public class OverdraftFacilitiesApiResource {
             @QueryParam("limit") @Parameter(description = "limit (default 200, at most 500)") final Integer limit) {
         this.context.authenticatedUser().validateHasReadPermission("SAVINGSOVERDRAFT");
         return this.toApiJsonSerializer.serialize(this.service.portfolio(status == null ? null : status.trim().toUpperCase(Locale.ROOT),
-                officeId, Boolean.TRUE.equals(inArrears), limit == null ? 200 : limit));
+                officeId, Boolean.TRUE.equals(inArrears), limit == null ? 200 : limit, this.officeScope.pattern()));
     }
 }

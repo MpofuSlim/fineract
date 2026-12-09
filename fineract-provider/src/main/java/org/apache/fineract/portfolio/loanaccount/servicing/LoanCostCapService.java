@@ -141,8 +141,8 @@ public class LoanCostCapService {
         return view;
     }
 
-    public List<LoanServicingStore.OverCap> overCap(final Long productId, final Integer limit) {
-        return this.store.overCap(productId, limit == null ? 200 : limit);
+    public List<LoanServicingStore.OverCap> overCap(final Long productId, final Integer limit, final String officePattern) {
+        return this.store.overCap(productId, limit == null ? 200 : limit, officePattern);
     }
 
     /**
