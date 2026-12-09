@@ -83,6 +83,36 @@ public final class ProcessorHelper {
         return okBuilder.build();
     }
 
+    private volatile OkHttpClient deliveryClient;
+
+    /**
+     * One pooled client for web hook deliveries, with bounded timeouts, following no redirects (a redirect would carry
+     * the signed delivery to another host). Same TLS settings as every other hook client. An idle connection is dropped
+     * after 20 seconds, and a request on a connection the receiver has already closed is sent again on a new one: a
+     * delivery is at least once anyway, and carries its id so the receiver can drop a repeat.
+     */
+    public OkHttpClient deliveryClient() {
+        OkHttpClient client = this.deliveryClient;
+        if (client == null) {
+            synchronized (this) {
+                client = this.deliveryClient;
+                if (client == null) {
+                    var okBuilder = new OkHttpClient.Builder().connectTimeout(java.time.Duration.ofSeconds(5))
+                            .readTimeout(java.time.Duration.ofSeconds(10)).writeTimeout(java.time.Duration.ofSeconds(10))
+                            .callTimeout(java.time.Duration.ofSeconds(20)).followRedirects(false).followSslRedirects(false)
+                            .connectionPool(new okhttp3.ConnectionPool(5, 20, java.util.concurrent.TimeUnit.SECONDS))
+                            .retryOnConnectionFailure(true);
+                    if (insecureHttpClient) {
+                        configureInsecureClient(okBuilder);
+                    }
+                    client = okBuilder.build();
+                    this.deliveryClient = client;
+                }
+            }
+        }
+        return client;
+    }
+
     private void configureInsecureClient(final OkHttpClient.Builder okBuilder) {
         okBuilder.sslSocketFactory(insecureSSLContext.getSocketFactory(), insecureX509TrustManager);
         HostnameVerifier insecureHostnameVerifier = (hostname, session) -> true;// NOSONAR
