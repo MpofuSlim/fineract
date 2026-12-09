@@ -284,4 +284,5 @@
     <include file="parts/0263_innbucks_multi_currency_ledger.xml" relativeToChangelogFile="true" />
     <include file="parts/0264_innbucks_credit_arrangements.xml" relativeToChangelogFile="true" />
     <include file="parts/0265_innbucks_deposit_pricing.xml" relativeToChangelogFile="true" />
+    <include file="parts/0266_innbucks_card_authorizations.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

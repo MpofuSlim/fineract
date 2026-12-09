@@ -366,6 +366,12 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
 
     @Column(name = "total_savings_amount_on_hold", scale = 6, precision = 19, nullable = true)
     private BigDecimal savingsOnHoldAmount;
+
+    /**
+     * Set for one card settlement: its forced debit may take the account below zero, past its overdraft and its holds.
+     */
+    @Transient
+    private boolean technicalOverdraftAllowed;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "account", orphanRemoval = true, fetch = FetchType.LAZY)
     protected List<InteropIdentifier> identifiers = new ArrayList<>();
 
@@ -1543,7 +1549,8 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
             }
         }
 
-        if (violatesMinBalanceWithHold(runningBalance, minRequiredBalance, this.getSavingsHoldAmount(), this.enforceMinRequiredBalance)) {
+        if (!this.technicalOverdraftAllowed && violatesMinBalanceWithHold(runningBalance, minRequiredBalance, this.getSavingsHoldAmount(),
+                this.enforceMinRequiredBalance)) {
             throw new InsufficientAccountBalanceException("transactionAmount", getAccountBalance(), withdrawalFee, transactionAmount);
         }
 
@@ -1600,6 +1607,9 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
      * @return true if force withdrawal is enabled and the running balance is within the allowed negative limit
      */
     private boolean isForceWithdrawalAllowed(final boolean isForceWithdrawal, final Money runningBalance) {
+        if (isForceWithdrawal && this.technicalOverdraftAllowed) {
+            return true;
+        }
         if (!isForceWithdrawal || this.configurationDomainService == null) {
             return false;
         }
@@ -2060,6 +2070,14 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
     public boolean earnsUnderRatePlan() {
         return this.interestCalculationType != null
                 && ratePlan(SavingsInterestCalculationType.fromInt(this.interestCalculationType)) != null;
+    }
+
+    /**
+     * Lets the next forced debit take this account below zero, past its overdraft limit and its amounts on hold: a card
+     * settlement the bank owes the card network for, whatever the balance. Lasts for this copy of the account only.
+     */
+    public void allowTechnicalOverdraft() {
+        this.technicalOverdraftAllowed = true;
     }
 
     public Long productId() {
@@ -2560,7 +2578,8 @@ public class SavingsAccount extends AbstractAuditableWithUTCDateTimeCustom<Long>
             }
         }
 
-        if (violatesMinBalanceWithHold(runningBalance, minRequiredBalance, this.getSavingsHoldAmount(), this.enforceMinRequiredBalance)) {
+        if (!this.technicalOverdraftAllowed && violatesMinBalanceWithHold(runningBalance, minRequiredBalance, this.getSavingsHoldAmount(),
+                this.enforceMinRequiredBalance)) {
             throw new InsufficientAccountBalanceException("transactionAmount", getAccountBalance(), withdrawalFee, transactionAmount);
         }
 

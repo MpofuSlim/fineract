@@ -4827,4 +4827,52 @@ public class CommandWrapperBuilder {
         this.href = "/savingsaccounts/" + savingsId + "/withdrawallimits";
         return this;
     }
+
+    /** Permission CREATE_CARDAUTHORIZATION: a card authorization, approved with a hold or declined. */
+    public CommandWrapperBuilder authorizeCard() {
+        this.actionName = "CREATE";
+        this.entityName = "CARDAUTHORIZATION";
+        this.entityId = null;
+        this.href = "/cardauthorizations";
+        return this;
+    }
+
+    /** Permission UPDATE_CARDAUTHORIZATION: an incremental authorization, or a lower one. */
+    public CommandWrapperBuilder adjustCardAuthorization(final Long authorizationId) {
+        this.actionName = "UPDATE";
+        this.entityName = "CARDAUTHORIZATION";
+        this.entityId = authorizationId;
+        this.href = "/cardauthorizations/" + authorizationId;
+        return this;
+    }
+
+    /**
+     * Permission SETTLE_CARDAUTHORIZATION: settles an authorization, or with no id force-posts an offline card payment.
+     */
+    public CommandWrapperBuilder settleCardAuthorization(final Long authorizationId) {
+        this.actionName = "SETTLE";
+        this.entityName = "CARDAUTHORIZATION";
+        this.entityId = authorizationId;
+        this.href = authorizationId == null ? "/cardauthorizations?command=settle"
+                : "/cardauthorizations/" + authorizationId + "?command=settle";
+        return this;
+    }
+
+    /** Permission REVERSE_CARDAUTHORIZATION. */
+    public CommandWrapperBuilder reverseCardAuthorization(final Long authorizationId) {
+        this.actionName = "REVERSE";
+        this.entityName = "CARDAUTHORIZATION";
+        this.entityId = authorizationId;
+        this.href = "/cardauthorizations/" + authorizationId + "?command=reverse";
+        return this;
+    }
+
+    /** Permission REFUND_CARDAUTHORIZATION. */
+    public CommandWrapperBuilder refundCardAuthorization(final Long authorizationId) {
+        this.actionName = "REFUND";
+        this.entityName = "CARDAUTHORIZATION";
+        this.entityId = authorizationId;
+        this.href = "/cardauthorizations/" + authorizationId + "?command=refund";
+        return this;
+    }
 }
