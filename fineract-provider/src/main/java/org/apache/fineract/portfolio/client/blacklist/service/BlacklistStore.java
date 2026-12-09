@@ -51,7 +51,7 @@ public class BlacklistStore {
             + "e.document_type_id as documentTypeId, cv.code_value as documentTypeName, e.document_key as documentKey, "
             + "e.mobile_no as mobileNo, e.full_name as fullName, e.date_of_birth as dateOfBirth, e.reason as reason, "
             + "e.source as source, e.is_active as active, au.username as addedBy, e.added_on_date as addedOnDate, "
-            + "ru.username as removedBy, e.removed_on_date as removedOnDate, e.removal_reason as removalReason";
+            + "ru.username as removedBy, e.removed_on_date as removedOnDate, e.removal_reason as removalReason, e.scope as scope";
 
     private static final String FROM = " from m_blacklist_entry e left join m_client c on c.id = e.client_id "
             + "left join m_code_value cv on cv.id = e.document_type_id left join m_appuser au on au.id = e.added_by "
@@ -71,7 +71,7 @@ public class BlacklistStore {
 
     /** What a new entry names and says. */
     public record NewEntry(Long clientId, Integer documentTypeId, String documentKey, String mobileNo, String fullName,
-            LocalDate dateOfBirth, String reason, String source, Long addedBy, LocalDate addedOnDate) {
+            LocalDate dateOfBirth, String reason, String source, Long addedBy, LocalDate addedOnDate, String scope) {
     }
 
     public List<BlacklistEntryData> find(final Boolean active, final String search, final int limit, final int offset) {
@@ -165,7 +165,7 @@ public class BlacklistStore {
 
     public Optional<ClientFacts> clientFacts(final Long clientId) {
         final List<ClientDocument> documents = this.jdbcTemplate.query(
-                "select document_type_id, document_key from m_client_identifier where client_id = ?",
+                "select document_type_id, document_key from m_client_identifier where client_id = ? order by id",
                 (rs, i) -> new ClientDocument(JdbcSupport.getInteger(rs, "document_type_id"),
                         BlacklistKeys.documentKey(rs.getString("document_key"))),
                 clientId);
@@ -186,8 +186,8 @@ public class BlacklistStore {
         this.jdbcTemplate.update(connection -> {
             final PreparedStatement ps = connection.prepareStatement(
                     "insert into m_blacklist_entry (client_id, document_type_id, document_key, document_key_normalized, mobile_no, "
-                            + "mobile_key, full_name, date_of_birth, reason, source, is_active, added_by, added_on_date) "
-                            + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, ?)",
+                            + "mobile_key, full_name, date_of_birth, reason, source, is_active, added_by, added_on_date, scope) "
+                            + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, ?, ?)",
                     new String[] { "id" });
             setLong(ps, 1, entry.clientId());
             if (entry.documentTypeId() == null) {
@@ -205,15 +205,17 @@ public class BlacklistStore {
             ps.setString(10, entry.source());
             setLong(ps, 11, entry.addedBy());
             ps.setDate(12, Date.valueOf(entry.addedOnDate()));
+            ps.setString(13, entry.scope());
             return ps;
         }, keyHolder);
         return keyHolder.getKey() == null ? null : keyHolder.getKey().longValue();
     }
 
     public void updateDetails(final Long entryId, final String fullName, final LocalDate dateOfBirth, final String reason,
-            final String source) {
-        this.jdbcTemplate.update("update m_blacklist_entry set full_name = ?, date_of_birth = ?, reason = ?, source = ? where id = ?",
-                fullName, dateOfBirth == null ? null : Date.valueOf(dateOfBirth), reason, source, entryId);
+            final String source, final String scope) {
+        this.jdbcTemplate.update(
+                "update m_blacklist_entry set full_name = ?, date_of_birth = ?, reason = ?, source = ?, scope = ? where id = ?", fullName,
+                dateOfBirth == null ? null : Date.valueOf(dateOfBirth), reason, source, scope, entryId);
     }
 
     /** Takes an active entry off the list; false when it was not active (someone else removed it first). */
@@ -237,6 +239,7 @@ public class BlacklistStore {
                 JdbcSupport.getInteger(rs, "documentTypeId"), rs.getString("documentTypeName"), rs.getString("documentKey"),
                 rs.getString("mobileNo"), rs.getString("fullName"), JdbcSupport.getLocalDate(rs, "dateOfBirth"), rs.getString("reason"),
                 rs.getString("source"), rs.getBoolean("active"), rs.getString("addedBy"), JdbcSupport.getLocalDate(rs, "addedOnDate"),
-                rs.getString("removedBy"), JdbcSupport.getLocalDate(rs, "removedOnDate"), rs.getString("removalReason"), null);
+                rs.getString("removedBy"), JdbcSupport.getLocalDate(rs, "removedOnDate"), rs.getString("removalReason"), null,
+                rs.getString("scope"));
     }
 }

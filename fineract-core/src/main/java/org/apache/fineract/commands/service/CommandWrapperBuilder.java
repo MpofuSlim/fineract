@@ -4973,4 +4973,30 @@ public class CommandWrapperBuilder {
         this.href = "/hooks/" + hookId + "/signingsecret";
         return this;
     }
+
+    /** Permission UPDATE_CLIENTDUPLICATERULE. */
+    public CommandWrapperBuilder updateClientDuplicateRules() {
+        this.actionName = "UPDATE";
+        this.entityName = "CLIENTDUPLICATERULE";
+        this.href = "/clientduplicates/rules";
+        return this;
+    }
+
+    /** Permission UPDATE_IDENTIFIERFORMAT. */
+    public CommandWrapperBuilder updateIdentifierFormat(final Long documentTypeId) {
+        this.actionName = "UPDATE";
+        this.entityName = "IDENTIFIERFORMAT";
+        this.entityId = documentTypeId;
+        this.href = "/identifierformats/" + documentTypeId;
+        return this;
+    }
+
+    /** Permission DELETE_IDENTIFIERFORMAT. */
+    public CommandWrapperBuilder deleteIdentifierFormat(final Long documentTypeId) {
+        this.actionName = "DELETE";
+        this.entityName = "IDENTIFIERFORMAT";
+        this.entityId = documentTypeId;
+        this.href = "/identifierformats/" + documentTypeId;
+        return this;
+    }
 }

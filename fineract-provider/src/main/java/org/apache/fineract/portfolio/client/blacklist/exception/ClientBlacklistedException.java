@@ -30,4 +30,14 @@ public class ClientBlacklistedException extends AbstractPlatformDomainRuleExcept
                         + entry.reason() + ". No loan can be made, approved or disbursed while the entry stands.",
                 clientId, entry.id(), entry.matchedBy());
     }
+
+    /** Business other than a loan step, refused by an entry: all new business under ALL, credit under LENDING. */
+    public ClientBlacklistedException(final Long clientId, final BlacklistEntryData entry, final String refused) {
+        super("error.msg.client.blacklisted",
+                (clientId == null ? "This person" : "Client " + clientId) + " is on the blacklist (entry " + entry.id() + ", matched by "
+                        + entry.matchedBy() + "): " + entry.reason() + ". "
+                        + (entry.freezesAllNewBusiness() ? "All new business is frozen" : "No credit may be extended")
+                        + " while the entry stands, so " + refused + " is refused.",
+                clientId, entry.id(), entry.matchedBy());
+    }
 }

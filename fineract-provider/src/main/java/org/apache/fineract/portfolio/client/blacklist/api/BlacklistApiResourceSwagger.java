@@ -50,6 +50,10 @@ final class BlacklistApiResourceSwagger {
         public String dateOfBirth;
         @Schema(example = "Defaulted on loan 000000123 and absconded")
         public String reason;
+        @Schema(example = "ALL", description = "LENDING (the default): no loan can be made, approved or disbursed. ALL: all new "
+                + "business is frozen as well: becoming a client, activation, opening or activating a savings, deposit or share account, "
+                + "and being named a guarantor")
+        public String scope;
         @Schema(example = "Collections")
         public String source;
         @Schema(example = "true", description = "false once removed")
@@ -84,6 +88,10 @@ final class BlacklistApiResourceSwagger {
         public String dateOfBirth;
         @Schema(example = "Defaulted on loan 000000123 and absconded")
         public String reason;
+        @Schema(example = "ALL", description = "LENDING (the default): no loan can be made, approved or disbursed. ALL: all new "
+                + "business is frozen as well: becoming a client, activation, opening or activating a savings, deposit or share account, "
+                + "and being named a guarantor")
+        public String scope;
         @Schema(example = "Collections")
         public String source;
         @Schema(example = "dd MMMM yyyy")
@@ -103,6 +111,10 @@ final class BlacklistApiResourceSwagger {
         public String dateOfBirth;
         @Schema(example = "Defaulted on two loans")
         public String reason;
+        @Schema(example = "ALL", description = "LENDING (the default): no loan can be made, approved or disbursed. ALL: all new "
+                + "business is frozen as well: becoming a client, activation, opening or activating a savings, deposit or share account, "
+                + "and being named a guarantor")
+        public String scope;
         @Schema(example = "Collections")
         public String source;
         @Schema(example = "dd MMMM yyyy")

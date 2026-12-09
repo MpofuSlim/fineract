@@ -91,7 +91,7 @@ class BlacklistServiceTest {
 
     private static BlacklistEntryData entry(final long id, final Long clientId, final Integer documentTypeId, final boolean active) {
         return new BlacklistEntryData(id, clientId, null, documentTypeId, null, "63-123456X18", null, "Tendai Moyo", null, "Fraud", null,
-                active, "mifos", TODAY, null, null, null, null);
+                active, "mifos", TODAY, null, null, null, null, "LENDING");
     }
 
     @Test
@@ -156,6 +156,42 @@ class BlacklistServiceTest {
     }
 
     @Test
+    void addingByClientRecordsTheirMobileAndFirstDocumentSoTheSamePersonMatchesAsANewClient() {
+        final ClientFacts facts = new ClientFacts(5L, "Tendai Moyo", "0771234567",
+                List.of(new ClientDocument(NATIONAL_ID, "63123456X18"), new ClientDocument(NATIONAL_ID + 1, "FN123456")));
+        when(store.clientFacts(5L)).thenReturn(Optional.of(facts));
+        when(store.activeMatches(any(), anyList(), any())).thenReturn(List.of());
+        when(store.activeMatchesForClient(facts)).thenReturn(List.of());
+        when(store.insert(any())).thenReturn(3L);
+
+        writeService.create(command("{\"clientId\":5,\"reason\":\"Fraud\"}"));
+
+        final ArgumentCaptor<NewEntry> saved = ArgumentCaptor.forClass(NewEntry.class);
+        verify(store).insert(saved.capture());
+        assertEquals("0771234567", saved.getValue().mobileNo());
+        assertEquals(NATIONAL_ID, saved.getValue().documentTypeId());
+        assertEquals("63123456X18", saved.getValue().documentKey());
+    }
+
+    @Test
+    void whatTheRequestNamesIsKeptOverTheClientsOwn() {
+        final ClientFacts facts = new ClientFacts(5L, "Tendai Moyo", "0771234567", List.of(new ClientDocument(NATIONAL_ID, "63123456X18")));
+        when(store.clientFacts(5L)).thenReturn(Optional.of(facts));
+        when(store.activeMatches(any(), anyList(), any())).thenReturn(List.of());
+        when(store.activeMatchesForClient(facts)).thenReturn(List.of());
+        when(store.isIdentityDocumentType(NATIONAL_ID)).thenReturn(true);
+        when(store.insert(any())).thenReturn(3L);
+
+        writeService.create(command("{\"clientId\":5,\"mobileNo\":\"0712000000\",\"documentTypeId\":" + NATIONAL_ID
+                + ",\"documentKey\":\"63-999999-Z-18\",\"reason\":\"Fraud\"}"));
+
+        final ArgumentCaptor<NewEntry> saved = ArgumentCaptor.forClass(NewEntry.class);
+        verify(store).insert(saved.capture());
+        assertEquals("0712000000", saved.getValue().mobileNo());
+        assertEquals("63-999999-Z-18", saved.getValue().documentKey());
+    }
+
+    @Test
     void anEntryMustNameSomeone() {
         final PlatformApiDataValidationException refused = assertThrows(PlatformApiDataValidationException.class,
                 () -> writeService.create(command("{\"fullName\":\"Nobody\",\"reason\":\"x\"}")));
@@ -202,6 +238,6 @@ class BlacklistServiceTest {
         when(store.findOne(3L)).thenReturn(Optional.of(entry(3, 5L, null, true)));
 
         assertThrows(RuntimeException.class, () -> writeService.update(3L, command("{\"clientId\":6}")));
-        verify(store, never()).updateDetails(anyLong(), any(), any(), any(), any());
+        verify(store, never()).updateDetails(anyLong(), any(), any(), any(), any(), any());
     }
 }
