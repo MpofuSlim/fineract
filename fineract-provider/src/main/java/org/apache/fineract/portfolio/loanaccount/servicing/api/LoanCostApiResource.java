@@ -31,6 +31,7 @@ import org.apache.fineract.commands.service.PortfolioCommandSourceWritePlatformS
 import org.apache.fineract.infrastructure.core.serialization.DefaultToApiJsonSerializer;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.portfolio.loanaccount.servicing.LoanCostCapService;
+import org.apache.fineract.portfolio.loanaccount.servicing.LoanServicingAccess;
 import org.springframework.stereotype.Component;
 
 @Path("/v1/loans/{loanId}/costcap")
@@ -43,6 +44,7 @@ public class LoanCostApiResource {
     private final PortfolioCommandSourceWritePlatformService commandsSourceWritePlatformService;
     private final DefaultToApiJsonSerializer<Object> toApiJsonSerializer;
     private final LoanCostCapService service;
+    private final LoanServicingAccess access;
 
     @GET
     @Produces({ MediaType.APPLICATION_JSON })
@@ -51,6 +53,7 @@ public class LoanCostApiResource {
             + "and over; the cap fields are null when the product has no cap. Needs READ_LOANCOSTCAP.")
     public String get(@PathParam("loanId") @Parameter(description = "loanId") final Long loanId) {
         this.context.authenticatedUser().validateHasReadPermission("LOANCOSTCAP");
+        this.access.requireVisible(loanId);
         return this.toApiJsonSerializer.serialize(this.service.loanView(loanId));
     }
 }

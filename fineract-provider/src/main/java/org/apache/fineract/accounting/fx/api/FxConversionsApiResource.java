@@ -41,6 +41,7 @@ import org.apache.fineract.commands.service.PortfolioCommandSourceWritePlatformS
 import org.apache.fineract.infrastructure.core.serialization.DefaultToApiJsonSerializer;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
 import org.apache.fineract.infrastructure.security.exception.NoAuthorizationException;
+import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.springframework.stereotype.Component;
 
@@ -54,6 +55,7 @@ public class FxConversionsApiResource {
 
     private final PlatformSecurityContext context;
     private final FxStore store;
+    private final OfficeScope officeScope;
     private final FxConversionService service;
     private final PortfolioCommandSourceWritePlatformService commandsSourceWritePlatformService;
     private final DefaultToApiJsonSerializer<Object> toApiJsonSerializer;
@@ -61,14 +63,15 @@ public class FxConversionsApiResource {
     @GET
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "List conversions", operationId = "retrieveFxConversions", description = "Newest first; optionally of one "
-            + "savings account (either side) and a date range. Needs READ_FXCONVERSION.")
+            + "savings account (either side) and a date range. Only conversions with an account of the user's office or one under "
+            + "it. Needs READ_FXCONVERSION.")
     public String list(@QueryParam("savingsId") @Parameter(description = "savingsId") final Long savingsId,
             @QueryParam("fromDate") @Parameter(description = "fromDate, yyyy-MM-dd") final String fromDate,
             @QueryParam("toDate") @Parameter(description = "toDate, yyyy-MM-dd") final String toDate,
             @QueryParam("limit") @Parameter(description = "limit (default 200, at most 1000)") final Integer limit) {
         this.context.authenticatedUser().validateHasReadPermission("FXCONVERSION");
         return this.toApiJsonSerializer.serialize(this.store.conversions(savingsId, FxQueryParams.date("fromDate", fromDate),
-                FxQueryParams.date("toDate", toDate), FxQueryParams.limit(limit, 200)));
+                FxQueryParams.date("toDate", toDate), FxQueryParams.limit(limit, 200), this.officeScope.pattern()));
     }
 
     @GET
@@ -114,8 +117,9 @@ public class FxConversionsApiResource {
     @Operation(summary = "Retrieve a conversion", operationId = "retrieveFxConversion", description = "Needs READ_FXCONVERSION.")
     public String one(@PathParam("conversionId") @Parameter(description = "conversionId") final Long conversionId) {
         this.context.authenticatedUser().validateHasReadPermission("FXCONVERSION");
-        return this.toApiJsonSerializer
-                .serialize(this.store.conversion(conversionId).orElseThrow(() -> new FxNotFoundException("fxconversion", conversionId)));
+        return this.toApiJsonSerializer.serialize(
+                this.store.conversion(conversionId).filter(c -> this.store.conversionOffices(c).stream().anyMatch(this.officeScope::sees))
+                        .orElseThrow(() -> new FxNotFoundException("fxconversion", conversionId)));
     }
 
     @POST

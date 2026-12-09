@@ -438,7 +438,7 @@ public class CardAuthorizationService {
     }
 
     private static BigDecimal available(final SavingsAccount savings) {
-        return CardFunds.available(savings.getWithdrawableBalance(), savings.isAllowOverdraft(), savings.getOverdraftLimit());
+        return CardFunds.available(savings);
     }
 
     /**

@@ -20,6 +20,7 @@ package org.apache.fineract.portfolio.savings.card;
 
 import java.math.BigDecimal;
 import java.util.regex.Pattern;
+import org.apache.fineract.portfolio.savings.domain.SavingsAccount;
 
 /**
  * The money arithmetic and the card-data rules of card authorizations, kept apart so they can be tested on their own.
@@ -31,12 +32,13 @@ public final class CardFunds {
     private CardFunds() {}
 
     /**
-     * What a card may still spend: what can be withdrawn (the balance less the minimum required balance and every
-     * amount on hold, other card authorizations included), plus the overdraft limit when the account may be overdrawn.
+     * What a card may still spend: what the account can pay out. That is the account's withdrawable balance, which
+     * already counts its overdraft limit (the core lowers the account's floor by it) and its minimum required balance,
+     * and takes off every amount on hold, other card authorizations included. Never add the overdraft limit to it
+     * again: it was once, and cards were approved up to twice the limit.
      */
-    public static BigDecimal available(final BigDecimal withdrawable, final boolean allowOverdraft, final BigDecimal overdraftLimit) {
-        final BigDecimal room = allowOverdraft && overdraftLimit != null ? overdraftLimit : BigDecimal.ZERO;
-        return withdrawable.add(room);
+    public static BigDecimal available(final SavingsAccount savings) {
+        return savings.getWithdrawableBalance();
     }
 
     /**

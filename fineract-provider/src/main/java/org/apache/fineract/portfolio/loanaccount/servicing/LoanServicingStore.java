@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.infrastructure.core.domain.JdbcSupport;
+import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -126,12 +127,22 @@ public class LoanServicingStore {
                 (rs, n) -> incomeLock(rs), loanId);
     }
 
-    public List<IncomeLock> openLocks(final Long officeId, final int limit) {
+    /** The office of the loan {@code loanIdColumn} names: its client's, else its group's. */
+    private static String loanOffice(final String loanIdColumn) {
+        return "(select coalesce(sc.office_id, sg.office_id) from m_loan sl left join m_client sc on sc.id = sl.client_id left join "
+                + "m_group sg on sg.id = sl.group_id where sl.id = " + loanIdColumn + ")";
+    }
+
+    /**
+     * Open income locks on loans of the offices {@code officePattern} matches (see {@link OfficeScope}); with
+     * {@code officeId}, only that office and the offices under it. Oldest first.
+     */
+    public List<IncomeLock> openLocks(final Long officeId, final int limit, final String officePattern) {
         final List<Object> args = new ArrayList<>();
-        String office = "";
+        String office = OfficeScope.within(loanOffice("k.loan_id"));
+        args.add(officePattern);
         if (officeId != null) {
-            office = " and k.loan_id in (select l2.id from m_loan l2 left join m_client c on c.id = l2.client_id left join m_group g on "
-                    + "g.id = l2.group_id where coalesce(c.office_id, g.office_id) = ?)";
+            office += OfficeScope.under(loanOffice("k.loan_id"));
             args.add(officeId);
         }
         return this.jdbcTemplate.query("select " + LOCK_COLUMNS + "where k.unlocked_at is null" + office
@@ -313,12 +324,16 @@ public class LoanServicingStore {
             BigDecimal over) {
     }
 
-    /** Active loans whose interest, fees and penalties (net of waivers) have passed their product's cost cap. */
-    public List<OverCap> overCap(final Long productId, final int limit) {
+    /**
+     * Active loans, of the offices {@code officePattern} matches, whose interest, fees and penalties (net of waivers)
+     * have passed their product's cost cap.
+     */
+    public List<OverCap> overCap(final Long productId, final int limit, final String officePattern) {
         final List<Object> args = new ArrayList<>();
-        String product = "";
+        String product = OfficeScope.within(loanOffice("l.id"));
+        args.add(officePattern);
         if (productId != null) {
-            product = " and l.product_id = ?";
+            product += " and l.product_id = ?";
             args.add(productId);
         }
         return this.jdbcTemplate

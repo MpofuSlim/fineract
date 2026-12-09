@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.infrastructure.core.domain.JdbcSupport;
+import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -76,9 +77,12 @@ public class CreditArrangementStore {
         return this.jdbcTemplate.query("select " + COLUMNS + "where a.id = ?", (rs, n) -> arrangement(rs), id).stream().findFirst();
     }
 
-    public List<Arrangement> arrangements(final Long clientId, final Long groupId, final String status, final int limit) {
-        final StringBuilder where = new StringBuilder("where 1 = 1");
+    /** Arrangements of clients and groups of the offices {@code officePattern} matches (see {@link OfficeScope}). */
+    public List<Arrangement> arrangements(final Long clientId, final Long groupId, final String status, final int limit,
+            final String officePattern) {
+        final StringBuilder where = new StringBuilder("where 1 = 1").append(OfficeScope.within("coalesce(c.office_id, g.office_id)"));
         final List<Object> args = new ArrayList<>();
+        args.add(officePattern);
         if (clientId != null) {
             where.append(" and a.client_id = ?");
             args.add(clientId);

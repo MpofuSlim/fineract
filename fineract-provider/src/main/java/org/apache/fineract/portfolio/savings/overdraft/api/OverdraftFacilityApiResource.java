@@ -35,9 +35,11 @@ import org.apache.fineract.commands.service.CommandWrapperBuilder;
 import org.apache.fineract.commands.service.PortfolioCommandSourceWritePlatformService;
 import org.apache.fineract.infrastructure.core.exception.UnrecognizedQueryParamException;
 import org.apache.fineract.infrastructure.core.serialization.DefaultToApiJsonSerializer;
+import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.portfolio.creditarrangement.CreditArrangementNotFoundException;
 import org.apache.fineract.portfolio.savings.overdraft.OverdraftFacilityService;
+import org.apache.fineract.portfolio.savings.overdraft.OverdraftFacilityStore;
 import org.springframework.stereotype.Component;
 
 @Path("/v1/savingsaccounts/{savingsId}/overdraftfacility")
@@ -52,6 +54,8 @@ public class OverdraftFacilityApiResource {
 
     private final PlatformSecurityContext context;
     private final OverdraftFacilityService service;
+    private final OverdraftFacilityStore store;
+    private final OfficeScope officeScope;
     private final PortfolioCommandSourceWritePlatformService commandsSourceWritePlatformService;
     private final DefaultToApiJsonSerializer<Object> toApiJsonSerializer;
 
@@ -62,6 +66,9 @@ public class OverdraftFacilityApiResource {
             + "the latest statement of a revolving facility, and every change. Needs READ_SAVINGSOVERDRAFT.")
     public String get(@PathParam("savingsId") @Parameter(description = "savingsId") final Long savingsId) {
         this.context.authenticatedUser().validateHasReadPermission("SAVINGSOVERDRAFT");
+        if (!this.officeScope.sees(this.store.account(savingsId).map(OverdraftFacilityStore.Account::officeId).orElse(null))) {
+            throw new CreditArrangementNotFoundException("savingsoverdraft", savingsId);
+        }
         return this.toApiJsonSerializer.serialize(this.service.view(savingsId, true)
                 .orElseThrow(() -> new CreditArrangementNotFoundException("savingsoverdraft", savingsId)));
     }

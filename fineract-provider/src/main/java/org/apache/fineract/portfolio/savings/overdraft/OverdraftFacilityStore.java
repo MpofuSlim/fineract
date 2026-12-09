@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.infrastructure.core.domain.JdbcSupport;
+import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -69,16 +70,24 @@ public class OverdraftFacilityStore {
                 .findFirst();
     }
 
-    public List<Facility> facilities(final String status, final Long officeId, final int limit) {
-        final StringBuilder where = new StringBuilder("where 1 = 1");
+    /** The office of the account a facility is on: its client's, else its group's. */
+    private static final String FACILITY_OFFICE = "(select coalesce(sc.office_id, sg.office_id) from m_savings_account ss left join "
+            + "m_client sc on sc.id = ss.client_id left join m_group sg on sg.id = ss.group_id where ss.id = f.savings_id)";
+
+    /**
+     * Facilities on accounts of the offices {@code officePattern} matches (see {@link OfficeScope}); with
+     * {@code officeId}, only that office and the offices under it.
+     */
+    public List<Facility> facilities(final String status, final Long officeId, final int limit, final String officePattern) {
+        final StringBuilder where = new StringBuilder("where 1 = 1").append(OfficeScope.within(FACILITY_OFFICE));
         final List<Object> args = new ArrayList<>();
+        args.add(officePattern);
         if (status != null) {
             where.append(" and f.status = ?");
             args.add(status);
         }
         if (officeId != null) {
-            where.append(" and f.savings_id in (select s.id from m_savings_account s left join m_client c on c.id = s.client_id left join "
-                    + "m_group g on g.id = s.group_id where coalesce(c.office_id, g.office_id) = ?)");
+            where.append(OfficeScope.under(FACILITY_OFFICE));
             args.add(officeId);
         }
         return this.jdbcTemplate.query(

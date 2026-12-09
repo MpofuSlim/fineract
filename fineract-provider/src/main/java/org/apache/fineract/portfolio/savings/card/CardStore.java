@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.infrastructure.core.domain.JdbcSupport;
+import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -123,9 +124,17 @@ public class CardStore {
         this.jdbcTemplate.queryForList("select id from m_card_authorization where id = ? for update", Long.class, id);
     }
 
-    public List<Authorization> list(final Long savingsId, final String status, final int limit) {
-        final StringBuilder where = new StringBuilder("where 1 = 1");
+    /** The office of the account an authorization is on: its client's, else its group's. */
+    private static final String AUTHORIZATION_OFFICE = "(select coalesce(sc.office_id, sg.office_id) from m_savings_account ss "
+            + "left join m_client sc on sc.id = ss.client_id left join m_group sg on sg.id = ss.group_id where ss.id = a.savings_id)";
+
+    /**
+     * Authorizations on accounts of the offices {@code officePattern} matches (see {@link OfficeScope}), newest first.
+     */
+    public List<Authorization> list(final Long savingsId, final String status, final int limit, final String officePattern) {
+        final StringBuilder where = new StringBuilder("where 1 = 1").append(OfficeScope.within(AUTHORIZATION_OFFICE));
         final List<Object> args = new ArrayList<>();
+        args.add(officePattern);
         if (savingsId != null) {
             where.append(" and a.savings_id = ?");
             args.add(savingsId);
@@ -215,11 +224,16 @@ public class CardStore {
 
     // ---- technical overdrafts ------------------------------------------------------------------------------------
 
-    public List<TechnicalOverdraft> technicalOverdrafts(final Long officeId, final int limit) {
+    /**
+     * Accounts past what they may go to, in the offices {@code officePattern} matches; with {@code officeId}, only that
+     * office and the offices under it.
+     */
+    public List<TechnicalOverdraft> technicalOverdrafts(final Long officeId, final int limit, final String officePattern) {
         final List<Object> args = new ArrayList<>();
-        String office = "";
+        String office = OfficeScope.within("coalesce(c.office_id, g.office_id)");
+        args.add(officePattern);
         if (officeId != null) {
-            office = " and coalesce(c.office_id, g.office_id) = ?";
+            office += OfficeScope.under("coalesce(c.office_id, g.office_id)");
             args.add(officeId);
         }
         return this.jdbcTemplate

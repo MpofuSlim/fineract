@@ -30,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 import org.apache.fineract.commands.service.PortfolioCommandSourceWritePlatformService;
 import org.apache.fineract.infrastructure.core.serialization.DefaultToApiJsonSerializer;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
+import org.apache.fineract.portfolio.loanaccount.servicing.LoanServicingAccess;
 import org.apache.fineract.portfolio.loanaccount.servicing.SecurityCoverService;
 import org.springframework.stereotype.Component;
 
@@ -43,6 +44,7 @@ public class LoanSecurityCoverApiResource {
     private final PortfolioCommandSourceWritePlatformService commandsSourceWritePlatformService;
     private final DefaultToApiJsonSerializer<Object> toApiJsonSerializer;
     private final SecurityCoverService service;
+    private final LoanServicingAccess access;
 
     @GET
     @Produces({ MediaType.APPLICATION_JSON })
@@ -52,6 +54,7 @@ public class LoanSecurityCoverApiResource {
             + "and piece of collateral (value, currency, whether it counts). Needs READ_LOANSECURITYCOVER.")
     public String get(@PathParam("loanId") @Parameter(description = "loanId") final Long loanId) {
         this.context.authenticatedUser().validateHasReadPermission("LOANSECURITYCOVER");
+        this.access.requireVisible(loanId);
         return this.toApiJsonSerializer.serialize(this.service.view(loanId));
     }
 }
