@@ -25,6 +25,7 @@ import org.apache.fineract.commands.domain.CommandSource;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
 import org.apache.fineract.infrastructure.core.data.CommandProcessingResult;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
+import org.apache.fineract.portfolio.loanaccount.servicing.LoanServicingGuard;
 import org.apache.fineract.portfolio.savings.overdraft.OverdraftFacilityService;
 import org.apache.fineract.portfolio.savings.pricing.WithdrawalLimitService;
 import org.springframework.stereotype.Component;
@@ -32,8 +33,9 @@ import org.springframework.stereotype.Component;
 /**
  * Rules on credit that bind whoever posts, checked as a command takes effect (from the posting guard, inside the
  * command's transaction, so a refusal undoes it): a loan drawing on a credit arrangement is approved or disbursed only
- * within it, a debit keeps within the account's withdrawal limits, and an account whose overdraft facility has expired
- * is not left overdrawn by a debit.
+ * within it, a loan meets its product's security cover and cost cap ({@link LoanServicingGuard}), a debit keeps within
+ * the account's withdrawal limits, and an account whose overdraft facility has expired is not left overdrawn by a
+ * debit.
  */
 @Component
 @RequiredArgsConstructor
@@ -45,6 +47,7 @@ public class CreditGuard {
     private final CreditArrangementService arrangements;
     private final OverdraftFacilityService overdrafts;
     private final WithdrawalLimitService withdrawalLimits;
+    private final LoanServicingGuard loanServicing;
 
     public void check(final CommandSource commandSource, final JsonCommand command, final CommandProcessingResult result) {
         final String entity = commandSource.getEntityName();
@@ -52,6 +55,7 @@ public class CreditGuard {
         if (entity == null || action == null) {
             return;
         }
+        this.loanServicing.check(entity, action, command);
         if ("LOAN".equals(entity) && LOAN_DRAWS.contains(action)) {
             final Long loanId = command.getLoanId() != null ? command.getLoanId() : command.entityId();
             this.store.arrangementOfLoan(loanId).ifPresent(id -> this.arrangements.requireRoomFor(id, DateUtils.getBusinessLocalDate(),
