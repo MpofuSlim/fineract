@@ -1,0 +1,401 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Loan insurance (BR comparison row 183). An insurance product names the
+         insurer, the loan charge that collects its premium, and the liability
+         account the premium is held in until it is paid to the insurer. Linking
+         it to a loan product offers it on that product's loans, optionally as
+         required. A loan that carries the premium charge gets a policy when it
+         is disbursed; claims are lodged against the policy, and a claim is paid
+         by the insurer's money arriving as a repayment on the loan. Collected
+         premiums are paid to the insurer by remittances: one ledger posting per
+         branch and currency, from the liability account to the bank account the
+         money leaves from. -->
+    <changeSet author="innbucks" id="innbucks-loan-insurance-tables">
+        <createTable tableName="m_loan_insurance_product">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_loan_insurance_product_name"/>
+            </column>
+            <column name="insurer_name" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(500)"/>
+            <column name="charge_id" type="BIGINT">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_loan_insurance_product_charge"
+                             foreignKeyName="fk_loan_insurance_product_charge" references="m_charge(id)"/>
+            </column>
+            <column name="premium_payable_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_insurance_product_payable" references="acc_gl_account(id)"/>
+            </column>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_loan_insurance_product_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createTable tableName="m_loan_product_insurance">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="loan_product_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_product_insurance_product" references="m_product_loan(id)"/>
+            </column>
+            <column name="insurance_product_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_product_insurance_insurance"
+                             references="m_loan_insurance_product(id)"/>
+            </column>
+            <column name="is_mandatory" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_loan_product_insurance" columnNames="loan_product_id, insurance_product_id"
+                             constraintName="uq_loan_product_insurance"/>
+        <createTable tableName="m_loan_insurance_policy">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="loan_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_insurance_policy_loan" references="m_loan(id)"/>
+            </column>
+            <column name="insurance_product_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_insurance_policy_product" references="m_loan_insurance_product(id)"/>
+            </column>
+            <column name="policy_number" type="VARCHAR(60)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_loan_insurance_policy_number"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sum_insured" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="end_date" type="DATE"/>
+            <column name="status" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cancel_reason" type="VARCHAR(500)"/>
+            <column name="cancelled_by" type="BIGINT">
+                <constraints foreignKeyName="fk_loan_insurance_policy_cancelled_by" references="m_appuser(id)"/>
+            </column>
+            <column name="cancelled_at" type="TIMESTAMP"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_loan_insurance_policy" columnNames="loan_id, insurance_product_id"
+                             constraintName="uq_loan_insurance_policy_loan"/>
+        <createTable tableName="m_loan_insurance_claim">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="policy_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_insurance_claim_policy" references="m_loan_insurance_policy(id)"/>
+            </column>
+            <column name="claim_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="event_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="claim_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(1000)"/>
+            <column name="status" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lodged_by" type="BIGINT">
+                <constraints foreignKeyName="fk_loan_insurance_claim_lodged_by" references="m_appuser(id)"/>
+            </column>
+            <column name="lodged_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="decided_by" type="BIGINT">
+                <constraints foreignKeyName="fk_loan_insurance_claim_decided_by" references="m_appuser(id)"/>
+            </column>
+            <column name="decided_at" type="TIMESTAMP"/>
+            <column name="loan_transaction_id" type="BIGINT">
+                <constraints unique="true" uniqueConstraintName="uq_loan_insurance_claim_transaction"
+                             foreignKeyName="fk_loan_insurance_claim_transaction" references="m_loan_transaction(id)"/>
+            </column>
+            <column name="paid_amount" type="DECIMAL(19,6)"/>
+            <column name="rejection_reason" type="VARCHAR(500)"/>
+        </createTable>
+        <createIndex tableName="m_loan_insurance_claim" indexName="idx_loan_insurance_claim_policy">
+            <column name="policy_id"/>
+        </createIndex>
+        <createTable tableName="m_loan_insurance_remittance">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="insurance_product_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_insurance_remittance_product"
+                             references="m_loan_insurance_product(id)"/>
+            </column>
+            <column name="remittance_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bank_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_insurance_remittance_bank" references="acc_gl_account(id)"/>
+            </column>
+            <column name="reference" type="VARCHAR(100)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_loan_insurance_remittance_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createTable tableName="m_loan_insurance_remittance_line">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="remittance_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_insurance_rline_remittance"
+                             references="m_loan_insurance_remittance(id)"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_insurance_rline_office" references="m_office(id)"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="transaction_id" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <!-- loan_charge_id carries no foreign key: a loan charge goes when its
+             loan is deleted, and what was paid to the insurer stays on record. -->
+        <createTable tableName="m_loan_insurance_remittance_item">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="remittance_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_insurance_ritem_remittance"
+                             references="m_loan_insurance_remittance(id)"/>
+            </column>
+            <column name="line_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_insurance_ritem_line" references="m_loan_insurance_remittance_line(id)"/>
+            </column>
+            <column name="policy_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_loan_insurance_ritem_policy" references="m_loan_insurance_policy(id)"/>
+            </column>
+            <column name="loan_charge_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_loan_insurance_remittance_item" indexName="idx_loan_insurance_ritem_charge">
+            <column name="loan_charge_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- Every write can be put under maker-checker; claims and remittances are
+         the ones a bank usually will. -->
+    <changeSet author="innbucks" id="innbucks-loan-insurance-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE entity_name IN ('LOANINSURANCEPRODUCT', 'LOANPRODUCTINSURANCE',
+                'LOANINSURANCEPOLICY', 'LOANINSURANCECLAIM', 'LOANINSURANCEREMITTANCE')
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_LOANINSURANCEPRODUCT"/>
+            <column name="entity_name" value="LOANINSURANCEPRODUCT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_LOANINSURANCEPRODUCT"/>
+            <column name="entity_name" value="LOANINSURANCEPRODUCT"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_LOANINSURANCEPRODUCT_CHECKER"/>
+            <column name="entity_name" value="LOANINSURANCEPRODUCT"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_LOANINSURANCEPRODUCT"/>
+            <column name="entity_name" value="LOANINSURANCEPRODUCT"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_LOANINSURANCEPRODUCT_CHECKER"/>
+            <column name="entity_name" value="LOANINSURANCEPRODUCT"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_LOANPRODUCTINSURANCE"/>
+            <column name="entity_name" value="LOANPRODUCTINSURANCE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_LOANPRODUCTINSURANCE_CHECKER"/>
+            <column name="entity_name" value="LOANPRODUCTINSURANCE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_LOANPRODUCTINSURANCE"/>
+            <column name="entity_name" value="LOANPRODUCTINSURANCE"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_LOANPRODUCTINSURANCE_CHECKER"/>
+            <column name="entity_name" value="LOANPRODUCTINSURANCE"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_LOANINSURANCEPOLICY"/>
+            <column name="entity_name" value="LOANINSURANCEPOLICY"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_LOANINSURANCEPOLICY"/>
+            <column name="entity_name" value="LOANINSURANCEPOLICY"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_LOANINSURANCEPOLICY_CHECKER"/>
+            <column name="entity_name" value="LOANINSURANCEPOLICY"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CANCEL_LOANINSURANCEPOLICY"/>
+            <column name="entity_name" value="LOANINSURANCEPOLICY"/>
+            <column name="action_name" value="CANCEL"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CANCEL_LOANINSURANCEPOLICY_CHECKER"/>
+            <column name="entity_name" value="LOANINSURANCEPOLICY"/>
+            <column name="action_name" value="CANCEL_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_LOANINSURANCECLAIM"/>
+            <column name="entity_name" value="LOANINSURANCECLAIM"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_LOANINSURANCECLAIM_CHECKER"/>
+            <column name="entity_name" value="LOANINSURANCECLAIM"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="SETTLE_LOANINSURANCECLAIM"/>
+            <column name="entity_name" value="LOANINSURANCECLAIM"/>
+            <column name="action_name" value="SETTLE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="SETTLE_LOANINSURANCECLAIM_CHECKER"/>
+            <column name="entity_name" value="LOANINSURANCECLAIM"/>
+            <column name="action_name" value="SETTLE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REJECT_LOANINSURANCECLAIM"/>
+            <column name="entity_name" value="LOANINSURANCECLAIM"/>
+            <column name="action_name" value="REJECT"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REJECT_LOANINSURANCECLAIM_CHECKER"/>
+            <column name="entity_name" value="LOANINSURANCECLAIM"/>
+            <column name="action_name" value="REJECT_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_LOANINSURANCEREMITTANCE"/>
+            <column name="entity_name" value="LOANINSURANCEREMITTANCE"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_LOANINSURANCEREMITTANCE"/>
+            <column name="entity_name" value="LOANINSURANCEREMITTANCE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_LOANINSURANCEREMITTANCE_CHECKER"/>
+            <column name="entity_name" value="LOANINSURANCEREMITTANCE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

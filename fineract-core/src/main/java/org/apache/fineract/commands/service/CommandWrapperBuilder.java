@@ -5063,4 +5063,88 @@ public class CommandWrapperBuilder {
         this.href = "/identifierformats/" + documentTypeId;
         return this;
     }
+
+    public CommandWrapperBuilder createLoanInsuranceProduct() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "LOANINSURANCEPRODUCT";
+        this.entityId = null;
+        this.href = "/loaninsuranceproducts";
+        return this;
+    }
+
+    public CommandWrapperBuilder updateLoanInsuranceProduct(final Long insuranceProductId) {
+        this.actionName = "UPDATE";
+        this.entityName = "LOANINSURANCEPRODUCT";
+        this.entityId = insuranceProductId;
+        this.href = "/loaninsuranceproducts/" + insuranceProductId;
+        return this;
+    }
+
+    /** Offers an insurance product on a loan product, or changes whether it is required there. */
+    public CommandWrapperBuilder linkLoanInsuranceProduct(final Long insuranceProductId) {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "LOANPRODUCTINSURANCE";
+        this.entityId = insuranceProductId;
+        this.href = "/loaninsuranceproducts/" + insuranceProductId + "/loanproducts";
+        return this;
+    }
+
+    public CommandWrapperBuilder unlinkLoanInsuranceProduct(final Long insuranceProductId, final Long loanProductId) {
+        this.actionName = "DELETE";
+        this.entityName = "LOANPRODUCTINSURANCE";
+        this.entityId = insuranceProductId;
+        this.subentityId = loanProductId;
+        this.href = "/loaninsuranceproducts/" + insuranceProductId + "/loanproducts/" + loanProductId;
+        return this;
+    }
+
+    public CommandWrapperBuilder updateLoanInsurancePolicy(final Long policyId) {
+        this.actionName = "UPDATE";
+        this.entityName = "LOANINSURANCEPOLICY";
+        this.entityId = policyId;
+        this.href = "/loaninsurancepolicies/" + policyId;
+        return this;
+    }
+
+    public CommandWrapperBuilder cancelLoanInsurancePolicy(final Long policyId) {
+        this.actionName = "CANCEL";
+        this.entityName = "LOANINSURANCEPOLICY";
+        this.entityId = policyId;
+        this.href = "/loaninsurancepolicies/" + policyId + "?command=cancel";
+        return this;
+    }
+
+    public CommandWrapperBuilder lodgeLoanInsuranceClaim(final Long policyId) {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "LOANINSURANCECLAIM";
+        this.entityId = policyId;
+        this.href = "/loaninsurancepolicies/" + policyId + "/claims";
+        return this;
+    }
+
+    public CommandWrapperBuilder settleLoanInsuranceClaim(final Long policyId, final Long claimId) {
+        this.actionName = "SETTLE";
+        this.entityName = "LOANINSURANCECLAIM";
+        this.entityId = policyId;
+        this.subentityId = claimId;
+        this.href = "/loaninsurancepolicies/" + policyId + "/claims/" + claimId + "?command=settle";
+        return this;
+    }
+
+    public CommandWrapperBuilder rejectLoanInsuranceClaim(final Long policyId, final Long claimId) {
+        this.actionName = "REJECT";
+        this.entityName = "LOANINSURANCECLAIM";
+        this.entityId = policyId;
+        this.subentityId = claimId;
+        this.href = "/loaninsurancepolicies/" + policyId + "/claims/" + claimId + "?command=reject";
+        return this;
+    }
+
+    public CommandWrapperBuilder createLoanInsuranceRemittance() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "LOANINSURANCEREMITTANCE";
+        this.entityId = null;
+        this.href = "/loaninsuranceremittances";
+        return this;
+    }
 }
