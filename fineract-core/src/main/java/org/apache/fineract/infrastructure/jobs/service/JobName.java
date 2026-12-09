@@ -81,6 +81,7 @@ public enum JobName {
     WORKING_CAPITAL_LOAN_COB_JOB("Working Capital Loan COB"), //
     EXPIRE_OVERDRAFT_FACILITIES("Expire Overdraft Facilities"), //
     EXPIRE_CARD_AUTHORIZATIONS("Expire Card Authorizations"), //
+    RETRY_HOOK_DELIVERIES("Retry Hook Deliveries"), //
     ; //
 
     private final String name;

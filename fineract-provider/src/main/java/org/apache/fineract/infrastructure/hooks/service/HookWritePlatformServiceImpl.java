@@ -126,11 +126,14 @@ public class HookWritePlatformServiceImpl implements HookWritePlatformService {
             var hook = hookRepository.findById(request.getId()).orElseThrow(() -> new HookNotFoundException(request.getId()));
             var changes = new HashMap<String, Object>();
 
-            if (!Objects.equals(request.getDisplayName(), hook.getName())) {
+            // the name and the switch were reported as changed but never applied, so a hook could not be switched off
+            if (request.getDisplayName() != null && !Objects.equals(request.getDisplayName(), hook.getName())) {
                 changes.put(HookUpdateRequest.Fields.displayName, request.getDisplayName());
+                hook.setName(request.getDisplayName());
             }
-            if (!Objects.equals(request.getIsActive(), hook.getIsActive())) {
+            if (request.getIsActive() != null && !Objects.equals(request.getIsActive(), hook.getIsActive())) {
                 changes.put(HookUpdateRequest.Fields.isActive, request.getIsActive());
+                hook.setIsActive(request.getIsActive());
             }
             var optionalTemplateId = Optional.ofNullable(request.getTemplateId());
 
@@ -238,11 +241,19 @@ public class HookWritePlatformServiceImpl implements HookWritePlatformService {
             }
 
             if (conf.getFieldName().equals(payloadURLName)) {
-                try {
-                    var service = processorHelper.createWebHookService(fieldValue);
-                    service.sendEmptyRequest().execute();
-                } catch (IOException re) {
-                    baseDataValidator.reset().failWithCodeNoParameterAddedToErrorCode("url.invalid");
+                if (template.getName().equalsIgnoreCase(webTemplateName)) {
+                    // a web hook's deliveries are recorded and retried, so its receiver need not answer now; the URL
+                    // must be an http or https URL, with or without a trailing slash
+                    if (fieldValue == null || okhttp3.HttpUrl.parse(fieldValue.trim()) == null) {
+                        baseDataValidator.reset().failWithCodeNoParameterAddedToErrorCode("url.invalid");
+                    }
+                } else {
+                    try {
+                        var service = processorHelper.createWebHookService(fieldValue);
+                        service.sendEmptyRequest().execute();
+                    } catch (IOException | IllegalArgumentException re) {
+                        baseDataValidator.reset().failWithCodeNoParameterAddedToErrorCode("url.invalid");
+                    }
                 }
             }
         }

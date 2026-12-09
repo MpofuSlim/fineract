@@ -4945,4 +4945,32 @@ public class CommandWrapperBuilder {
         this.href = "/loanproducts/" + productId + "/costcap";
         return this;
     }
+
+    /** Permission REDELIVER_HOOKDELIVERY. */
+    public CommandWrapperBuilder redeliverHookDelivery(final Long deliveryId) {
+        this.actionName = "REDELIVER";
+        this.entityName = "HOOKDELIVERY";
+        this.entityId = deliveryId;
+        this.href = "/hookdeliveries/" + deliveryId + "?command=redeliver";
+        return this;
+    }
+
+    /** Permission UPDATE_HOOKSIGNINGSECRET. The secret is masked in the stored command. */
+    public CommandWrapperBuilder updateHookSigningSecret(final Long hookId) {
+        this.actionName = "UPDATE";
+        this.entityName = "HOOKSIGNINGSECRET";
+        this.entityId = hookId;
+        this.href = "/hooks/" + hookId + "/signingsecret";
+        this.sanitizeJsonKeys = new HashSet<>(Arrays.asList("secret"));
+        return this;
+    }
+
+    /** Permission DELETE_HOOKSIGNINGSECRET. */
+    public CommandWrapperBuilder deleteHookSigningSecret(final Long hookId) {
+        this.actionName = "DELETE";
+        this.entityName = "HOOKSIGNINGSECRET";
+        this.entityId = hookId;
+        this.href = "/hooks/" + hookId + "/signingsecret";
+        return this;
+    }
 }

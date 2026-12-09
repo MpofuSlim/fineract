@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <!-- Reliable web hooks and the event feed. Every web hook delivery is
+         recorded (m_hook_delivery) with its attempts and the receiver's last
+         answer, retried by the Retry Hook Deliveries job, and kept for
+         hook-delivery-retention-days once delivered or abandoned. A hook may
+         sign its deliveries with a secret (m_hook_signing_secret), never
+         returned by the API. The event feed reads processed commands in the
+         order they took effect; two partial indexes serve it. Times are
+         UTC. -->
+    <changeSet author="innbucks" id="innbucks-hook-delivery-tables">
+        <createTable tableName="m_hook_delivery">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="hook_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_hook_delivery_hook" references="m_hook(id)" deleteCascade="true"/>
+            </column>
+            <column name="entity_name" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="action_name" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content_type" type="VARCHAR(50)"/>
+            <column name="payload" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(12)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="attempts" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_status_code" type="INT"/>
+            <column name="last_error" type="VARCHAR(500)"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_attempt_at" type="TIMESTAMP"/>
+            <column name="next_attempt_at" type="TIMESTAMP"/>
+            <column name="delivered_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="m_hook_delivery" indexName="idx_hook_delivery_hook">
+            <column name="hook_id"/>
+        </createIndex>
+        <createIndex tableName="m_hook_delivery" indexName="idx_hook_delivery_due">
+            <column name="status"/>
+            <column name="next_attempt_at"/>
+        </createIndex>
+        <createTable tableName="m_hook_signing_secret">
+            <column name="hook_id" type="BIGINT">
+                <constraints primaryKey="true" nullable="false" foreignKeyName="fk_hook_signing_secret_hook" references="m_hook(id)" deleteCascade="true"/>
+            </column>
+            <column name="secret" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="BIGINT">
+                <constraints foreignKeyName="fk_hook_signing_secret_by" references="m_appuser(id)"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-event-feed-indexes" dbms="postgresql" runInTransaction="false">
+        <sql>CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_command_source_feed ON m_portfolio_command_source ((COALESCE(checked_on_date_utc, made_on_date_utc)), id) WHERE status = 1</sql>
+        <sql>CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_command_source_in_flight ON m_portfolio_command_source (made_on_date_utc) WHERE status = 4</sql>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-retry-hook-deliveries-job">
+        <insert tableName="job">
+            <column name="name" value="Retry Hook Deliveries"/>
+            <column name="display_name" value="Retry Hook Deliveries"/>
+            <column name="cron_expression" value="0 0/1 * * * ?"/>
+            <column name="create_time" valueDate="${current_datetime}"/>
+            <column name="task_priority" valueNumeric="5"/>
+            <column name="group_name"/>
+            <column name="previous_run_start_time"/>
+            <column name="job_key" value="Retry Hook Deliveries _ DEFAULT"/>
+            <column name="initializing_errorlog"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="currently_running" valueBoolean="false"/>
+            <column name="updates_allowed" valueBoolean="true"/>
+            <column name="scheduler_group" valueNumeric="0"/>
+            <column name="is_misfired" valueBoolean="false"/>
+            <column name="node_id" valueNumeric="1"/>
+            <column name="is_mismatched_job" valueBoolean="true"/>
+            <column name="short_name" value="HK_RTRY"/>
+        </insert>
+    </changeSet>
+    <changeSet author="innbucks" id="innbucks-hook-delivery-retention-config">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM c_configuration WHERE name = 'hook-delivery-retention-days'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="hook-delivery-retention-days"/>
+            <column name="value" valueNumeric="30"/>
+            <column name="date_value"/>
+            <column name="string_value"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="How many days a web hook delivery is kept once it is delivered or abandoned. Failed deliveries still being retried are kept until they finish."/>
+        </insert>
+    </changeSet>
+
+    <!-- Permissions. No role holds any of them until an operator grants it
+         (ALL_FUNCTIONS holders already can). -->
+    <changeSet author="innbucks" id="innbucks-hook-delivery-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="configuration"/>
+            <column name="code" value="READ_HOOKDELIVERY"/>
+            <column name="entity_name" value="HOOKDELIVERY"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="configuration"/>
+            <column name="code" value="REDELIVER_HOOKDELIVERY"/>
+            <column name="entity_name" value="HOOKDELIVERY"/>
+            <column name="action_name" value="REDELIVER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="configuration"/>
+            <column name="code" value="REDELIVER_HOOKDELIVERY_CHECKER"/>
+            <column name="entity_name" value="HOOKDELIVERY"/>
+            <column name="action_name" value="REDELIVER_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="configuration"/>
+            <column name="code" value="UPDATE_HOOKSIGNINGSECRET"/>
+            <column name="entity_name" value="HOOKSIGNINGSECRET"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="configuration"/>
+            <column name="code" value="UPDATE_HOOKSIGNINGSECRET_CHECKER"/>
+            <column name="entity_name" value="HOOKSIGNINGSECRET"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="configuration"/>
+            <column name="code" value="DELETE_HOOKSIGNINGSECRET"/>
+            <column name="entity_name" value="HOOKSIGNINGSECRET"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="configuration"/>
+            <column name="code" value="DELETE_HOOKSIGNINGSECRET_CHECKER"/>
+            <column name="entity_name" value="HOOKSIGNINGSECRET"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="configuration"/>
+            <column name="code" value="READ_EVENTFEED"/>
+            <column name="entity_name" value="EVENTFEED"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
