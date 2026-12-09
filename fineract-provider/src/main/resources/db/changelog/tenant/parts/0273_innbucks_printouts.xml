@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Printouts on the bank's own layouts (BR comparison rows 84, 102, 105,
+         140, 142): a receipt slip for a savings or loan transaction, an
+         accounting voucher for any journal posting, and a certificate for a
+         fixed or recurring deposit. A layout is a print template: HTML with
+         Mustache placeholders, one default per kind. With no template of a
+         kind, the built-in layout shipped with the release is used. -->
+    <changeSet author="innbucks" id="innbucks-print-template-table">
+        <createTable tableName="m_print_template">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_print_template_name"/>
+            </column>
+            <column name="kind" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="body" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_default" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_print_template_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="BIGINT">
+                <constraints foreignKeyName="fk_print_template_updated_by" references="m_appuser(id)"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <!-- Every printout, so a reprint says it is a copy: copy 1 is the
+         original. The record's office keeps the register to each user's
+         offices. The template is named as it was, so deleting one keeps the
+         register readable. -->
+    <changeSet author="innbucks" id="innbucks-printout-table">
+        <createTable tableName="m_printout">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="kind" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="record_ref" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints foreignKeyName="fk_printout_office" references="m_office(id)"/>
+            </column>
+            <column name="template_id" type="BIGINT"/>
+            <column name="template_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="copy_number" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="printed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_printout_printed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="printed_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_printout" columnNames="kind, record_ref, copy_number" constraintName="uq_printout_copy"/>
+    </changeSet>
+
+    <!-- Reading templates, adding, changing and deleting them (each can be put
+         under maker-checker), and reading the register. Printing needs only
+         the right to read the record printed. -->
+    <changeSet author="innbucks" id="innbucks-printout-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE entity_name IN ('PRINTTEMPLATE', 'PRINTOUT')
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_PRINTTEMPLATE"/>
+            <column name="entity_name" value="PRINTTEMPLATE"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_PRINTTEMPLATE"/>
+            <column name="entity_name" value="PRINTTEMPLATE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_PRINTTEMPLATE_CHECKER"/>
+            <column name="entity_name" value="PRINTTEMPLATE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_PRINTTEMPLATE"/>
+            <column name="entity_name" value="PRINTTEMPLATE"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_PRINTTEMPLATE_CHECKER"/>
+            <column name="entity_name" value="PRINTTEMPLATE"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_PRINTTEMPLATE"/>
+            <column name="entity_name" value="PRINTTEMPLATE"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="DELETE_PRINTTEMPLATE_CHECKER"/>
+            <column name="entity_name" value="PRINTTEMPLATE"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_PRINTOUT"/>
+            <column name="entity_name" value="PRINTOUT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

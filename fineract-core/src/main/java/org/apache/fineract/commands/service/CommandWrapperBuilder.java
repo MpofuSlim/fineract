@@ -4311,6 +4311,30 @@ public class CommandWrapperBuilder {
         return this;
     }
 
+    public CommandWrapperBuilder createPrintTemplate() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "PRINTTEMPLATE";
+        this.entityId = null;
+        this.href = "/printtemplates";
+        return this;
+    }
+
+    public CommandWrapperBuilder updatePrintTemplate(final Long templateId) {
+        this.actionName = "UPDATE";
+        this.entityName = "PRINTTEMPLATE";
+        this.entityId = templateId;
+        this.href = "/printtemplates/" + templateId;
+        return this;
+    }
+
+    public CommandWrapperBuilder deletePrintTemplate(final Long templateId) {
+        this.actionName = "DELETE";
+        this.entityName = "PRINTTEMPLATE";
+        this.entityId = templateId;
+        this.href = "/printtemplates/" + templateId;
+        return this;
+    }
+
     /**
      * Permission CREATE_SAVINGSACCOUNTPARTY: a joint holder, signatory, attorney or mandate holder on a savings
      * account.
