@@ -4332,6 +4332,9 @@ public class CommandWrapperBuilder {
         this.entityName = "PRINTTEMPLATE";
         this.entityId = templateId;
         this.href = "/printtemplates/" + templateId;
+        return this;
+    }
+
     public CommandWrapperBuilder createAccountAlert() {
         this.actionName = ACTION_CREATE;
         this.entityName = "ACCOUNTALERT";
