@@ -45,6 +45,7 @@ import org.apache.fineract.portfolio.savings.data.SavingsAccountTransactionData;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountChargesPaidByData;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountTransactionDataComparator;
 import org.apache.fineract.portfolio.savings.domain.SavingsHelper;
+import org.apache.fineract.portfolio.savings.domain.interest.InterestRatePlan;
 import org.apache.fineract.portfolio.savings.domain.interest.PostingPeriod;
 import org.apache.fineract.portfolio.tax.data.TaxComponentData;
 import org.apache.fineract.portfolio.tax.service.TaxUtils;
@@ -206,7 +207,7 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
             final boolean isSavingsInterestPostingAtCurrentPeriodEnd, final BigDecimal overdraftInterestRateAsFraction,
             final Money minOverdraftForInterestCalculation, final boolean isUserPosting, final Integer financialYearBeginningMonth,
             final boolean allowOverdraft, final List<PostingPeriod> allPostingPeriods, Boolean isOverdraftTransacction,
-            final BigDecimal maxBalanceForInterestCalculation) {
+            final BigDecimal maxBalanceForInterestCalculation, final InterestRatePlan ratePlan) {
 
         if (txs == null || txs.isEmpty()) {
             return periodStartingBalance;
@@ -216,7 +217,7 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
                 compoundingPeriodType, interestCalculationType, interestRateAsFraction, daysInYear, upToInterestCalculationDate,
                 interestPostTransactions, isInterestTransfer, minBalanceForInterestCalculation, isSavingsInterestPostingAtCurrentPeriodEnd,
                 overdraftInterestRateAsFraction, minOverdraftForInterestCalculation, isUserPosting, financialYearBeginningMonth,
-                allowOverdraft, maxBalanceForInterestCalculation);
+                allowOverdraft, maxBalanceForInterestCalculation, ratePlan);
 
         periodStartingBalance = postingPeriod.closingBalance();
         postingPeriod.setOverdraftInterest(isOverdraftTransacction);
@@ -300,6 +301,14 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
         final Money minOverdraftForInterestCalculation = Money.of(savingsAccountData.getCurrency(),
                 savingsAccountData.getMinOverdraftForInterestCalculation());
         final MonetaryCurrency monetaryCurrency = MonetaryCurrency.fromCurrencyData(savingsAccountData.getCurrency());
+        // dated, tiered or index-linked rates: only a plain savings account on the daily balance method has a plan
+        final Integer depositType = savingsAccountData.getDepositTypeId();
+        final InterestRatePlan ratePlan = (depositType == null || depositType == 100)
+                && interestCalculationType == SavingsInterestCalculationType.DAILY_BALANCE
+                        ? this.savingsHelper.ratePlanFor(savingsAccountData.getId(),
+                                savingsAccountData.getSavingsProductId() != null ? savingsAccountData.getSavingsProductId()
+                                        : savingsAccountData.getProductId())
+                        : null;
 
         for (final LocalDateInterval periodInterval : postingPeriodIntervals) {
 
@@ -324,14 +333,14 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
                         upToInterestCalculationDate, interestPostTransactions, isInterestTransfer, minBalanceForInterestCalculation,
                         isSavingsInterestPostingAtCurrentPeriodEnd, overdraftInterestRateAsFraction, minOverdraftForInterestCalculation,
                         isUserPosting, financialYearBeginningMonth, savingsAccountData.isAllowOverdraft(), allPostingPeriods,
-                        isOverdraftAccountType ? true : false, savingsAccountData.getMaxBalanceForInterestCalculation());
+                        isOverdraftAccountType ? true : false, savingsAccountData.getMaxBalanceForInterestCalculation(), ratePlan);
 
                 periodStartingBalance = appendPostingPeriodIfAny(periodInterval, periodStartingBalance, secondaryInterestPublication,
                         monetaryCurrency, compoundingPeriodType, interestCalculationType, interestRateAsFraction, daysInYearType.getValue(),
                         upToInterestCalculationDate, interestPostTransactions, isInterestTransfer, minBalanceForInterestCalculation,
                         isSavingsInterestPostingAtCurrentPeriodEnd, overdraftInterestRateAsFraction, minOverdraftForInterestCalculation,
                         isUserPosting, financialYearBeginningMonth, savingsAccountData.isAllowOverdraft(), allPostingPeriods,
-                        isOverdraftAccountType ? false : true, savingsAccountData.getMaxBalanceForInterestCalculation());
+                        isOverdraftAccountType ? false : true, savingsAccountData.getMaxBalanceForInterestCalculation(), ratePlan);
 
             } else {
                 periodStartingBalance = appendPostingPeriodIfAny(periodInterval, periodStartingBalance,
@@ -340,7 +349,7 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
                         interestPostTransactions, isInterestTransfer, minBalanceForInterestCalculation,
                         isSavingsInterestPostingAtCurrentPeriodEnd, overdraftInterestRateAsFraction, minOverdraftForInterestCalculation,
                         isUserPosting, financialYearBeginningMonth, savingsAccountData.isAllowOverdraft(), allPostingPeriods, false,
-                        savingsAccountData.getMaxBalanceForInterestCalculation());
+                        savingsAccountData.getMaxBalanceForInterestCalculation(), ratePlan);
             }
         }
 

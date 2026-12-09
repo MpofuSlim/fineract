@@ -37,6 +37,8 @@ public class EndOfDayBalance {
      * is worked out on: the balance itself, and the opening and closing balances, stay what they are.
      */
     private final BigDecimal interestBalanceCap;
+    /** Rates by day or balance for a positive balance; null to earn the account's own rate. */
+    private final InterestRatePlan ratePlan;
 
     public static EndOfDayBalance from(final LocalDate date, final Money openingBalance, final Money endOfDayBalance,
             final int numberOfDays) {
@@ -49,11 +51,17 @@ public class EndOfDayBalance {
 
     private EndOfDayBalance(final LocalDate date, final Money openingBalance, final Money endOfDayBalance, final int numberOfDays,
             final BigDecimal interestBalanceCap) {
+        this(date, openingBalance, endOfDayBalance, numberOfDays, interestBalanceCap, null);
+    }
+
+    private EndOfDayBalance(final LocalDate date, final Money openingBalance, final Money endOfDayBalance, final int numberOfDays,
+            final BigDecimal interestBalanceCap, final InterestRatePlan ratePlan) {
         this.date = date;
         this.openingBalance = openingBalance;
         this.endOfDayBalance = endOfDayBalance;
         this.numberOfDays = numberOfDays;
         this.interestBalanceCap = interestBalanceCap;
+        this.ratePlan = ratePlan;
     }
 
     /**
@@ -62,7 +70,22 @@ public class EndOfDayBalance {
      * @return the same balance, earning interest on no more than the cap
      */
     public EndOfDayBalance withInterestBalanceCap(final BigDecimal cap) {
-        return new EndOfDayBalance(this.date, this.openingBalance, this.endOfDayBalance, this.numberOfDays, cap);
+        return new EndOfDayBalance(this.date, this.openingBalance, this.endOfDayBalance, this.numberOfDays, cap, this.ratePlan);
+    }
+
+    /**
+     * @param plan
+     *            rates by day or balance; null for the account's own rate
+     * @return the same balance, earning interest under the plan
+     */
+    public EndOfDayBalance withRatePlan(final InterestRatePlan plan) {
+        return new EndOfDayBalance(this.date, this.openingBalance, this.endOfDayBalance, this.numberOfDays, this.interestBalanceCap, plan);
+    }
+
+    /** Interest under the plan on what earns of a positive balance, over this balance's days. */
+    private BigDecimal planned(final BigDecimal balance, final long daysInYear, final BigDecimal interestRateAsFraction) {
+        return this.ratePlan.interest(this.date, this.numberOfDays, earning(balance), daysInYear, interestRateAsFraction).setScale(9,
+                MoneyHelper.getRoundingMode());
     }
 
     public BigDecimal getInterestBalanceCap() {
@@ -113,7 +136,9 @@ public class EndOfDayBalance {
         final BigDecimal realBalanceForInterestCalculation = this.endOfDayBalance.getAmount().add(interestToCompound);
         if (realBalanceForInterestCalculation.compareTo(BigDecimal.ZERO) >= 0) {
             // the minimum is met by the whole balance; interest is paid on no more than the cap
-            if (realBalanceForInterestCalculation.compareTo(minBalanceForInterestCalculation) >= 0) {
+            if (realBalanceForInterestCalculation.compareTo(minBalanceForInterestCalculation) >= 0 && this.ratePlan != null) {
+                interest = planned(realBalanceForInterestCalculation, daysInYear, interestRateAsFraction);
+            } else if (realBalanceForInterestCalculation.compareTo(minBalanceForInterestCalculation) >= 0) {
                 final BigDecimal multiplicand = BigDecimal.ONE.divide(BigDecimal.valueOf(daysInYear), MathContext.DECIMAL64);
                 final BigDecimal dailyInterestRate = interestRateAsFraction.multiply(multiplicand, MathContext.DECIMAL64);
                 final BigDecimal periodicInterestRate = dailyInterestRate.multiply(BigDecimal.valueOf(this.numberOfDays),
@@ -149,7 +174,10 @@ public class EndOfDayBalance {
         BigDecimal futureValue = presentValue.setScale(9, MoneyHelper.getRoundingMode());
 
         if (presentValue.compareTo(BigDecimal.ZERO) >= 0) {
-            if (presentValue.compareTo(minBalanceForInterestCalculation) >= 0) {
+            if (presentValue.compareTo(minBalanceForInterestCalculation) >= 0 && this.ratePlan != null) {
+                // under a plan the rate can change from day to day: simple interest over the run of days
+                futureValue = presentValue.add(planned(presentValue, daysInYear, interestRateAsFraction));
+            } else if (presentValue.compareTo(minBalanceForInterestCalculation) >= 0) {
                 final BigDecimal r = interestRateAsFraction.multiply(multiplicand);
 
                 final BigDecimal interestRateForCompoundingPeriodPlusOne = BigDecimal.ONE.add(r);
@@ -232,7 +260,8 @@ public class EndOfDayBalance {
             daysOfBalance = balancePeriodInterval.daysInPeriodInclusiveOfEndDate();
         }
 
-        return new EndOfDayBalance(balanceStartDate, startingBalance, this.endOfDayBalance, daysOfBalance, this.interestBalanceCap);
+        return new EndOfDayBalance(balanceStartDate, startingBalance, this.endOfDayBalance, daysOfBalance, this.interestBalanceCap,
+                this.ratePlan);
     }
 
     public boolean contains(final LocalDateInterval compoundingPeriodInterval) {

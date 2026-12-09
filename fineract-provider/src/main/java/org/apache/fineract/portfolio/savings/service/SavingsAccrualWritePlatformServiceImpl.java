@@ -49,8 +49,11 @@ import org.apache.fineract.portfolio.savings.domain.SavingsAccountRepositoryWrap
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountTransaction;
 import org.apache.fineract.portfolio.savings.domain.SavingsHelper;
 import org.apache.fineract.portfolio.savings.domain.interest.CompoundInterestValues;
+import org.apache.fineract.portfolio.savings.domain.interest.InterestRatePlan;
 import org.apache.fineract.portfolio.savings.domain.interest.PostingPeriod;
 import org.apache.fineract.portfolio.savings.domain.interest.SavingsAccountTransactionDetailsForPostingPeriod;
+import org.apache.fineract.portfolio.savings.pricing.PricingStore;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,11 +68,22 @@ public class SavingsAccrualWritePlatformServiceImpl implements SavingsAccrualWri
     private final SavingsHelper savingsHelper;
     private final ConfigurationDomainService configurationDomainService;
     private final SavingsAccountDomainService savingsAccountDomainService;
+    private PricingStore pricingStore;
+
+    @Autowired(required = false)
+    public void setPricingStore(final PricingStore pricingStore) {
+        this.pricingStore = pricingStore;
+    }
 
     @Transactional
     @Override
     public void addAccrualEntries(LocalDate tillDate) throws JobExecutionException {
-        final List<SavingsAccrualData> savingsAccrualData = savingsAccountReadPlatformService.retrievePeriodicAccrualData(tillDate, null);
+        final List<SavingsAccrualData> savingsAccrualData = new ArrayList<>(
+                savingsAccountReadPlatformService.retrievePeriodicAccrualData(tillDate, null));
+        if (this.pricingStore != null) {
+            // accounts at a nominal 0% that earn under a rate plan: Fineract's own selection leaves them out
+            savingsAccrualData.addAll(this.pricingStore.zeroRateAccrualAccounts(tillDate));
+        }
         final Integer financialYearBeginningMonth = configurationDomainService.retrieveFinancialYearBeginningMonth();
         final boolean isSavingsInterestPostingAtCurrentPeriodEnd = this.configurationDomainService
                 .isSavingsInterestPostingAtCurrentPeriodEnd();
@@ -135,6 +149,8 @@ public class SavingsAccrualWritePlatformServiceImpl implements SavingsAccrualWri
         final Money minBalanceForInterestCalculation = Money.of(currency, savingsAccount.getMinBalanceForInterestCalculation());
         List<SavingsAccountTransactionDetailsForPostingPeriod> savingsAccountTransactionDetailsForPostingPeriodList = savingsAccount
                 .toSavingsAccountTransactionDetailsForPostingPeriodList();
+        // accrue under the same rate plan the interest will be posted under (the assembler set the account's helpers)
+        final InterestRatePlan ratePlan = savingsAccount.ratePlan(interestCalculationType);
         for (final LocalDateInterval periodInterval : postingPeriodIntervals) {
             if (DateUtils.isDateInTheFuture(periodInterval.endDate())) {
                 continue;
@@ -145,7 +161,7 @@ public class SavingsAccrualWritePlatformServiceImpl implements SavingsAccrualWri
                     savingsAccountTransactionDetailsForPostingPeriodList, currency, compoundingPeriodType, interestCalculationType,
                     interestRateAsFraction, daysInYearType.getValue(), tillDate, interestPostTransactions, isInterestTransfer,
                     minBalanceForInterestCalculation, isSavingsInterestPostingAtCurrentPeriodEnd, BigDecimal.ZERO, Money.zero(currency),
-                    isUserPosting, financialYearBeginningMonth, savingsAccount.getMaxBalanceForInterestCalculation());
+                    isUserPosting, financialYearBeginningMonth, savingsAccount.getMaxBalanceForInterestCalculation(), ratePlan);
 
             postingPeriod.setOverdraftInterestRateAsFraction(
                     savingsAccount.getNominalAnnualInterestRateOverdraft().divide(BigDecimal.valueOf(100), mc));

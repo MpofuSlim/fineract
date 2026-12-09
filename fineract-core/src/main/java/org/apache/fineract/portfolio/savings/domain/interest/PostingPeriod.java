@@ -119,6 +119,27 @@ public final class PostingPeriod {
             final Money minBalanceForInterestCalculation, final boolean isSavingsInterestPostingAtCurrentPeriodEnd,
             final BigDecimal overdraftInterestRateAsFraction, final Money minOverdraftForInterestCalculation, boolean isUserPosting,
             int financialYearBeginningMonth, final BigDecimal interestBalanceCap) {
+        return createFrom(periodInterval, periodStartingBalance, orderedListOfTransactions, currency, interestCompoundingPeriodType,
+                interestCalculationType, interestRateAsFraction, daysInYear, upToInterestCalculationDate, interestPostTransactions,
+                isInterestTransfer, minBalanceForInterestCalculation, isSavingsInterestPostingAtCurrentPeriodEnd,
+                overdraftInterestRateAsFraction, minOverdraftForInterestCalculation, isUserPosting, financialYearBeginningMonth,
+                interestBalanceCap, null);
+    }
+
+    /**
+     * @param interestBalanceCap
+     *            the most of a positive balance that earns interest on any day; null for no limit
+     * @param ratePlan
+     *            rates by day or balance for a positive balance; null for the account's own rate
+     */
+    public static PostingPeriod createFrom(final LocalDateInterval periodInterval, final Money periodStartingBalance,
+            final List<SavingsAccountTransactionDetailsForPostingPeriod> orderedListOfTransactions, final MonetaryCurrency currency,
+            final SavingsCompoundingInterestPeriodType interestCompoundingPeriodType,
+            final SavingsInterestCalculationType interestCalculationType, final BigDecimal interestRateAsFraction, final long daysInYear,
+            final LocalDate upToInterestCalculationDate, Collection<Long> interestPostTransactions, boolean isInterestTransfer,
+            final Money minBalanceForInterestCalculation, final boolean isSavingsInterestPostingAtCurrentPeriodEnd,
+            final BigDecimal overdraftInterestRateAsFraction, final Money minOverdraftForInterestCalculation, boolean isUserPosting,
+            int financialYearBeginningMonth, final BigDecimal interestBalanceCap, final InterestRatePlan ratePlan) {
 
         final List<EndOfDayBalance> accountEndOfDayBalances = new ArrayList<>();
         boolean interestTransfered = false;
@@ -176,12 +197,25 @@ public final class PostingPeriod {
         }
 
         final List<CompoundingPeriod> compoundingPeriods = compoundingPeriodsInPostingPeriod(periodInterval, interestCompoundingPeriodType,
-                capped(accountEndOfDayBalances, interestBalanceCap), upToInterestCalculationDate, financialYearBeginningMonth);
+                planned(capped(accountEndOfDayBalances, interestBalanceCap), ratePlan), upToInterestCalculationDate,
+                financialYearBeginningMonth);
 
         return new PostingPeriod(periodInterval, currency, periodStartingBalance, openingDayBalance, interestCompoundingPeriodType,
                 interestCalculationType, interestRateAsFraction, daysInYear, compoundingPeriods, interestTransfered,
                 minBalanceForInterestCalculation, isSavingsInterestPostingAtCurrentPeriodEnd, overdraftInterestRateAsFraction,
                 minOverdraftForInterestCalculation, isUserPosting, financialYearBeginningMonth);
+    }
+
+    /** The balances, each earning interest under the plan; unchanged when there is none. */
+    static List<EndOfDayBalance> planned(final List<EndOfDayBalance> balances, final InterestRatePlan ratePlan) {
+        if (ratePlan == null) {
+            return balances;
+        }
+        final List<EndOfDayBalance> planned = new ArrayList<>(balances.size());
+        for (final EndOfDayBalance balance : balances) {
+            planned.add(balance.withRatePlan(ratePlan));
+        }
+        return planned;
     }
 
     /**
@@ -226,6 +260,28 @@ public final class PostingPeriod {
             final Money minBalanceForInterestCalculation, final boolean isSavingsInterestPostingAtCurrentPeriodEnd,
             final BigDecimal overdraftInterestRateAsFraction, final Money minOverdraftForInterestCalculation, boolean isUserPosting,
             int financialYearBeginningMonth, final boolean isAllowOverdraft, final BigDecimal interestBalanceCap) {
+        return createFromDTO(periodInterval, periodStartingBalance, orderedListOfTransactions, currency, interestCompoundingPeriodType,
+                interestCalculationType, interestRateAsFraction, daysInYear, upToInterestCalculationDate, interestPostTransactions,
+                isInterestTransfer, minBalanceForInterestCalculation, isSavingsInterestPostingAtCurrentPeriodEnd,
+                overdraftInterestRateAsFraction, minOverdraftForInterestCalculation, isUserPosting, financialYearBeginningMonth,
+                isAllowOverdraft, interestBalanceCap, null);
+    }
+
+    /**
+     * @param interestBalanceCap
+     *            the most of a positive balance that earns interest on any day; null for no limit
+     * @param ratePlan
+     *            rates by day or balance for a positive balance; null for the account's own rate
+     */
+    public static PostingPeriod createFromDTO(final LocalDateInterval periodInterval, final Money periodStartingBalance,
+            final List<SavingsAccountTransactionData> orderedListOfTransactions, final MonetaryCurrency currency,
+            final SavingsCompoundingInterestPeriodType interestCompoundingPeriodType,
+            final SavingsInterestCalculationType interestCalculationType, final BigDecimal interestRateAsFraction, final long daysInYear,
+            final LocalDate upToInterestCalculationDate, Collection<Long> interestPostTransactions, boolean isInterestTransfer,
+            final Money minBalanceForInterestCalculation, final boolean isSavingsInterestPostingAtCurrentPeriodEnd,
+            final BigDecimal overdraftInterestRateAsFraction, final Money minOverdraftForInterestCalculation, boolean isUserPosting,
+            int financialYearBeginningMonth, final boolean isAllowOverdraft, final BigDecimal interestBalanceCap,
+            final InterestRatePlan ratePlan) {
 
         final List<EndOfDayBalance> accountEndOfDayBalances = new ArrayList<>();
         boolean interestTransfered = false;
@@ -284,7 +340,8 @@ public final class PostingPeriod {
         }
 
         final List<CompoundingPeriod> compoundingPeriods = compoundingPeriodsInPostingPeriod(periodInterval, interestCompoundingPeriodType,
-                capped(accountEndOfDayBalances, interestBalanceCap), upToInterestCalculationDate, financialYearBeginningMonth);
+                planned(capped(accountEndOfDayBalances, interestBalanceCap), ratePlan), upToInterestCalculationDate,
+                financialYearBeginningMonth);
 
         return new PostingPeriod(periodInterval, currency, periodStartingBalance, openingDayBalance, interestCompoundingPeriodType,
                 interestCalculationType, interestRateAsFraction, daysInYear, compoundingPeriods, interestTransfered,

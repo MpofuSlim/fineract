@@ -4730,4 +4730,101 @@ public class CommandWrapperBuilder {
         this.href = "/savingsaccounts/" + savingsId + "/overdraftfacility";
         return this;
     }
+
+    /** Permission CREATE_SAVINGSRATEPLAN: a dated rate plan on every account of a savings product without its own. */
+    public CommandWrapperBuilder createSavingsProductRatePlan(final Long productId) {
+        this.actionName = "CREATE";
+        this.entityName = "SAVINGSRATEPLAN";
+        this.entityId = productId;
+        this.productId = productId;
+        this.href = "/savingsproducts/" + productId + "/rateplans";
+        return this;
+    }
+
+    /** Permission CREATE_SAVINGSRATEPLAN: a dated rate plan on one savings account. */
+    public CommandWrapperBuilder createSavingsAccountRatePlan(final Long savingsId) {
+        this.actionName = "CREATE";
+        this.entityName = "SAVINGSRATEPLAN";
+        this.entityId = savingsId;
+        this.savingsId = savingsId;
+        this.href = "/savingsaccounts/" + savingsId + "/rateplans";
+        return this;
+    }
+
+    /** Permission DELETE_SAVINGSRATEPLAN: only a plan not yet in force. */
+    public CommandWrapperBuilder deleteSavingsRatePlan(final Long planId) {
+        this.actionName = "DELETE";
+        this.entityName = "SAVINGSRATEPLAN";
+        this.entityId = planId;
+        this.href = "/savingsrateplans/" + planId;
+        return this;
+    }
+
+    /** Permission CREATE_INTERESTINDEX. */
+    public CommandWrapperBuilder createInterestIndex() {
+        this.actionName = "CREATE";
+        this.entityName = "INTERESTINDEX";
+        this.entityId = null;
+        this.href = "/interestindexes";
+        return this;
+    }
+
+    /** Permission CREATE_INTERESTINDEXVALUE. */
+    public CommandWrapperBuilder createInterestIndexValue(final Long indexId) {
+        this.actionName = "CREATE";
+        this.entityName = "INTERESTINDEXVALUE";
+        this.entityId = indexId;
+        this.href = "/interestindexes/" + indexId + "/values";
+        return this;
+    }
+
+    /** Permission DELETE_INTERESTINDEXVALUE: only a value not yet in force. */
+    public CommandWrapperBuilder deleteInterestIndexValue(final Long indexId, final Long valueId) {
+        this.actionName = "DELETE";
+        this.entityName = "INTERESTINDEXVALUE";
+        this.entityId = indexId;
+        this.subentityId = valueId;
+        this.href = "/interestindexes/" + indexId + "/values/" + valueId;
+        return this;
+    }
+
+    /** Permission UPDATE_SAVINGSWITHDRAWALLIMIT, on a savings product. */
+    public CommandWrapperBuilder updateSavingsProductWithdrawalLimit(final Long productId) {
+        this.actionName = "UPDATE";
+        this.entityName = "SAVINGSWITHDRAWALLIMIT";
+        this.entityId = productId;
+        this.productId = productId;
+        this.href = "/savingsproducts/" + productId + "/withdrawallimits";
+        return this;
+    }
+
+    /** Permission UPDATE_SAVINGSWITHDRAWALLIMIT, on a savings account. */
+    public CommandWrapperBuilder updateSavingsAccountWithdrawalLimit(final Long savingsId) {
+        this.actionName = "UPDATE";
+        this.entityName = "SAVINGSWITHDRAWALLIMIT";
+        this.entityId = savingsId;
+        this.savingsId = savingsId;
+        this.href = "/savingsaccounts/" + savingsId + "/withdrawallimits";
+        return this;
+    }
+
+    /** Permission DELETE_SAVINGSWITHDRAWALLIMIT, on a savings product. */
+    public CommandWrapperBuilder deleteSavingsProductWithdrawalLimit(final Long productId) {
+        this.actionName = "DELETE";
+        this.entityName = "SAVINGSWITHDRAWALLIMIT";
+        this.entityId = productId;
+        this.productId = productId;
+        this.href = "/savingsproducts/" + productId + "/withdrawallimits";
+        return this;
+    }
+
+    /** Permission DELETE_SAVINGSWITHDRAWALLIMIT, on a savings account. */
+    public CommandWrapperBuilder deleteSavingsAccountWithdrawalLimit(final Long savingsId) {
+        this.actionName = "DELETE";
+        this.entityName = "SAVINGSWITHDRAWALLIMIT";
+        this.entityId = savingsId;
+        this.savingsId = savingsId;
+        this.href = "/savingsaccounts/" + savingsId + "/withdrawallimits";
+        return this;
+    }
 }

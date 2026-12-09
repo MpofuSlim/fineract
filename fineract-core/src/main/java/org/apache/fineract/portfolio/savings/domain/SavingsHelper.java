@@ -31,6 +31,7 @@ import org.apache.fineract.organisation.monetary.domain.Money;
 import org.apache.fineract.portfolio.account.service.AccountTransfersReadPlatformService;
 import org.apache.fineract.portfolio.savings.SavingsPostingInterestPeriodType;
 import org.apache.fineract.portfolio.savings.domain.interest.CompoundInterestHelper;
+import org.apache.fineract.portfolio.savings.domain.interest.InterestRatePlan;
 import org.apache.fineract.portfolio.savings.domain.interest.PostingPeriod;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -39,10 +40,21 @@ import org.springframework.stereotype.Service;
 public final class SavingsHelper {
 
     private final AccountTransfersReadPlatformService accountTransfersReadPlatformService;
+    private InterestRatePlanProvider ratePlans;
 
     @Autowired
     public SavingsHelper(AccountTransfersReadPlatformService accountTransfersReadPlatformService) {
         this.accountTransfersReadPlatformService = accountTransfersReadPlatformService;
+    }
+
+    @Autowired(required = false)
+    public void setRatePlans(final InterestRatePlanProvider ratePlans) {
+        this.ratePlans = ratePlans;
+    }
+
+    /** The rate plan a savings account earns interest under, or null when it and its product have none. */
+    public InterestRatePlan ratePlanFor(final Long savingsId, final Long productId) {
+        return this.ratePlans == null || savingsId == null ? null : this.ratePlans.planFor(savingsId, productId);
     }
 
     private static final CompoundInterestHelper COMPOUND_INTEREST_HELPER = new CompoundInterestHelper();

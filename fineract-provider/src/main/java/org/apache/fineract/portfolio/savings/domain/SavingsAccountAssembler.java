@@ -126,6 +126,12 @@ public class SavingsAccountAssembler {
         this.externalIdFactory = externalIdFactory;
     }
 
+    /** The rate plans the assembled accounts earn interest under (their helper is built here, not by Spring). */
+    @Autowired(required = false)
+    public void setRatePlans(final InterestRatePlanProvider ratePlans) {
+        this.savingsHelper.setRatePlans(ratePlans);
+    }
+
     /**
      * Assembles a new {@link SavingsAccount} from JSON details passed in request inheriting details where relevant from
      * chosen {@link SavingsProduct}.
