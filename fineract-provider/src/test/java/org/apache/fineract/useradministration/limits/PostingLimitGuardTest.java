@@ -85,7 +85,7 @@ class PostingLimitGuardTest {
     @BeforeEach
     void setUp() {
         store = mock(LimitStore.class);
-        guard = new PostingLimitGuard(store, null);
+        guard = new PostingLimitGuard(store, null, null);
         teller = mock(AppUser.class);
         when(teller.getId()).thenReturn(9L);
         when(store.savingsCurrency(4L)).thenReturn(Optional.of("USD"));

@@ -21,7 +21,6 @@ package org.apache.fineract.useradministration.service;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
 import org.apache.fineract.infrastructure.core.data.CommandProcessingResult;
@@ -40,12 +39,18 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PermissionWritePlatformServiceJpaRepositoryImpl implements PermissionWritePlatformService {
 
+    private static final String SECRET_SHOWN_ONCE = "its answer carries a secret shown only once";
+
     /**
-     * Commands that can never wait for a checker. A new or rotated API key is shown once, in the answer to the command;
-     * a parked command's answer never carries it, so the key would work after approval and nobody would ever see it. A
-     * hook's signing secret is masked in the stored command, so a parked one would be approved without it.
+     * Commands that can never wait for a checker, and why. A new or rotated API key is shown once, in the answer to the
+     * command; a parked command's answer never carries it, so the key would work after approval and nobody would ever
+     * see it. A hook's signing secret is masked in the stored command, so a parked one would be approved without it. An
+     * acknowledgement of an account alert records the user who sends it; approved by a checker, it would record the
+     * checker, who never saw the customer.
      */
-    static final Set<String> NEVER_PARKED = Set.of("CREATE_APIKEY", "ROTATE_APIKEY", "UPDATE_HOOKSIGNINGSECRET");
+    static final Map<String, String> NEVER_PARKED = Map.of("CREATE_APIKEY", SECRET_SHOWN_ONCE, "ROTATE_APIKEY", SECRET_SHOWN_ONCE,
+            "UPDATE_HOOKSIGNINGSECRET", "the stored command has the secret masked", "ACKNOWLEDGE_ACCOUNTALERT",
+            "an acknowledgement records the user who sends it, and a checker approving it would record the checker instead");
 
     private final PlatformSecurityContext context;
     private final PermissionRepository permissionRepository;
@@ -74,9 +79,9 @@ public class PermissionWritePlatformServiceJpaRepositoryImpl implements Permissi
             }
 
             final boolean isSelected = entry.getValue();
-            if (isSelected && NEVER_PARKED.contains(permission.getCode())) {
-                throw new GeneralPlatformDomainRuleException("error.msg.permission.not.makercheckerable", permission.getCode()
-                        + " cannot wait for a checker: its answer carries a secret shown only once, or the stored command has it masked.",
+            if (isSelected && NEVER_PARKED.containsKey(permission.getCode())) {
+                throw new GeneralPlatformDomainRuleException("error.msg.permission.not.makercheckerable",
+                        permission.getCode() + " cannot wait for a checker: " + NEVER_PARKED.get(permission.getCode()) + ".",
                         permission.getCode());
             }
             final boolean changed = permission.enableMakerChecker(isSelected);

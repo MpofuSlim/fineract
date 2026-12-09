@@ -64,6 +64,7 @@ import org.apache.fineract.commands.domain.CommandSource;
 import org.apache.fineract.commands.service.CommandPostingGuard;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
 import org.apache.fineract.infrastructure.core.data.CommandProcessingResult;
+import org.apache.fineract.portfolio.accountalert.service.AccountAlertGuard;
 import org.apache.fineract.portfolio.creditarrangement.CreditGuard;
 import org.apache.fineract.useradministration.domain.AppUser;
 import org.springframework.stereotype.Component;
@@ -85,6 +86,7 @@ public class PostingLimitGuard implements CommandPostingGuard {
 
     private final LimitStore store;
     private final CreditGuard creditGuard;
+    private final AccountAlertGuard alertGuard;
 
     @Override
     public LimitBreach check(final CommandSource commandSource, final JsonCommand command, final CommandProcessingResult result,
@@ -93,6 +95,9 @@ public class PostingLimitGuard implements CommandPostingGuard {
         final String action = commandSource.getActionName();
         if ("LOAN".equals(entity) && "APPROVE".equals(action)) {
             checkExposure(loanId(command));
+        }
+        if (this.alertGuard != null) {
+            this.alertGuard.check(commandSource, command);
         }
         if (this.creditGuard != null) {
             this.creditGuard.check(commandSource, command, result);
