@@ -5485,6 +5485,16 @@ public class CommandWrapperBuilder {
         return fiscal(action, "FXDEAL", id, null, "/fxdeals/" + id + "?command=" + action.toLowerCase(Locale.ROOT));
     }
 
+    // ---- treasury bills and bonds (row 168)
+
+    /**
+     * A command on securities: {@code entity} SECURITY, SECURITYBOOK, SECURITYTRADE, SECURITYACCRUAL or
+     * SECURITYPOSITION.
+     */
+    public CommandWrapperBuilder securityCommand(final String entity, final String action, final Long id, final String href) {
+        return fiscal(action, entity, id, null, href);
+    }
+
     private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
             final String href) {
         this.actionName = action;
