@@ -1,0 +1,302 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- CRM (BR comparison row 54). A lead is a prospect who is not a client
+         yet, worked through stages (NEW, CONTACTED, QUALIFIED, PROPOSAL, then
+         WON when converted to a client, or LOST with a reason); every stage
+         change is kept. An interaction is one contact with a client or a lead
+         (a call, a visit, an email), never changed once recorded. An activity
+         is a follow-up someone owes a client or a lead by a date, closed as
+         DONE or CANCELLED. Everything belongs to an office, so a branch sees
+         its own. -->
+    <changeSet author="innbucks" id="innbucks-crm-tables">
+        <createTable tableName="m_crm_lead">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_crm_lead_office" references="m_office(id)"/>
+            </column>
+            <column name="firstname" type="VARCHAR(50)"/>
+            <column name="lastname" type="VARCHAR(50)"/>
+            <column name="company_name" type="VARCHAR(100)"/>
+            <column name="mobile_no" type="VARCHAR(50)"/>
+            <column name="email_address" type="VARCHAR(150)"/>
+            <column name="source" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="interest" type="VARCHAR(200)"/>
+            <column name="expected_amount" type="DECIMAL(19,6)"/>
+            <column name="currency_code" type="VARCHAR(3)"/>
+            <column name="stage" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="staff_id" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_lead_staff" references="m_staff(id)"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_lead_client" references="m_client(id)"/>
+            </column>
+            <column name="lost_reason" type="VARCHAR(500)"/>
+            <column name="stage_changed_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_lead_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="m_crm_lead" indexName="idx_crm_lead_office_stage">
+            <column name="office_id"/>
+            <column name="stage"/>
+        </createIndex>
+        <createIndex tableName="m_crm_lead" indexName="idx_crm_lead_staff">
+            <column name="staff_id"/>
+        </createIndex>
+
+        <createTable tableName="m_crm_lead_stage">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="lead_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_crm_lead_stage_lead" references="m_crm_lead(id)"/>
+            </column>
+            <column name="from_stage" type="VARCHAR(20)"/>
+            <column name="to_stage" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="changed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_lead_stage_changed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="changed_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_crm_lead_stage" indexName="idx_crm_lead_stage_lead">
+            <column name="lead_id"/>
+        </createIndex>
+
+        <createTable tableName="m_crm_interaction">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_crm_interaction_office" references="m_office(id)"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_interaction_client" references="m_client(id)"/>
+            </column>
+            <column name="lead_id" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_interaction_lead" references="m_crm_lead(id)"/>
+            </column>
+            <column name="channel" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="direction" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="occurred_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="summary" type="VARCHAR(1000)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="outcome" type="VARCHAR(500)"/>
+            <column name="staff_id" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_interaction_staff" references="m_staff(id)"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_interaction_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_crm_interaction" indexName="idx_crm_interaction_client">
+            <column name="client_id"/>
+        </createIndex>
+        <createIndex tableName="m_crm_interaction" indexName="idx_crm_interaction_lead">
+            <column name="lead_id"/>
+        </createIndex>
+
+        <createTable tableName="m_crm_activity">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_crm_activity_office" references="m_office(id)"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_activity_client" references="m_client(id)"/>
+            </column>
+            <column name="lead_id" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_activity_lead" references="m_crm_lead(id)"/>
+            </column>
+            <column name="subject" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(1000)"/>
+            <column name="due_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="staff_id" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_activity_staff" references="m_staff(id)"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="closing_note" type="VARCHAR(500)"/>
+            <column name="closed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_activity_closed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="closed_at" type="TIMESTAMP"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_crm_activity_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="m_crm_activity" indexName="idx_crm_activity_open">
+            <column name="status"/>
+            <column name="due_date"/>
+        </createIndex>
+        <createIndex tableName="m_crm_activity" indexName="idx_crm_activity_client">
+            <column name="client_id"/>
+        </createIndex>
+        <createIndex tableName="m_crm_activity" indexName="idx_crm_activity_lead">
+            <column name="lead_id"/>
+        </createIndex>
+
+        <sql>
+            ALTER TABLE m_crm_interaction ADD CONSTRAINT chk_crm_interaction_subject CHECK ((client_id IS NULL) &lt;&gt; (lead_id IS NULL));
+            ALTER TABLE m_crm_activity ADD CONSTRAINT chk_crm_activity_subject CHECK ((client_id IS NULL) &lt;&gt; (lead_id IS NULL));
+        </sql>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-crm-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE entity_name IN ('CRM', 'CRMLEAD', 'CRMINTERACTION', 'CRMACTIVITY')
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="READ_CRM"/>
+            <column name="entity_name" value="CRM"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="CREATE_CRMLEAD"/>
+            <column name="entity_name" value="CRMLEAD"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="CREATE_CRMLEAD_CHECKER"/>
+            <column name="entity_name" value="CRMLEAD"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="UPDATE_CRMLEAD"/>
+            <column name="entity_name" value="CRMLEAD"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="UPDATE_CRMLEAD_CHECKER"/>
+            <column name="entity_name" value="CRMLEAD"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="CONVERT_CRMLEAD"/>
+            <column name="entity_name" value="CRMLEAD"/>
+            <column name="action_name" value="CONVERT"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="CONVERT_CRMLEAD_CHECKER"/>
+            <column name="entity_name" value="CRMLEAD"/>
+            <column name="action_name" value="CONVERT_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="CREATE_CRMINTERACTION"/>
+            <column name="entity_name" value="CRMINTERACTION"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="CREATE_CRMINTERACTION_CHECKER"/>
+            <column name="entity_name" value="CRMINTERACTION"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="CREATE_CRMACTIVITY"/>
+            <column name="entity_name" value="CRMACTIVITY"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="CREATE_CRMACTIVITY_CHECKER"/>
+            <column name="entity_name" value="CRMACTIVITY"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="UPDATE_CRMACTIVITY"/>
+            <column name="entity_name" value="CRMACTIVITY"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="crm"/>
+            <column name="code" value="UPDATE_CRMACTIVITY_CHECKER"/>
+            <column name="entity_name" value="CRMACTIVITY"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

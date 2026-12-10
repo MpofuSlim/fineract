@@ -5253,4 +5253,52 @@ public class CommandWrapperBuilder {
         this.href = "/regulatoryreturns/" + returnId + "/submissions";
         return this;
     }
+
+    public CommandWrapperBuilder createCrmLead() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "CRMLEAD";
+        this.entityId = null;
+        this.href = "/crm/leads";
+        return this;
+    }
+
+    public CommandWrapperBuilder updateCrmLead(final Long leadId) {
+        this.actionName = ACTION_UPDATE;
+        this.entityName = "CRMLEAD";
+        this.entityId = leadId;
+        this.href = "/crm/leads/" + leadId;
+        return this;
+    }
+
+    public CommandWrapperBuilder convertCrmLead(final Long leadId) {
+        this.actionName = "CONVERT";
+        this.entityName = "CRMLEAD";
+        this.entityId = leadId;
+        this.href = "/crm/leads/" + leadId + "?command=convert";
+        return this;
+    }
+
+    public CommandWrapperBuilder createCrmInteraction() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "CRMINTERACTION";
+        this.entityId = null;
+        this.href = "/crm/interactions";
+        return this;
+    }
+
+    public CommandWrapperBuilder createCrmActivity() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "CRMACTIVITY";
+        this.entityId = null;
+        this.href = "/crm/activities";
+        return this;
+    }
+
+    public CommandWrapperBuilder updateCrmActivity(final Long activityId) {
+        this.actionName = ACTION_UPDATE;
+        this.entityName = "CRMACTIVITY";
+        this.entityId = activityId;
+        this.href = "/crm/activities/" + activityId;
+        return this;
+    }
 }

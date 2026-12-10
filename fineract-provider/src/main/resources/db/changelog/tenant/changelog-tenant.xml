@@ -296,4 +296,5 @@
     <include file="parts/0275_innbucks_loan_insurance.xml" relativeToChangelogFile="true" />
     <include file="parts/0276_innbucks_ifrs9_ecl.xml" relativeToChangelogFile="true" />
     <include file="parts/0277_innbucks_regulatory_returns.xml" relativeToChangelogFile="true" />
+    <include file="parts/0278_innbucks_crm.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>
