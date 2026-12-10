@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Budgets (BR comparison row 41). A budget is for one fiscal year and
+         one currency. Its lines are GL accounts, each for one office or for
+         the whole bank, with an amount for every period of the year. A draft
+         is changed freely and approved; an approved budget is changed by a
+         revision, a new version copied from it, whose approval supersedes it.
+         Actuals are read from the ledger per fiscal period. -->
+    <changeSet author="innbucks" id="innbucks-budget-tables">
+        <createTable tableName="m_budget">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="revision_of" type="BIGINT">
+                <constraints foreignKeyName="fk_budget_revision_of" references="m_budget(id)"/>
+            </column>
+            <column name="fiscal_year_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_budget_fiscal_year" references="m_fiscal_year(id)"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="variance_threshold_percent" type="DECIMAL(9,4)"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_budget_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+            <column name="approved_by" type="BIGINT">
+                <constraints foreignKeyName="fk_budget_approved_by" references="m_appuser(id)"/>
+            </column>
+            <column name="approved_at" type="TIMESTAMP"/>
+        </createTable>
+        <addUniqueConstraint tableName="m_budget" columnNames="name, version" constraintName="uq_budget_name_version"/>
+
+        <createTable tableName="m_budget_line">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="budget_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_budget_line_budget" references="m_budget(id)" deleteCascade="true"/>
+            </column>
+            <column name="gl_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_budget_line_account" references="acc_gl_account(id)"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints foreignKeyName="fk_budget_line_office" references="m_office(id)"/>
+            </column>
+            <column name="note" type="VARCHAR(200)"/>
+        </createTable>
+        <createIndex tableName="m_budget_line" indexName="idx_budget_line_budget">
+            <column name="budget_id"/>
+        </createIndex>
+
+        <createTable tableName="m_budget_amount">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="line_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_budget_amount_line" references="m_budget_line(id)" deleteCascade="true"/>
+            </column>
+            <column name="period_number" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_budget_amount" columnNames="line_id, period_number" constraintName="uq_budget_amount_period"/>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-budget-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_BUDGET"/>
+            <column name="entity_name" value="BUDGET"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_BUDGET"/>
+            <column name="entity_name" value="BUDGET"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_BUDGET_CHECKER"/>
+            <column name="entity_name" value="BUDGET"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_BUDGET"/>
+            <column name="entity_name" value="BUDGET"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_BUDGET_CHECKER"/>
+            <column name="entity_name" value="BUDGET"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_BUDGET"/>
+            <column name="entity_name" value="BUDGET"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_BUDGET_CHECKER"/>
+            <column name="entity_name" value="BUDGET"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="APPROVE_BUDGET"/>
+            <column name="entity_name" value="BUDGET"/>
+            <column name="action_name" value="APPROVE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="APPROVE_BUDGET_CHECKER"/>
+            <column name="entity_name" value="BUDGET"/>
+            <column name="action_name" value="APPROVE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="REVISE_BUDGET"/>
+            <column name="entity_name" value="BUDGET"/>
+            <column name="action_name" value="REVISE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="REVISE_BUDGET_CHECKER"/>
+            <column name="entity_name" value="BUDGET"/>
+            <column name="action_name" value="REVISE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
