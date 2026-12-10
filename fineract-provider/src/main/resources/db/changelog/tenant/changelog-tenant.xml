@@ -302,4 +302,5 @@
     <include file="parts/0281_innbucks_budgets.xml" relativeToChangelogFile="true" />
     <include file="parts/0282_innbucks_profitability.xml" relativeToChangelogFile="true" />
     <include file="parts/0283_innbucks_bank_reconciliation.xml" relativeToChangelogFile="true" />
+    <include file="parts/0284_innbucks_cash_denominations.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

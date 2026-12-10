@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Cash denominations (BR comparison rows 122 and 133). The notes and
+         coins of each currency; how many of each a till or a vault holds, set
+         by a count and moved by exchanges and recorded cash movements; and
+         every count, exchange and movement kept as an event. Denominations
+         never post to the ledger: the cash total does not change. -->
+    <changeSet author="innbucks" id="innbucks-denomination-tables">
+        <createTable tableName="m_denomination">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="denomination_value" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(50)"/>
+            <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_denomination" columnNames="currency_code, denomination_value, kind"
+                             constraintName="uq_denomination"/>
+
+        <createTable tableName="m_cash_denomination_holding">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="holder_type" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="holder_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="denomination_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_cash_denomination_holding_denomination" references="m_denomination(id)"/>
+            </column>
+            <column name="quantity" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_cash_denomination_holding" columnNames="holder_type, holder_id, denomination_id"
+                             constraintName="uq_cash_denomination_holding"/>
+
+        <createTable tableName="m_cash_denomination_event">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="holder_type" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="holder_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reference" type="VARCHAR(100)"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="total" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cash_balance" type="DECIMAL(19,6)"/>
+            <column name="difference" type="DECIMAL(19,6)"/>
+            <column name="made_by" type="BIGINT">
+                <constraints foreignKeyName="fk_cash_denomination_event_by" references="m_appuser(id)"/>
+            </column>
+            <column name="made_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_cash_denomination_event" indexName="idx_cash_denomination_event_holder">
+            <column name="holder_type"/>
+            <column name="holder_id"/>
+            <column name="currency_code"/>
+        </createIndex>
+
+        <createTable tableName="m_cash_denomination_event_line">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="event_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_cash_denomination_line_event" references="m_cash_denomination_event(id)"
+                             deleteCascade="true"/>
+            </column>
+            <column name="denomination_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_cash_denomination_line_denomination" references="m_denomination(id)"/>
+            </column>
+            <column name="quantity" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-denomination-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="READ_DENOMINATION"/>
+            <column name="entity_name" value="DENOMINATION"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="READ_CASHDENOMINATION"/>
+            <column name="entity_name" value="CASHDENOMINATION"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="CREATE_DENOMINATION"/>
+            <column name="entity_name" value="DENOMINATION"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="CREATE_DENOMINATION_CHECKER"/>
+            <column name="entity_name" value="DENOMINATION"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="UPDATE_DENOMINATION"/>
+            <column name="entity_name" value="DENOMINATION"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="UPDATE_DENOMINATION_CHECKER"/>
+            <column name="entity_name" value="DENOMINATION"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="DELETE_DENOMINATION"/>
+            <column name="entity_name" value="DENOMINATION"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="DELETE_DENOMINATION_CHECKER"/>
+            <column name="entity_name" value="DENOMINATION"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="COUNT_TILLDENOMINATION"/>
+            <column name="entity_name" value="TILLDENOMINATION"/>
+            <column name="action_name" value="COUNT"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="COUNT_TILLDENOMINATION_CHECKER"/>
+            <column name="entity_name" value="TILLDENOMINATION"/>
+            <column name="action_name" value="COUNT_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="EXCHANGE_TILLDENOMINATION"/>
+            <column name="entity_name" value="TILLDENOMINATION"/>
+            <column name="action_name" value="EXCHANGE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="EXCHANGE_TILLDENOMINATION_CHECKER"/>
+            <column name="entity_name" value="TILLDENOMINATION"/>
+            <column name="action_name" value="EXCHANGE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="MOVE_TILLDENOMINATION"/>
+            <column name="entity_name" value="TILLDENOMINATION"/>
+            <column name="action_name" value="MOVE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="MOVE_TILLDENOMINATION_CHECKER"/>
+            <column name="entity_name" value="TILLDENOMINATION"/>
+            <column name="action_name" value="MOVE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="COUNT_VAULTDENOMINATION"/>
+            <column name="entity_name" value="VAULTDENOMINATION"/>
+            <column name="action_name" value="COUNT"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="COUNT_VAULTDENOMINATION_CHECKER"/>
+            <column name="entity_name" value="VAULTDENOMINATION"/>
+            <column name="action_name" value="COUNT_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="EXCHANGE_VAULTDENOMINATION"/>
+            <column name="entity_name" value="VAULTDENOMINATION"/>
+            <column name="action_name" value="EXCHANGE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="EXCHANGE_VAULTDENOMINATION_CHECKER"/>
+            <column name="entity_name" value="VAULTDENOMINATION"/>
+            <column name="action_name" value="EXCHANGE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="MOVE_VAULTDENOMINATION"/>
+            <column name="entity_name" value="VAULTDENOMINATION"/>
+            <column name="action_name" value="MOVE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="cash_mgmt"/>
+            <column name="code" value="MOVE_VAULTDENOMINATION_CHECKER"/>
+            <column name="entity_name" value="VAULTDENOMINATION"/>
+            <column name="action_name" value="MOVE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
