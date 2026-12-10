@@ -5301,4 +5301,41 @@ public class CommandWrapperBuilder {
         this.href = "/crm/activities/" + activityId;
         return this;
     }
+
+    public CommandWrapperBuilder createMoneyMarketCounterparty() {
+        return moneyMarket(ACTION_CREATE, "MMCOUNTERPARTY", null, "/moneymarket/counterparties");
+    }
+
+    public CommandWrapperBuilder updateMoneyMarketCounterparty(final Long counterpartyId) {
+        return moneyMarket(ACTION_UPDATE, "MMCOUNTERPARTY", counterpartyId, "/moneymarket/counterparties/" + counterpartyId);
+    }
+
+    public CommandWrapperBuilder createMoneyMarketBook() {
+        return moneyMarket(ACTION_CREATE, "MMBOOK", null, "/moneymarket/books");
+    }
+
+    public CommandWrapperBuilder updateMoneyMarketBook(final Long bookId) {
+        return moneyMarket(ACTION_UPDATE, "MMBOOK", bookId, "/moneymarket/books/" + bookId);
+    }
+
+    public CommandWrapperBuilder captureMoneyMarketDeal() {
+        return moneyMarket(ACTION_CREATE, "MMDEAL", null, "/moneymarket/deals");
+    }
+
+    /** VERIFY, SETTLE, MATURE or CANCEL on a deal. */
+    public CommandWrapperBuilder moneyMarketDealCommand(final Long dealId, final String action) {
+        return moneyMarket(action, "MMDEAL", dealId, "/moneymarket/deals/" + dealId + "?command=" + action.toLowerCase(Locale.ROOT));
+    }
+
+    public CommandWrapperBuilder accrueMoneyMarket() {
+        return moneyMarket(ACTION_CREATE, "MMACCRUAL", null, "/moneymarket/accruals");
+    }
+
+    private CommandWrapperBuilder moneyMarket(final String action, final String entity, final Long entityId, final String href) {
+        this.actionName = action;
+        this.entityName = entity;
+        this.entityId = entityId;
+        this.href = href;
+        return this;
+    }
 }
