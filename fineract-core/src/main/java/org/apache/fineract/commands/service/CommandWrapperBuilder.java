@@ -5205,4 +5205,52 @@ public class CommandWrapperBuilder {
         this.href = "/eclruns";
         return this;
     }
+
+    public CommandWrapperBuilder createReportLayout() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "REPORTLAYOUT";
+        this.entityId = null;
+        this.href = "/reportlayouts";
+        return this;
+    }
+
+    public CommandWrapperBuilder updateReportLayout(final Long layoutId) {
+        this.actionName = ACTION_UPDATE;
+        this.entityName = "REPORTLAYOUT";
+        this.entityId = layoutId;
+        this.href = "/reportlayouts/" + layoutId;
+        return this;
+    }
+
+    public CommandWrapperBuilder deleteReportLayout(final Long layoutId) {
+        this.actionName = ACTION_DELETE;
+        this.entityName = "REPORTLAYOUT";
+        this.entityId = layoutId;
+        this.href = "/reportlayouts/" + layoutId;
+        return this;
+    }
+
+    public CommandWrapperBuilder createRegulatoryReturn() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "REGULATORYRETURN";
+        this.entityId = null;
+        this.href = "/regulatoryreturns";
+        return this;
+    }
+
+    public CommandWrapperBuilder updateRegulatoryReturn(final Long returnId) {
+        this.actionName = ACTION_UPDATE;
+        this.entityName = "REGULATORYRETURN";
+        this.entityId = returnId;
+        this.href = "/regulatoryreturns/" + returnId;
+        return this;
+    }
+
+    public CommandWrapperBuilder submitRegulatoryReturn(final Long returnId) {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "REGULATORYRETURNSUBMISSION";
+        this.entityId = returnId;
+        this.href = "/regulatoryreturns/" + returnId + "/submissions";
+        return this;
+    }
 }
