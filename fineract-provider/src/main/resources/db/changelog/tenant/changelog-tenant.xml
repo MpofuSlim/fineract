@@ -306,4 +306,5 @@
     <include file="parts/0285_innbucks_fx_overrides_and_deals.xml" relativeToChangelogFile="true" />
     <include file="parts/0286_innbucks_securities.xml" relativeToChangelogFile="true" />
     <include file="parts/0287_innbucks_loan_consolidation.xml" relativeToChangelogFile="true" />
+    <include file="parts/0288_innbucks_cards.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>
