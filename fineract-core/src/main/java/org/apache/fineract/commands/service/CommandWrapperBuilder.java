@@ -5406,6 +5406,44 @@ public class CommandWrapperBuilder {
         return fiscal("UPDATE", "COSTALLOCATIONRULES", null, null, "/profitability/allocationrules");
     }
 
+    // ---- bank reconciliation (row 8)
+
+    public CommandWrapperBuilder createReconAccount() {
+        return fiscal("CREATE", "RECONACCOUNT", null, null, "/reconaccounts");
+    }
+
+    public CommandWrapperBuilder updateReconAccount(final Long id) {
+        return fiscal("UPDATE", "RECONACCOUNT", id, null, "/reconaccounts/" + id);
+    }
+
+    public CommandWrapperBuilder deleteReconAccount(final Long id) {
+        return fiscal("DELETE", "RECONACCOUNT", id, null, "/reconaccounts/" + id);
+    }
+
+    public CommandWrapperBuilder autoMatchReconAccount(final Long id) {
+        return fiscal("AUTOMATCH", "RECONACCOUNT", id, null, "/reconaccounts/" + id + "?command=automatch");
+    }
+
+    public CommandWrapperBuilder importReconStatement(final Long accountId) {
+        return fiscal("IMPORT", "RECONSTATEMENT", accountId, null, "/reconaccounts/" + accountId + "/statements");
+    }
+
+    public CommandWrapperBuilder deleteReconStatement(final Long accountId, final Long statementId) {
+        return fiscal("DELETE", "RECONSTATEMENT", accountId, statementId, "/reconaccounts/" + accountId + "/statements/" + statementId);
+    }
+
+    public CommandWrapperBuilder createReconMatch(final Long accountId) {
+        return fiscal("CREATE", "RECONMATCH", accountId, null, "/reconaccounts/" + accountId + "/matches");
+    }
+
+    public CommandWrapperBuilder deleteReconMatch(final Long accountId, final Long matchId) {
+        return fiscal("DELETE", "RECONMATCH", accountId, matchId, "/reconaccounts/" + accountId + "/matches/" + matchId);
+    }
+
+    public CommandWrapperBuilder postReconLine(final Long accountId, final Long lineId) {
+        return fiscal("POST", "RECONLINE", accountId, lineId, "/reconaccounts/" + accountId + "/lines/" + lineId + "?command=post");
+    }
+
     private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
             final String href) {
         this.actionName = action;

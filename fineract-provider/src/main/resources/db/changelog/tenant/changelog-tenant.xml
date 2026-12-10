@@ -301,4 +301,5 @@
     <include file="parts/0280_innbucks_fiscal_periods.xml" relativeToChangelogFile="true" />
     <include file="parts/0281_innbucks_budgets.xml" relativeToChangelogFile="true" />
     <include file="parts/0282_innbucks_profitability.xml" relativeToChangelogFile="true" />
+    <include file="parts/0283_innbucks_bank_reconciliation.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>
