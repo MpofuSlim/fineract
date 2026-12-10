@@ -152,6 +152,7 @@ import org.apache.fineract.portfolio.group.domain.Group;
 import org.apache.fineract.portfolio.group.exception.GroupNotActiveException;
 import org.apache.fineract.portfolio.loanaccount.api.LoanApiConstants;
 import org.apache.fineract.portfolio.loanaccount.command.LoanUpdateCommand;
+import org.apache.fineract.portfolio.loanaccount.consolidation.LoanConsolidationService;
 import org.apache.fineract.portfolio.loanaccount.data.HolidayDetailDTO;
 import org.apache.fineract.portfolio.loanaccount.data.ScheduleGeneratorDTO;
 import org.apache.fineract.portfolio.loanaccount.domain.GLIMAccountInfoRepository;
@@ -224,6 +225,8 @@ import org.apache.fineract.portfolio.repaymentwithpostdatedchecks.service.Repaym
 import org.apache.fineract.portfolio.savings.domain.SavingsAccount;
 import org.apache.fineract.portfolio.transfer.api.TransferApiConstants;
 import org.apache.fineract.useradministration.domain.AppUser;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.transaction.annotation.Transactional;
@@ -289,6 +292,12 @@ public class LoanWritePlatformServiceJpaRepositoryImpl implements LoanWritePlatf
     private final LoanTransactionProcessingService loanTransactionProcessingService;
     private final LoanBalanceService loanBalanceService;
     private final LoanTransactionService loanTransactionService;
+
+    // InnBucks: merging loans into this one at its disbursement (row 218). A lookup, not a constructor argument: the
+    // bean is
+    // built by hand in LoanAccountConfiguration, and the merge service depends on services that depend on this one.
+    @Autowired
+    private ObjectProvider<LoanConsolidationService> loanConsolidations;
 
     @Transactional
     @Override
@@ -389,6 +398,14 @@ public class LoanWritePlatformServiceJpaRepositoryImpl implements LoanWritePlatf
 
                 amountToDisburse = disburseAmount.minus(loanOutstanding);
                 disburseLoanToLoan(loan, command, loanOutstanding);
+            }
+            final LoanConsolidationService merges = this.loanConsolidations == null ? null : this.loanConsolidations.getIfAvailable();
+            if (merges != null && loan.getClientId() != null) {
+                final BigDecimal closedByMerge = merges.closeOnDisbursement(loan, command, actualDisbursementDate,
+                        amountToDisburse.getAmount());
+                if (closedByMerge.signum() > 0) {
+                    amountToDisburse = amountToDisburse.minus(closedByMerge);
+                }
             }
 
             LoanTransaction disbursementTransaction = null;
@@ -910,6 +927,10 @@ public class LoanWritePlatformServiceJpaRepositoryImpl implements LoanWritePlatf
                 loan.adjustNetDisbursalAmount(netDisbursalAmount);
             }
             loan = saveAndFlushLoanWithDataIntegrityViolationChecks(loan);
+            final LoanConsolidationService merges = this.loanConsolidations == null ? null : this.loanConsolidations.getIfAvailable();
+            if (merges != null) {
+                merges.undoDisbursal(loanId);
+            }
             this.accountTransfersWritePlatformService.reverseAllTransactions(loanId, PortfolioAccountType.LOAN);
             createNote(loan, command, changes);
             businessEventNotifierService.notifyPostBusinessEvent(new LoanUndoDisbursalBusinessEvent(loan));
