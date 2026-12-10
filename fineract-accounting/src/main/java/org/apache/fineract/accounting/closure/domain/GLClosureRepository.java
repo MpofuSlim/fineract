@@ -43,8 +43,9 @@ public interface GLClosureRepository extends JpaRepository<GLClosure, Long>, Jpa
     }
 
     /** Whether a fiscal period or year made this closure (row 30): it is then changed only through the fiscal year. */
-    @Query(value = "select count(*) from m_fiscal_closure where gl_closure_id = :closureId", nativeQuery = true)
-    long countFiscalOwned(@Param("closureId") Long closureId);
+    // EclipseLink's native queries take positional parameters only
+    @Query(value = "select count(*) from m_fiscal_closure where gl_closure_id = ?1", nativeQuery = true)
+    long countFiscalOwned(Long closureId);
 
     default boolean isFiscalOwned(final Long closureId) {
         return countFiscalOwned(closureId) > 0;

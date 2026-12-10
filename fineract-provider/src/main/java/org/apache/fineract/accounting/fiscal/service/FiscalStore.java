@@ -19,6 +19,7 @@
 package org.apache.fineract.accounting.fiscal.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -258,16 +259,27 @@ public class FiscalStore {
     }
 
     public List<EntryData> yearEntries(final Long yearId) {
-        return this.jdbcTemplate.query(
-                "select e.*, o.name as office_name, a.gl_code, u.username from m_fiscal_year_entry e "
-                        + "join m_office o on o.id = e.office_id join acc_gl_account a on a.id = e.retained_earnings_account_id "
-                        + "left join m_appuser u on u.id = e.posted_by where e.fiscal_year_id = ? order by e.id",
-                (rs, n) -> new EntryData(rs.getLong("id"), rs.getLong("office_id"), rs.getString("office_name"),
-                        rs.getString("currency_code"), rs.getString("stage"), rs.getString("transaction_id"),
-                        rs.getLong("retained_earnings_account_id"), rs.getString("gl_code"), rs.getBigDecimal("income"),
-                        rs.getBigDecimal("expenses"), rs.getBigDecimal("net_profit"), rs.getString("username"),
-                        rs.getObject("posted_at", LocalDateTime.class)),
-                yearId);
+        return this.jdbcTemplate.query("select e.*, o.name as office_name, a.gl_code, u.username, coalesce(c.decimal_places, 2) as places "
+                + "from m_fiscal_year_entry e join m_office o on o.id = e.office_id "
+                + "join acc_gl_account a on a.id = e.retained_earnings_account_id "
+                + "left join m_organisation_currency c on c.code = e.currency_code left join m_appuser u on u.id = e.posted_by "
+                + "where e.fiscal_year_id = ? order by e.id", (rs, n) -> {
+                    final int places = rs.getInt("places");
+                    return new EntryData(rs.getLong("id"), rs.getLong("office_id"), rs.getString("office_name"),
+                            rs.getString("currency_code"), rs.getString("stage"), rs.getString("transaction_id"),
+                            rs.getLong("retained_earnings_account_id"), rs.getString("gl_code"), money(rs.getBigDecimal("income"), places),
+                            money(rs.getBigDecimal("expenses"), places), money(rs.getBigDecimal("net_profit"), places),
+                            rs.getString("username"), rs.getObject("posted_at", LocalDateTime.class));
+                }, yearId);
+    }
+
+    public int decimalPlaces(final String currencyCode) {
+        return this.jdbcTemplate.query("select decimal_places from m_organisation_currency where code = ?",
+                (rs, n) -> rs.getInt("decimal_places"), currencyCode).stream().findFirst().orElse(2);
+    }
+
+    private static BigDecimal money(final BigDecimal amount, final int places) {
+        return amount == null ? null : amount.setScale(places, RoundingMode.HALF_UP);
     }
 
     public boolean hasYearEntries(final Long yearId) {

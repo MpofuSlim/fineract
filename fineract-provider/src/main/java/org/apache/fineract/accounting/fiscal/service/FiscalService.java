@@ -23,6 +23,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.reflect.TypeToken;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -474,7 +475,8 @@ public class FiscalService {
             }
             this.store.insertYearEntry(y.id(), head.officeId(), currency, stage, transactionId, retained.getId(), closing.income(),
                     closing.expenses(), closing.netProfit(), user.getId(), now);
-            netByCurrency.merge(currency, closing.netProfit(), BigDecimal::add);
+            netByCurrency.merge(currency, closing.netProfit().setScale(this.store.decimalPlaces(currency), RoundingMode.HALF_UP),
+                    BigDecimal::add);
             posted++;
         }
         final GLClosureType type = FiscalRules.FINAL.equals(stage) ? GLClosureType.FINAL : GLClosureType.PRELIMINARY;
