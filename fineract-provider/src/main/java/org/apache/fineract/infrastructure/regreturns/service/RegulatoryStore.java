@@ -179,6 +179,12 @@ public class RegulatoryStore {
                 .stream().findFirst();
     }
 
+    /** The currency's decimal places as the bank set them up, 2 for a currency it has not. */
+    public int decimalPlaces(final String currencyCode) {
+        return this.jdbcTemplate.query("select decimal_places from m_organisation_currency where code = ?",
+                (rs, rowNum) -> rs.getInt("decimal_places"), currencyCode).stream().findFirst().orElse(2);
+    }
+
     /**
      * Each GL code's debits less credits in the office and the offices under it, in the currency, dated from (when
      * given) up to the date.

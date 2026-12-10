@@ -31,6 +31,7 @@ import jakarta.ws.rs.core.MultivaluedMap;
 import java.io.IOException;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -436,8 +437,21 @@ public class RegulatoryService {
         final Map<String, BigDecimal> balances = this.store.debitsLessCredits(officeRow.hierarchy(), currency, null, asOf);
         final Map<String, BigDecimal> movements = this.store.debitsLessCredits(officeRow.hierarchy(), currency, from, asOf);
         final Result result = ReturnCalculator.compute(definition, balances, movements);
-        return new Generated(row.id(), row.code(), row.name(), officeRow.id(), officeRow.name(), currency, from, asOf, result.lines(),
-                result.checks(), result.passed());
+        final int places = this.store.decimalPlaces(currency);
+        final List<ReturnCalculator.LineValue> lines = result.lines().stream()
+                .map(line -> new ReturnCalculator.LineValue(line.code(), line.label(), line.type(), rounded(line.value(), places)))
+                .toList();
+        final List<ReturnCalculator.CheckResult> checks = result.checks().stream()
+                .map(check -> new ReturnCalculator.CheckResult(check.name(), rounded(check.left(), places), rounded(check.right(), places),
+                        rounded(check.difference(), places), check.passed()))
+                .toList();
+        return new Generated(row.id(), row.code(), row.name(), officeRow.id(), officeRow.name(), currency, from, asOf, lines, checks,
+                result.passed());
+    }
+
+    /** Figures to the currency's decimal places; the checks are decided on the unrounded sums. */
+    private static BigDecimal rounded(final BigDecimal value, final int places) {
+        return value == null ? null : value.setScale(places, RoundingMode.HALF_UP);
     }
 
     /** Freezes the return as handed in. Refused while a check fails. */
