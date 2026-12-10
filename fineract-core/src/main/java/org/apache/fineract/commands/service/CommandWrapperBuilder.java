@@ -5465,6 +5465,26 @@ public class CommandWrapperBuilder {
         return fiscal(action, entity, holderId, null, href);
     }
 
+    // ---- rate overrides on conversions (row 139) and forex deals (row 167)
+
+    public CommandWrapperBuilder createFxRateOverride() {
+        return fiscal("CREATE", "FXRATEOVERRIDE", null, null, "/fxrateoverrides");
+    }
+
+    /** APPROVE or REJECT a rate override. */
+    public CommandWrapperBuilder fxRateOverrideCommand(final Long id, final String action) {
+        return fiscal(action, "FXRATEOVERRIDE", id, null, "/fxrateoverrides/" + id + "?command=" + action.toLowerCase(Locale.ROOT));
+    }
+
+    public CommandWrapperBuilder createFxDeal() {
+        return fiscal("CREATE", "FXDEAL", null, null, "/fxdeals");
+    }
+
+    /** VERIFY, SETTLE or CANCEL a forex deal. */
+    public CommandWrapperBuilder fxDealCommand(final Long id, final String action) {
+        return fiscal(action, "FXDEAL", id, null, "/fxdeals/" + id + "?command=" + action.toLowerCase(Locale.ROOT));
+    }
+
     private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
             final String href) {
         this.actionName = action;

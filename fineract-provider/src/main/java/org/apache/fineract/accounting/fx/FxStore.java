@@ -280,23 +280,23 @@ public class FxStore {
     public record Conversion(Long id, Long fromSavingsId, Long toSavingsId, String fromCurrency, String toCurrency, BigDecimal fromAmount,
             BigDecimal toAmount, String side, BigDecimal rate, BigDecimal midRate, BigDecimal midToAmount, BigDecimal spread,
             BigDecimal spreadBase, String baseCurrency, Long exchangeRateId, Long withdrawalTransactionId, Long depositTransactionId,
-            String transactionId, LocalDate transactionDate, String note, String createdBy, LocalDateTime createdAt) {
+            String transactionId, LocalDate transactionDate, String note, String createdBy, LocalDateTime createdAt, Long rateOverrideId) {
     }
 
     public record NewConversion(Long fromSavingsId, Long toSavingsId, String fromCurrency, String toCurrency, BigDecimal fromAmount,
             BigDecimal toAmount, String side, BigDecimal rate, BigDecimal midRate, BigDecimal midToAmount, BigDecimal spread,
             BigDecimal spreadBase, String baseCurrency, Long exchangeRateId, Long withdrawalTransactionId, Long depositTransactionId,
-            LocalDate transactionDate, String note, Long createdBy) {
+            LocalDate transactionDate, String note, Long createdBy, Long rateOverrideId) {
     }
 
     public Long insertConversion(final NewConversion c) {
         return insert(
                 "insert into m_fx_conversion (from_savings_id, to_savings_id, from_currency, to_currency, from_amount, to_amount, side, "
                         + "rate, mid_rate, mid_to_amount, spread, spread_base, base_currency, exchange_rate_id, withdrawal_txn_id, deposit_txn_id, "
-                        + "transaction_date, note, created_by, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        + "transaction_date, note, created_by, created_at, rate_override_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 c.fromSavingsId(), c.toSavingsId(), c.fromCurrency(), c.toCurrency(), c.fromAmount(), c.toAmount(), c.side(), c.rate(),
                 c.midRate(), c.midToAmount(), c.spread(), c.spreadBase(), c.baseCurrency(), c.exchangeRateId(), c.withdrawalTransactionId(),
-                c.depositTransactionId(), c.transactionDate(), c.note(), c.createdBy(), now());
+                c.depositTransactionId(), c.transactionDate(), c.note(), c.createdBy(), now(), c.rateOverrideId());
     }
 
     public void setConversionTransaction(final Long id, final String transactionId) {
@@ -306,7 +306,7 @@ public class FxStore {
     private static final String CONVERSION_COLUMNS = "x.id, x.from_savings_id, x.to_savings_id, x.from_currency, x.to_currency, "
             + "x.from_amount, x.to_amount, x.side, x.rate, x.mid_rate, x.mid_to_amount, x.spread, x.spread_base, x.base_currency, "
             + "x.exchange_rate_id, x.withdrawal_txn_id, x.deposit_txn_id, x.transaction_id, x.transaction_date, x.note, "
-            + "u.username as created_by, x.created_at from m_fx_conversion x left join m_appuser u on u.id = x.created_by ";
+            + "u.username as created_by, x.created_at, x.rate_override_id from m_fx_conversion x left join m_appuser u on u.id = x.created_by ";
 
     private static Conversion conversion(final ResultSet rs) throws SQLException {
         return new Conversion(rs.getLong("id"), rs.getLong("from_savings_id"), rs.getLong("to_savings_id"), rs.getString("from_currency"),
@@ -315,7 +315,7 @@ public class FxStore {
                 rs.getBigDecimal("spread_base"), rs.getString("base_currency"), JdbcSupport.getLong(rs, "exchange_rate_id"),
                 JdbcSupport.getLong(rs, "withdrawal_txn_id"), JdbcSupport.getLong(rs, "deposit_txn_id"), rs.getString("transaction_id"),
                 JdbcSupport.getLocalDate(rs, "transaction_date"), rs.getString("note"), rs.getString("created_by"),
-                rs.getObject("created_at", LocalDateTime.class));
+                rs.getObject("created_at", LocalDateTime.class), JdbcSupport.getLong(rs, "rate_override_id"));
     }
 
     public Optional<Conversion> conversion(final Long id) {
