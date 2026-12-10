@@ -32,6 +32,7 @@ public class FxSettings {
 
     public static final String BASE_CURRENCY = "accounting-base-currency";
     public static final String SPREAD_INCOME_GL = "fx-spread-income-gl-account";
+    public static final String RATE_TOLERANCE = "fx-rate-override-max-deviation-percent";
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -40,6 +41,16 @@ public class FxSettings {
         return this.jdbcTemplate
                 .queryForList("select string_value from c_configuration where name = ? and enabled = true", String.class, BASE_CURRENCY)
                 .stream().filter(v -> v != null && !v.isBlank()).map(v -> v.trim().toUpperCase(java.util.Locale.ROOT)).findFirst();
+    }
+
+    /**
+     * How far, in percent either way, a rate given by hand (a rate override, a forex deal) may be from the rate in
+     * force without needing more: when the setting is enabled. Disabled, any rate may be given.
+     */
+    public Optional<java.math.BigDecimal> rateTolerancePercent() {
+        return this.jdbcTemplate
+                .queryForList("select value from c_configuration where name = ? and enabled = true", Long.class, RATE_TOLERANCE).stream()
+                .filter(java.util.Objects::nonNull).map(java.math.BigDecimal::valueOf).findFirst();
     }
 
     /** The spread income GL account, when one is set and enabled. */

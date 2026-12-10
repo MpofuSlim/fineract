@@ -95,6 +95,15 @@ public class FxConversionService {
     }
 
     public Quote quote(final String fromCurrency, final String toCurrency, final BigDecimal amount, final BigDecimal toAmount) {
+        return quote(fromCurrency, toCurrency, amount, toAmount, null);
+    }
+
+    /**
+     * What a conversion pays: at the bank's buy or sell rate in force, or at {@code overrideRate} when one is given
+     * (quoted like the pair, base to quote). The spread is measured against the mid rate in force either way.
+     */
+    public Quote quote(final String fromCurrency, final String toCurrency, final BigDecimal amount, final BigDecimal toAmount,
+            final BigDecimal overrideRate) {
         if (fromCurrency == null || toCurrency == null || fromCurrency.equals(toCurrency)) {
             throw new GeneralPlatformDomainRuleException("error.msg.fxconversion.currencies", "Name two different currencies.");
         }
@@ -114,8 +123,9 @@ public class FxConversionService {
                 .orElseThrow(() -> new GeneralPlatformDomainRuleException("error.msg.fxconversion.no.rate",
                         "There is no exchange rate " + "between " + fromCurrency + " and " + toCurrency + " in force.", fromCurrency,
                         toCurrency));
-        final FxQuote q = amount != null ? FxQuote.forAmountPaid(pair.fromIsBase(), pair.rate(), amount, toDecimals)
-                : FxQuote.forAmountReceived(pair.fromIsBase(), pair.rate(), toAmount, fromDecimals, toDecimals);
+        final FxStore.ExchangeRate applied = overrideRate == null ? pair.rate() : at(pair.rate(), overrideRate);
+        final FxQuote q = amount != null ? FxQuote.forAmountPaid(pair.fromIsBase(), applied, amount, toDecimals)
+                : FxQuote.forAmountReceived(pair.fromIsBase(), applied, toAmount, fromDecimals, toDecimals);
         if (q.toAmount().signum() <= 0) {
             throw new GeneralPlatformDomainRuleException("error.msg.fxconversion.too.small",
                     "That amount converts to nothing in " + toCurrency + ".", amount);
@@ -124,8 +134,37 @@ public class FxConversionService {
                 q.spread(), pair.rate().id(), pair.rate().effectiveAt(), pair.rate().baseCurrency() + "/" + pair.rate().quoteCurrency());
     }
 
+    /** The rate in force with one rate for both sides in place of its buy and sell rates; its mid rate is kept. */
+    private static FxStore.ExchangeRate at(final FxStore.ExchangeRate r, final BigDecimal rate) {
+        return new FxStore.ExchangeRate(r.id(), r.baseCurrency(), r.quoteCurrency(), r.effectiveAt(), rate, rate, r.midRate(), r.source(),
+                r.createdBy(), r.createdAt());
+    }
+
+    /** The accounts, amount and note of a conversion request, checked. */
+    public record Request(Long fromId, Long toId, BigDecimal amount, BigDecimal toAmount, String note) {
+    }
+
+    /**
+     * What a conversion moves, worked out and checked: the two accounts, the quote and the ledger accounts it posts to.
+     */
+    public record Prepared(FxStore.SavingsFacts from, FxStore.SavingsFacts to, Quote quote, boolean books, Long positionFrom,
+            Long positionTo, Long spreadIncome) {
+    }
+
     public CommandProcessingResult create(final JsonCommand command) {
         final JsonElement element = FxJson.parse(this.fromJsonHelper, command.json(), PARAMS);
+        final Request request = request(element);
+        final Prepared prepared = prepare(request, null);
+        final Long rateId = whole(element, "rateId");
+        if (has(element, "rateId") && !prepared.quote().rateId().equals(rateId)) {
+            throw new GeneralPlatformDomainRuleException("error.msg.fxconversion.rate.changed",
+                    "The rate changed since the quote: quote " + "again.", rateId, prepared.quote().rateId());
+        }
+        return execute(command, command.commandId(), request, prepared, null);
+    }
+
+    /** Reads and checks a conversion request's accounts, amount and note. */
+    public Request request(final JsonElement element) {
         final List<ApiParameterError> errors = new ArrayList<>();
         final Long fromId = whole(element, "fromSavingsId");
         final Long toId = whole(element, "toSavingsId");
@@ -151,18 +190,21 @@ public class FxConversionService {
         if (fromId.equals(toId)) {
             throw new GeneralPlatformDomainRuleException("error.msg.fxconversion.same.account", "Convert between two accounts.");
         }
-        final FxStore.SavingsFacts from = savings(fromId);
-        final FxStore.SavingsFacts to = savings(toId);
+        return new Request(fromId, toId, amount, toAmount, note);
+    }
+
+    /**
+     * Works out what a request would move, at the rate in force or at {@code overrideRate}, and checks it can be
+     * posted.
+     */
+    public Prepared prepare(final Request request, final BigDecimal overrideRate) {
+        final FxStore.SavingsFacts from = savings(request.fromId());
+        final FxStore.SavingsFacts to = savings(request.toId());
         if (from.currencyCode().equals(to.currencyCode())) {
             throw new GeneralPlatformDomainRuleException("error.msg.fxconversion.same.currency",
                     "Both accounts are in " + from.currencyCode() + ": use an account transfer.");
         }
-        final Quote quote = quote(from.currencyCode(), to.currencyCode(), amount, toAmount);
-        final Long rateId = whole(element, "rateId");
-        if (has(element, "rateId") && !quote.rateId().equals(rateId)) {
-            throw new GeneralPlatformDomainRuleException("error.msg.fxconversion.rate.changed",
-                    "The rate changed since the quote: quote " + "again.", rateId, quote.rateId());
-        }
+        final Quote quote = quote(from.currencyCode(), to.currencyCode(), request.amount(), request.toAmount(), overrideRate);
         final boolean books = from.accountingType() != NONE;
         if (books != (to.accountingType() != NONE)) {
             throw new GeneralPlatformDomainRuleException("error.msg.fxconversion.mixed.accounting", "One account's product keeps books and "
@@ -184,9 +226,24 @@ public class FxConversionService {
                                 "Set the FX spread income account (global configuration " + FxSettings.SPREAD_INCOME_GL + ") first."));
             }
         }
+        return new Prepared(from, to, quote, books, positionFrom, positionTo, spreadIncome);
+    }
+
+    /**
+     * Makes a prepared conversion: the withdrawal and the deposit (with the mandate signatures {@code signatures}
+     * carries), the record of it, and its ledger entries. {@code rateOverrideId} names the approved rate override it
+     * ran at, if any.
+     */
+    public CommandProcessingResult execute(final JsonCommand signatures, final Long commandId, final Request request,
+            final Prepared prepared, final Long rateOverrideId) {
+        final FxStore.SavingsFacts from = prepared.from();
+        final FxStore.SavingsFacts to = prepared.to();
+        final Quote quote = prepared.quote();
+        final Long fromId = request.fromId();
+        final Long toId = request.toId();
         final LocalDate date = DateUtils.getBusinessLocalDate();
         final DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-        final SavingsAccountTransaction[] made = SavingsSignatures.with(command, () -> {
+        final SavingsAccountTransaction[] made = SavingsSignatures.with(signatures, () -> {
             final SavingsAccount fromAccount = this.savingsAccountAssembler.assembleFrom(fromId, false);
             final SavingsTransactionBooleanValues flags = new SavingsTransactionBooleanValues(true, true,
                     fromAccount.isWithdrawalFeeApplicableForTransfer(), false, false);
@@ -200,19 +257,20 @@ public class FxConversionService {
         final BigDecimal spreadBase = spreadInBase(quote, date);
         final Long id = this.store.insertConversion(new FxStore.NewConversion(fromId, toId, from.currencyCode(), to.currencyCode(),
                 quote.fromAmount(), quote.toAmount(), quote.side(), quote.rate(), quote.midRate(), quote.midToAmount(), quote.spread(),
-                spreadBase, this.settings.baseCurrency().orElse(null), quote.rateId(), made[0].getId(), made[1].getId(), date, note,
-                this.context.authenticatedUser().getId()));
+                spreadBase, this.settings.baseCurrency().orElse(null), quote.rateId(), made[0].getId(), made[1].getId(), date,
+                request.note(), this.context.authenticatedUser().getId(), rateOverrideId));
         final String transactionId = "FXC" + id;
         this.store.setConversionTransaction(id, transactionId);
-        if (books) {
+        if (prepared.books()) {
             final Office fromOffice = this.officeRepository.findOneWithNotFoundDetection(from.officeId());
             final Office toOffice = this.officeRepository.findOneWithNotFoundDetection(to.officeId());
             final String description = "FX conversion " + id + ": " + quote.fromAmount().toPlainString() + " " + from.currencyCode()
                     + " to " + quote.toAmount().toPlainString() + " " + to.currencyCode();
-            post(fromOffice, from.currencyCode(), transactionId, date, from.suspenseGlId(), positionFrom, quote.fromAmount(), description);
-            post(toOffice, to.currencyCode(), transactionId, date, positionTo, to.suspenseGlId(), quote.toAmount(), description);
-            if (spreadIncome != null) {
-                post(toOffice, to.currencyCode(), transactionId, date, positionTo, spreadIncome, quote.spread(),
+            post(fromOffice, from.currencyCode(), transactionId, date, from.suspenseGlId(), prepared.positionFrom(), quote.fromAmount(),
+                    description);
+            post(toOffice, to.currencyCode(), transactionId, date, prepared.positionTo(), to.suspenseGlId(), quote.toAmount(), description);
+            if (prepared.spreadIncome() != null) {
+                post(toOffice, to.currencyCode(), transactionId, date, prepared.positionTo(), prepared.spreadIncome(), quote.spread(),
                         "FX spread on conversion " + id);
             }
         }
@@ -228,10 +286,13 @@ public class FxConversionService {
         changes.put("midRate", quote.midRate());
         changes.put("spread", quote.spread());
         changes.put("rateId", quote.rateId());
+        if (rateOverrideId != null) {
+            changes.put("rateOverrideId", rateOverrideId);
+        }
         changes.put("transactionId", transactionId);
         changes.put("withdrawalTransactionId", made[0].getId());
         changes.put("depositTransactionId", made[1].getId());
-        return new CommandProcessingResultBuilder().withCommandId(command.commandId()).withEntityId(id).withSavingsId(fromId)
+        return new CommandProcessingResultBuilder().withCommandId(commandId).withEntityId(id).withSavingsId(fromId)
                 .withOfficeId(from.officeId()).with(changes).build();
     }
 
