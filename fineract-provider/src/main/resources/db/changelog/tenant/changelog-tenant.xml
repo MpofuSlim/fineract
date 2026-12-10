@@ -304,4 +304,5 @@
     <include file="parts/0283_innbucks_bank_reconciliation.xml" relativeToChangelogFile="true" />
     <include file="parts/0284_innbucks_cash_denominations.xml" relativeToChangelogFile="true" />
     <include file="parts/0285_innbucks_fx_overrides_and_deals.xml" relativeToChangelogFile="true" />
+    <include file="parts/0286_innbucks_securities.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

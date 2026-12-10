@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Treasury bills and bonds (BR comparison row 168). Securities, the books
+         they are held in (an office, a currency and the GL accounts), trades
+         captured by a dealer and verified by someone else, positions held at
+         amortised cost with the coupon accrued, and every posting on them. -->
+    <changeSet author="innbucks" id="innbucks-securities-tables">
+        <createTable tableName="m_security">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="code" type="VARCHAR(30)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_security_code"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="security_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="issuer" type="VARCHAR(100)"/>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="issue_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="maturity_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="coupon_rate" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="coupon_frequency" type="INT"/>
+            <column name="day_count" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+        <createTable tableName="m_security_book">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_security_book_name"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_book_office" references="m_office(id)"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="investment_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_book_investment" references="acc_gl_account(id)"/>
+            </column>
+            <column name="interest_receivable_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_book_receivable" references="acc_gl_account(id)"/>
+            </column>
+            <column name="interest_income_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_book_income" references="acc_gl_account(id)"/>
+            </column>
+            <column name="gain_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_book_gain" references="acc_gl_account(id)"/>
+            </column>
+            <column name="loss_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_book_loss" references="acc_gl_account(id)"/>
+            </column>
+            <column name="settlement_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_book_settlement" references="acc_gl_account(id)"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_book_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+        <createTable tableName="m_security_trade">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="book_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_trade_book" references="m_security_book(id)"/>
+            </column>
+            <column name="security_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_trade_security" references="m_security(id)"/>
+            </column>
+            <column name="counterparty_id" type="BIGINT">
+                <constraints foreignKeyName="fk_security_trade_counterparty" references="m_mm_counterparty(id)"/>
+            </column>
+            <column name="side" type="VARCHAR(4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="nominal" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="consideration" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="accrued_interest" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="settlement_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="price" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="trade_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="settlement_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="settlement_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_trade_settlement" references="acc_gl_account(id)"/>
+            </column>
+            <column name="status" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="carrying_released" type="DECIMAL(19,6)"/>
+            <column name="gain_loss" type="DECIMAL(19,6)"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="captured_by" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_trade_captured_by" references="m_appuser(id)"/>
+            </column>
+            <column name="captured_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="verified_by" type="BIGINT">
+                <constraints foreignKeyName="fk_security_trade_verified_by" references="m_appuser(id)"/>
+            </column>
+            <column name="verified_at" type="TIMESTAMP"/>
+            <column name="settled_by" type="BIGINT">
+                <constraints foreignKeyName="fk_security_trade_settled_by" references="m_appuser(id)"/>
+            </column>
+            <column name="settled_at" type="TIMESTAMP"/>
+            <column name="cancel_reason" type="VARCHAR(500)"/>
+            <column name="cancelled_by" type="BIGINT">
+                <constraints foreignKeyName="fk_security_trade_cancelled_by" references="m_appuser(id)"/>
+            </column>
+            <column name="cancelled_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="m_security_trade" indexName="idx_security_trade_book_security">
+            <column name="book_id"/>
+            <column name="security_id"/>
+            <column name="status"/>
+        </createIndex>
+        <createTable tableName="m_security_position">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="book_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_position_book" references="m_security_book(id)"/>
+            </column>
+            <column name="security_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_position_security" references="m_security(id)"/>
+            </column>
+            <column name="nominal" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="carrying_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="accrued_interest" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="accrued_to" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_coupon_date" type="DATE"/>
+            <column name="status" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_security_position" columnNames="book_id, security_id" constraintName="uq_security_position_book_security"/>
+        <createTable tableName="m_security_posting">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="position_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_posting_position" references="m_security_position(id)"/>
+            </column>
+            <column name="trade_id" type="BIGINT">
+                <constraints foreignKeyName="fk_security_posting_trade" references="m_security_trade(id)"/>
+            </column>
+            <column name="kind" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="transaction_id" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="posting_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="made_by" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_security_posting_made_by" references="m_appuser(id)"/>
+            </column>
+            <column name="made_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_security_posting" indexName="idx_security_posting_position">
+            <column name="position_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- Permissions. No role holds any of them until an operator grants it. -->
+    <changeSet author="innbucks" id="innbucks-securities-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_SECURITY"/>
+            <column name="entity_name" value="SECURITY"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_SECURITY"/>
+            <column name="entity_name" value="SECURITY"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_SECURITY_CHECKER"/>
+            <column name="entity_name" value="SECURITY"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_SECURITY"/>
+            <column name="entity_name" value="SECURITY"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_SECURITY_CHECKER"/>
+            <column name="entity_name" value="SECURITY"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_SECURITYBOOK"/>
+            <column name="entity_name" value="SECURITYBOOK"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_SECURITYBOOK_CHECKER"/>
+            <column name="entity_name" value="SECURITYBOOK"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_SECURITYBOOK"/>
+            <column name="entity_name" value="SECURITYBOOK"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_SECURITYBOOK_CHECKER"/>
+            <column name="entity_name" value="SECURITYBOOK"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_SECURITYTRADE"/>
+            <column name="entity_name" value="SECURITYTRADE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_SECURITYTRADE_CHECKER"/>
+            <column name="entity_name" value="SECURITYTRADE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="VERIFY_SECURITYTRADE"/>
+            <column name="entity_name" value="SECURITYTRADE"/>
+            <column name="action_name" value="VERIFY"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="VERIFY_SECURITYTRADE_CHECKER"/>
+            <column name="entity_name" value="SECURITYTRADE"/>
+            <column name="action_name" value="VERIFY_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="SETTLE_SECURITYTRADE"/>
+            <column name="entity_name" value="SECURITYTRADE"/>
+            <column name="action_name" value="SETTLE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="SETTLE_SECURITYTRADE_CHECKER"/>
+            <column name="entity_name" value="SECURITYTRADE"/>
+            <column name="action_name" value="SETTLE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CANCEL_SECURITYTRADE"/>
+            <column name="entity_name" value="SECURITYTRADE"/>
+            <column name="action_name" value="CANCEL"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CANCEL_SECURITYTRADE_CHECKER"/>
+            <column name="entity_name" value="SECURITYTRADE"/>
+            <column name="action_name" value="CANCEL_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_SECURITYACCRUAL"/>
+            <column name="entity_name" value="SECURITYACCRUAL"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_SECURITYACCRUAL_CHECKER"/>
+            <column name="entity_name" value="SECURITYACCRUAL"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="COUPON_SECURITYPOSITION"/>
+            <column name="entity_name" value="SECURITYPOSITION"/>
+            <column name="action_name" value="COUPON"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="COUPON_SECURITYPOSITION_CHECKER"/>
+            <column name="entity_name" value="SECURITYPOSITION"/>
+            <column name="action_name" value="COUPON_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="MATURE_SECURITYPOSITION"/>
+            <column name="entity_name" value="SECURITYPOSITION"/>
+            <column name="action_name" value="MATURE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="MATURE_SECURITYPOSITION_CHECKER"/>
+            <column name="entity_name" value="SECURITYPOSITION"/>
+            <column name="action_name" value="MATURE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
