@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Bank reconciliation (BR comparison row 8). A reconciliation account
+         ties a GL account (the bank's account at another bank, a nostro, a
+         settlement account) to the outside account it mirrors. Statements are
+         imported line by line; lines are matched to the GL account's journal
+         entries automatically (by reference, then by amount and date) or by
+         hand, and a line with nothing in the ledger (a bank charge, interest)
+         can be posted and matched in one step. -->
+    <changeSet author="innbucks" id="innbucks-recon-tables">
+        <createTable tableName="m_recon_account">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_recon_account_name"/>
+            </column>
+            <column name="gl_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_recon_account_gl" references="acc_gl_account(id)"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints foreignKeyName="fk_recon_account_office" references="m_office(id)"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bank_name" type="VARCHAR(100)"/>
+            <column name="bank_account_number" type="VARCHAR(50)"/>
+            <column name="start_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="date_tolerance_days" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_recon_account_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createTable tableName="m_recon_statement">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_recon_statement_account" references="m_recon_account(id)"/>
+            </column>
+            <column name="statement_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reference" type="VARCHAR(100)"/>
+            <column name="opening_balance" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="closing_balance" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="imported_by" type="BIGINT">
+                <constraints foreignKeyName="fk_recon_statement_imported_by" references="m_appuser(id)"/>
+            </column>
+            <column name="imported_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_recon_statement" indexName="idx_recon_statement_account">
+            <column name="account_id"/>
+            <column name="statement_date"/>
+        </createIndex>
+
+        <createTable tableName="m_recon_match">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_recon_match_account" references="m_recon_account(id)"/>
+            </column>
+            <column name="kind" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="matched_by" type="BIGINT">
+                <constraints foreignKeyName="fk_recon_match_by" references="m_appuser(id)"/>
+            </column>
+            <column name="matched_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createTable tableName="m_recon_statement_line">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="statement_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_recon_line_statement" references="m_recon_statement(id)" deleteCascade="true"/>
+            </column>
+            <column name="account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_recon_line_account" references="m_recon_account(id)"/>
+            </column>
+            <column name="line_number" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reference" type="VARCHAR(100)"/>
+            <column name="description" type="VARCHAR(500)"/>
+            <column name="match_id" type="BIGINT">
+                <constraints foreignKeyName="fk_recon_line_match" references="m_recon_match(id)"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_recon_statement_line" indexName="idx_recon_line_account">
+            <column name="account_id"/>
+            <column name="match_id"/>
+        </createIndex>
+
+        <createTable tableName="m_recon_match_entry">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="match_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_recon_match_entry_match" references="m_recon_match(id)" deleteCascade="true"/>
+            </column>
+            <column name="journal_entry_id" type="BIGINT">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_recon_match_entry"
+                             foreignKeyName="fk_recon_match_entry_je" references="acc_gl_journal_entry(id)"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-recon-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_RECONACCOUNT"/>
+            <column name="entity_name" value="RECONACCOUNT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_RECONACCOUNT"/>
+            <column name="entity_name" value="RECONACCOUNT"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_RECONACCOUNT_CHECKER"/>
+            <column name="entity_name" value="RECONACCOUNT"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_RECONACCOUNT"/>
+            <column name="entity_name" value="RECONACCOUNT"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_RECONACCOUNT_CHECKER"/>
+            <column name="entity_name" value="RECONACCOUNT"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_RECONACCOUNT"/>
+            <column name="entity_name" value="RECONACCOUNT"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_RECONACCOUNT_CHECKER"/>
+            <column name="entity_name" value="RECONACCOUNT"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="AUTOMATCH_RECONACCOUNT"/>
+            <column name="entity_name" value="RECONACCOUNT"/>
+            <column name="action_name" value="AUTOMATCH"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="AUTOMATCH_RECONACCOUNT_CHECKER"/>
+            <column name="entity_name" value="RECONACCOUNT"/>
+            <column name="action_name" value="AUTOMATCH_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="IMPORT_RECONSTATEMENT"/>
+            <column name="entity_name" value="RECONSTATEMENT"/>
+            <column name="action_name" value="IMPORT"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="IMPORT_RECONSTATEMENT_CHECKER"/>
+            <column name="entity_name" value="RECONSTATEMENT"/>
+            <column name="action_name" value="IMPORT_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_RECONSTATEMENT"/>
+            <column name="entity_name" value="RECONSTATEMENT"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_RECONSTATEMENT_CHECKER"/>
+            <column name="entity_name" value="RECONSTATEMENT"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_RECONMATCH"/>
+            <column name="entity_name" value="RECONMATCH"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_RECONMATCH_CHECKER"/>
+            <column name="entity_name" value="RECONMATCH"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_RECONMATCH"/>
+            <column name="entity_name" value="RECONMATCH"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_RECONMATCH_CHECKER"/>
+            <column name="entity_name" value="RECONMATCH"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="POST_RECONLINE"/>
+            <column name="entity_name" value="RECONLINE"/>
+            <column name="action_name" value="POST"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="POST_RECONLINE_CHECKER"/>
+            <column name="entity_name" value="RECONLINE"/>
+            <column name="action_name" value="POST_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
