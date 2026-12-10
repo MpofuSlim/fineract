@@ -102,6 +102,11 @@ public class GLClosureWritePlatformServiceJpaRepositoryImpl implements GLClosure
         // is the glClosure valid
         final GLClosure glClosure = this.glClosureRepository.findById(glClosureId)
                 .orElseThrow(() -> new GLClosureNotFoundException(glClosureId));
+        // a fiscal year's closures change type only when the year is closed (row 30); comments may still change
+        if (command.isChangeInIntegerSansLocaleParameterNamed(GLClosureJsonInputParams.CLOSURE_TYPE.getValue(), glClosure.getClosureType())
+                && this.glClosureRepository.isFiscalOwned(glClosureId)) {
+            throw GLClosureTypeException.fiscalOwned(glClosureId, glClosure.getClosingDate());
+        }
 
         final Map<String, Object> changesOnly = glClosure.update(command);
 
@@ -129,6 +134,9 @@ public class GLClosureWritePlatformServiceJpaRepositoryImpl implements GLClosure
         final LocalDate closureDate = glClosure.getClosingDate();
         if (glClosure.isFinal()) {
             throw GLClosureTypeException.finalCannotBeDeleted(glClosureId, closureDate);
+        }
+        if (this.glClosureRepository.isFiscalOwned(glClosureId)) {
+            throw GLClosureTypeException.fiscalOwned(glClosureId, closureDate);
         }
         final GLClosure latestGLClosure = this.glClosureRepository.getLatestGLClosureByBranch(glClosure.getOffice().getId());
         if (DateUtils.isAfter(latestGLClosure.getClosingDate(), closureDate)) {

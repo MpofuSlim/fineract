@@ -98,6 +98,14 @@ public class GLClosure extends AbstractAuditableCustom {
         return actualChanges;
     }
 
+    /** Makes a preliminary closure final (row 30: a fiscal year's final close). Nothing else changes type. */
+    public void makeFinal() {
+        if (getType() != GLClosureType.PRELIMINARY) {
+            throw GLClosureTypeException.changeNotAllowed(getId(), getType().name(), GLClosureType.FINAL.name());
+        }
+        this.closureType = GLClosureType.FINAL.getValue();
+    }
+
     public GLClosureType getType() {
         final GLClosureType type = GLClosureType.fromInt(this.closureType);
         return type == null ? GLClosureType.INTERIM : type;
