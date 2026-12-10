@@ -33,10 +33,12 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.commands.service.CommandWrapperBuilder;
 import org.apache.fineract.commands.service.PortfolioCommandSourceWritePlatformService;
-import org.apache.fineract.infrastructure.core.exception.UnrecognizedQueryParamException;
+import org.apache.fineract.infrastructure.core.data.ApiParameterError;
+import org.apache.fineract.infrastructure.core.exception.PlatformApiDataValidationException;
 import org.apache.fineract.infrastructure.core.serialization.DefaultToApiJsonSerializer;
 import org.apache.fineract.infrastructure.regreturns.service.RegulatoryService;
 import org.apache.fineract.infrastructure.regreturns.service.RegulatoryService.Generated;
@@ -130,8 +132,8 @@ public class RegulatoryReturnsApiResource {
     @Consumes({ MediaType.APPLICATION_JSON })
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "Define a return", operationId = "createRegulatoryReturn", description = "code (unique, letters, digits, . _ -, "
-            + "at most 30), name, description, frequency (DAILY, WEEKLY, MONTHLY, QUARTERLY, SEMI_ANNUAL, ANNUAL, AD_HOC), lines ([{code, "
-            + "label, type, glCodes, side, basis, sumOf}]: a SUM line adds up lines above it) and checks ([{name, left, right}], each side "
+            + "at most 30), name (at most 150), description (at most 500), frequency (DAILY, WEEKLY, MONTHLY, QUARTERLY, "
+            + "SEMI_ANNUAL, ANNUAL, AD_HOC), lines ([{code, label, type, glCodes, side, basis, sumOf}]: a SUM line adds up lines above it) and checks ([{name, left, right}], each side "
             + "a list of line codes, a leading - to subtract; agreement within half a cent). Every problem in the definition comes back "
             + "at once. Needs CREATE_REGULATORYRETURN.")
     public String create(@Parameter(hidden = true) final String apiRequestBodyAsJson) {
@@ -173,7 +175,9 @@ public class RegulatoryReturnsApiResource {
         try {
             return LocalDate.parse(value.trim());
         } catch (final DateTimeParseException e) {
-            throw new UnrecognizedQueryParamException(name, value, "yyyy-MM-dd");
+            throw new PlatformApiDataValidationException(
+                    List.of(ApiParameterError.parameterError("validation.msg." + name + ".invalid", name + ": yyyy-MM-dd", name, value)),
+                    e);
         }
     }
 }

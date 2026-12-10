@@ -284,7 +284,7 @@ public class RegulatoryService {
             return layout;
         } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
             throw invalid("layout", List.of("columns: [{name, label}], groupBy and subtotals: [column], sort: [{column, descending}], "
-                    + "grandTotal: true or false"));
+                    + "grandTotal: true or false"), e);
         }
     }
 
@@ -502,8 +502,8 @@ public class RegulatoryService {
         if (code != null && !code.isBlank() && !RETURN_CODE.matcher(code).matches()) {
             validator.reset().parameter("code").failWithCode("invalid", "code: letters, digits, . _ - only, at most 30");
         }
-        validator.reset().parameter("name").value(name).notBlank().notExceedingLengthOf(200);
-        validator.reset().parameter("description").value(description).ignoreIfNull().notExceedingLengthOf(1000);
+        validator.reset().parameter("name").value(name).notBlank().notExceedingLengthOf(150);
+        validator.reset().parameter("description").value(description).ignoreIfNull().notExceedingLengthOf(500);
         validator.reset().parameter("frequency").value(frequency).notBlank();
         if (frequency != null && !FREQUENCIES.contains(frequency)) {
             validator.reset().parameter("frequency").failWithCode("invalid", "frequency: one of " + String.join(", ", FREQUENCIES));
@@ -530,7 +530,7 @@ public class RegulatoryService {
             return definition;
         } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
             throw invalid("definition", List.of("lines: [{code, label, type HEADING|GL|SUM, glCodes, side DEBIT|CREDIT, "
-                    + "basis BALANCE|MOVEMENT, sumOf}], checks: [{name, left, right}]"));
+                    + "basis BALANCE|MOVEMENT, sumOf}], checks: [{name, left, right}]"), e);
         }
     }
 
@@ -567,11 +567,15 @@ public class RegulatoryService {
     // ---- helpers
 
     private static PlatformApiDataValidationException invalid(final String parameter, final List<String> problems) {
+        return invalid(parameter, problems, null);
+    }
+
+    private static PlatformApiDataValidationException invalid(final String parameter, final List<String> problems, final Throwable cause) {
         final List<ApiParameterError> errors = new ArrayList<>();
         for (final String problem : problems) {
             errors.add(ApiParameterError.parameterError("validation.msg." + parameter + ".invalid", problem, parameter, problem));
         }
-        return new PlatformApiDataValidationException(errors);
+        return cause == null ? new PlatformApiDataValidationException(errors) : new PlatformApiDataValidationException(errors, cause);
     }
 
     private static void changeIfDifferent(final Map<String, Object> changes, final String key, final String before, final String after) {
