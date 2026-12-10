@@ -5362,6 +5362,28 @@ public class CommandWrapperBuilder {
                 "/fiscalyears/" + yearId + "/periods/" + periodNumber + "?command=" + action.toLowerCase(Locale.ROOT));
     }
 
+    // ---- budgets (row 41)
+
+    public CommandWrapperBuilder createBudget() {
+        return fiscal("CREATE", "BUDGET", null, null, "/budgets");
+    }
+
+    public CommandWrapperBuilder updateBudget(final Long budgetId) {
+        return fiscal("UPDATE", "BUDGET", budgetId, null, "/budgets/" + budgetId);
+    }
+
+    public CommandWrapperBuilder deleteBudget(final Long budgetId) {
+        return fiscal("DELETE", "BUDGET", budgetId, null, "/budgets/" + budgetId);
+    }
+
+    public CommandWrapperBuilder approveBudget(final Long budgetId) {
+        return fiscal("APPROVE", "BUDGET", budgetId, null, "/budgets/" + budgetId + "?command=approve");
+    }
+
+    public CommandWrapperBuilder reviseBudget(final Long budgetId) {
+        return fiscal("REVISE", "BUDGET", budgetId, null, "/budgets/" + budgetId + "?command=revise");
+    }
+
     private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
             final String href) {
         this.actionName = action;
