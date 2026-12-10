@@ -5495,6 +5495,17 @@ public class CommandWrapperBuilder {
         return fiscal(action, entity, id, null, href);
     }
 
+    // ---- InnBucks: loan consolidation (row 218)
+
+    public CommandWrapperBuilder createLoanConsolidation() {
+        return fiscal("CREATE", "LOANCONSOLIDATION", null, null, "/loanconsolidations");
+    }
+
+    /** APPROVE or REJECT a loan merge. */
+    public CommandWrapperBuilder loanConsolidationCommand(final Long id, final String action) {
+        return fiscal(action, "LOANCONSOLIDATION", id, null, "/loanconsolidations/" + id + "?command=" + action.toLowerCase(Locale.ROOT));
+    }
+
     private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
             final String href) {
         this.actionName = action;
