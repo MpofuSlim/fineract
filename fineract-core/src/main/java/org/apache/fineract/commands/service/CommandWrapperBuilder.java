@@ -5147,4 +5147,62 @@ public class CommandWrapperBuilder {
         this.href = "/loaninsuranceremittances";
         return this;
     }
+
+    public CommandWrapperBuilder createEclModel() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "ECLMODEL";
+        this.entityId = null;
+        this.href = "/eclmodels";
+        return this;
+    }
+
+    public CommandWrapperBuilder updateEclModel(final Long modelId) {
+        this.actionName = "UPDATE";
+        this.entityName = "ECLMODEL";
+        this.entityId = modelId;
+        this.href = "/eclmodels/" + modelId;
+        return this;
+    }
+
+    /** Puts a loan product on a model, moving it off any other. */
+    public CommandWrapperBuilder linkEclModelProduct(final Long modelId) {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "ECLMODELPRODUCT";
+        this.entityId = modelId;
+        this.href = "/eclmodels/" + modelId + "/loanproducts";
+        return this;
+    }
+
+    public CommandWrapperBuilder unlinkEclModelProduct(final Long modelId, final Long loanProductId) {
+        this.actionName = "DELETE";
+        this.entityName = "ECLMODELPRODUCT";
+        this.entityId = modelId;
+        this.subentityId = loanProductId;
+        this.href = "/eclmodels/" + modelId + "/loanproducts/" + loanProductId;
+        return this;
+    }
+
+    public CommandWrapperBuilder createEclOverride() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "ECLOVERRIDE";
+        this.entityId = null;
+        this.href = "/ecloverrides";
+        return this;
+    }
+
+    public CommandWrapperBuilder deleteEclOverride(final Long overrideId) {
+        this.actionName = "DELETE";
+        this.entityName = "ECLOVERRIDE";
+        this.entityId = overrideId;
+        this.href = "/ecloverrides/" + overrideId;
+        return this;
+    }
+
+    public CommandWrapperBuilder runEcl() {
+        this.actionName = ACTION_CREATE;
+        this.entityName = "ECLRUN";
+        this.entityId = null;
+        this.href = "/eclruns";
+        return this;
+    }
 }

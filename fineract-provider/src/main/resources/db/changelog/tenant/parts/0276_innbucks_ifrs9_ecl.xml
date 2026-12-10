@@ -1,0 +1,353 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- IFRS 9 expected credit loss (BR comparison row 45). Fineract provisions
+         by ageing bucket, the IAS 39 shape. A model holds a loan product's IFRS 9
+         parameters: the days past due that move a loan to stage 2 and stage 3,
+         the probation a cured loan waits out, the probability of default of each
+         stage, the loss given default, and the accounts the loss allowance is
+         kept in and charged to. A run stages every active loan, works out its
+         expected credit loss, and posts the change in the allowance per office
+         and currency. A loan's stage before overrides is remembered between runs
+         (the probation needs it); a manual override can put a loan in a worse
+         stage. -->
+    <changeSet author="innbucks" id="innbucks-ecl-tables">
+        <createTable tableName="m_ecl_model">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_ecl_model_name"/>
+            </column>
+            <column name="stage2_days_past_due" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="stage3_days_past_due" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="probation_days" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="pd_stage1" type="DECIMAL(9,4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="pd_stage2" type="DECIMAL(9,4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="pd_stage3" type="DECIMAL(9,4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lgd" type="DECIMAL(9,4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="allowance_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_ecl_model_allowance" references="acc_gl_account(id)"/>
+            </column>
+            <column name="expense_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_ecl_model_expense" references="acc_gl_account(id)"/>
+            </column>
+            <column name="is_default" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_ecl_model_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createTable tableName="m_ecl_model_product">
+            <column name="loan_product_id" type="BIGINT">
+                <constraints primaryKey="true" nullable="false" foreignKeyName="fk_ecl_model_product_product"
+                             references="m_product_loan(id)"/>
+            </column>
+            <column name="model_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_ecl_model_product_model" references="m_ecl_model(id)"/>
+            </column>
+        </createTable>
+        <createTable tableName="m_ecl_override">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="loan_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_ecl_override_loan" references="m_loan(id)"/>
+            </column>
+            <column name="stage" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="until_date" type="DATE"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_ecl_override_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="removed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_ecl_override_removed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="removed_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="m_ecl_override" indexName="idx_ecl_override_loan">
+            <column name="loan_id"/>
+        </createIndex>
+        <createTable tableName="m_ecl_loan_stage">
+            <column name="loan_id" type="BIGINT">
+                <constraints primaryKey="true" nullable="false" foreignKeyName="fk_ecl_loan_stage_loan" references="m_loan(id)"/>
+            </column>
+            <column name="base_stage" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_breach_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="run_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createTable tableName="m_ecl_run">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="as_of_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="loan_count" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="skipped_count" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_ecl_run_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <!-- loan_id carries no foreign key: a run is a record of what was
+             posted, and stays when a loan is later deleted. -->
+        <createTable tableName="m_ecl_run_loan">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="run_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_ecl_run_loan_run" references="m_ecl_run(id)"/>
+            </column>
+            <column name="loan_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="loan_product_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="model_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="days_past_due" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="criteria_stage" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="stage" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="exposure" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="pd" type="DECIMAL(9,4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lgd" type="DECIMAL(9,4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ecl" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_ecl_run_loan" indexName="idx_ecl_run_loan_run">
+            <column name="run_id"/>
+        </createIndex>
+        <createIndex tableName="m_ecl_run_loan" indexName="idx_ecl_run_loan_loan">
+            <column name="loan_id"/>
+        </createIndex>
+        <createTable tableName="m_ecl_run_posting">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="run_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_ecl_run_posting_run" references="m_ecl_run(id)"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_ecl_run_posting_office" references="m_office(id)"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="allowance_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_ecl_run_posting_allowance" references="acc_gl_account(id)"/>
+            </column>
+            <column name="expense_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_ecl_run_posting_expense" references="acc_gl_account(id)"/>
+            </column>
+            <column name="previous_allowance" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_allowance" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="movement" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="transaction_id" type="VARCHAR(50)"/>
+        </createTable>
+    </changeSet>
+
+    <!-- Reading models, runs and overrides, and every write, which can be put
+         under maker-checker (a run posts to the ledger). -->
+    <changeSet author="innbucks" id="innbucks-ecl-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE entity_name IN ('ECL', 'ECLMODEL', 'ECLMODELPRODUCT', 'ECLRUN', 'ECLOVERRIDE')
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_ECL"/>
+            <column name="entity_name" value="ECL"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_ECLMODEL"/>
+            <column name="entity_name" value="ECLMODEL"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_ECLMODEL_CHECKER"/>
+            <column name="entity_name" value="ECLMODEL"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_ECLMODEL"/>
+            <column name="entity_name" value="ECLMODEL"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_ECLMODEL_CHECKER"/>
+            <column name="entity_name" value="ECLMODEL"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_ECLMODELPRODUCT"/>
+            <column name="entity_name" value="ECLMODELPRODUCT"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_ECLMODELPRODUCT_CHECKER"/>
+            <column name="entity_name" value="ECLMODELPRODUCT"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_ECLMODELPRODUCT"/>
+            <column name="entity_name" value="ECLMODELPRODUCT"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_ECLMODELPRODUCT_CHECKER"/>
+            <column name="entity_name" value="ECLMODELPRODUCT"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_ECLRUN"/>
+            <column name="entity_name" value="ECLRUN"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_ECLRUN_CHECKER"/>
+            <column name="entity_name" value="ECLRUN"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_ECLOVERRIDE"/>
+            <column name="entity_name" value="ECLOVERRIDE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_ECLOVERRIDE_CHECKER"/>
+            <column name="entity_name" value="ECLOVERRIDE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_ECLOVERRIDE"/>
+            <column name="entity_name" value="ECLOVERRIDE"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_ECLOVERRIDE_CHECKER"/>
+            <column name="entity_name" value="ECLOVERRIDE"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

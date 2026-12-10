@@ -294,4 +294,5 @@
     <include file="parts/0273_innbucks_printouts.xml" relativeToChangelogFile="true" />
     <include file="parts/0274_innbucks_interbranch_clearing.xml" relativeToChangelogFile="true" />
     <include file="parts/0275_innbucks_loan_insurance.xml" relativeToChangelogFile="true" />
+    <include file="parts/0276_innbucks_ifrs9_ecl.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>
