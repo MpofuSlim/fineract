@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Profitability (BR comparison row 42). Profit centres (Treasury, Head
+         Office, Corporate, Retail...) are a second dimension beside the office.
+         Rules, tried in priority order, put each income and expense entry in a
+         profit centre: by the loan or savings product it came from, the
+         client's legal form, classification or type, the GL account, or the
+         office. Cost allocation rules move a source's costs (an office's or a
+         profit centre's) to targets, equally, by their income or by fixed
+         percentages. Nothing is posted: the report works it all out from the
+         ledger when it is read. -->
+    <changeSet author="innbucks" id="innbucks-profitability-tables">
+        <createTable tableName="m_profit_centre">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="code" type="VARCHAR(20)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_profit_centre_code"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_profit_centre_name"/>
+            </column>
+            <column name="description" type="VARCHAR(500)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_profit_centre_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createTable tableName="m_profit_centre_rule">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="priority" type="INT">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_profit_centre_rule_priority"/>
+            </column>
+            <column name="match_type" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="match_value" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="profit_centre_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_profit_centre_rule_centre" references="m_profit_centre(id)"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_profit_centre_rule" columnNames="match_type, match_value" constraintName="uq_profit_centre_rule_match"/>
+
+        <createTable tableName="m_cost_allocation_rule">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="position" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="dimension" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="basis" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createTable tableName="m_cost_allocation_target">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="rule_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_cost_allocation_target_rule" references="m_cost_allocation_rule(id)"
+                             deleteCascade="true"/>
+            </column>
+            <column name="target_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="percent" type="DECIMAL(9,4)"/>
+        </createTable>
+        <addUniqueConstraint tableName="m_cost_allocation_target" columnNames="rule_id, target_id" constraintName="uq_cost_allocation_target"/>
+
+        <createTable tableName="m_cost_allocation_account">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="rule_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_cost_allocation_account_rule" references="m_cost_allocation_rule(id)"
+                             deleteCascade="true"/>
+            </column>
+            <column name="gl_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_cost_allocation_account_gl" references="acc_gl_account(id)"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_cost_allocation_account" columnNames="rule_id, gl_account_id" constraintName="uq_cost_allocation_account"/>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-profitability-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_PROFITABILITY"/>
+            <column name="entity_name" value="PROFITABILITY"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_PROFITCENTRE"/>
+            <column name="entity_name" value="PROFITCENTRE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_PROFITCENTRE_CHECKER"/>
+            <column name="entity_name" value="PROFITCENTRE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_PROFITCENTRE"/>
+            <column name="entity_name" value="PROFITCENTRE"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_PROFITCENTRE_CHECKER"/>
+            <column name="entity_name" value="PROFITCENTRE"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_PROFITCENTRE"/>
+            <column name="entity_name" value="PROFITCENTRE"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_PROFITCENTRE_CHECKER"/>
+            <column name="entity_name" value="PROFITCENTRE"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_PROFITCENTRERULES"/>
+            <column name="entity_name" value="PROFITCENTRERULES"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_PROFITCENTRERULES_CHECKER"/>
+            <column name="entity_name" value="PROFITCENTRERULES"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_COSTALLOCATIONRULES"/>
+            <column name="entity_name" value="COSTALLOCATIONRULES"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_COSTALLOCATIONRULES_CHECKER"/>
+            <column name="entity_name" value="COSTALLOCATIONRULES"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

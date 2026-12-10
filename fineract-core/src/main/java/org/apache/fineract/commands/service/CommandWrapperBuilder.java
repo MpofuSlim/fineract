@@ -5384,6 +5384,28 @@ public class CommandWrapperBuilder {
         return fiscal("REVISE", "BUDGET", budgetId, null, "/budgets/" + budgetId + "?command=revise");
     }
 
+    // ---- profitability (row 42)
+
+    public CommandWrapperBuilder createProfitCentre() {
+        return fiscal("CREATE", "PROFITCENTRE", null, null, "/profitcentres");
+    }
+
+    public CommandWrapperBuilder updateProfitCentre(final Long id) {
+        return fiscal("UPDATE", "PROFITCENTRE", id, null, "/profitcentres/" + id);
+    }
+
+    public CommandWrapperBuilder deleteProfitCentre(final Long id) {
+        return fiscal("DELETE", "PROFITCENTRE", id, null, "/profitcentres/" + id);
+    }
+
+    public CommandWrapperBuilder updateProfitCentreRules() {
+        return fiscal("UPDATE", "PROFITCENTRERULES", null, null, "/profitcentres/rules");
+    }
+
+    public CommandWrapperBuilder updateCostAllocationRules() {
+        return fiscal("UPDATE", "COSTALLOCATIONRULES", null, null, "/profitability/allocationrules");
+    }
+
     private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
             final String href) {
         this.actionName = action;
