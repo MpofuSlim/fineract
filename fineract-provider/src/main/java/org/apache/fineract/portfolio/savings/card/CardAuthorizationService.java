@@ -53,6 +53,7 @@ import org.apache.fineract.portfolio.creditarrangement.CreditJson;
 import org.apache.fineract.portfolio.paymentdetail.domain.PaymentDetail;
 import org.apache.fineract.portfolio.paymentdetail.service.PaymentDetailWritePlatformService;
 import org.apache.fineract.portfolio.savings.SavingsTransactionBooleanValues;
+import org.apache.fineract.portfolio.savings.card.register.CardRegisterService;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccount;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountAssembler;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountRepositoryWrapper;
@@ -105,6 +106,7 @@ public class CardAuthorizationService {
     private final PaymentDetailWritePlatformService paymentDetails;
     private final FromJsonHelper fromJsonHelper;
     private final PlatformSecurityContext context;
+    private final CardRegisterService cardRegister;
 
     // ---- authorize -----------------------------------------------------------------------------------------------
 
@@ -119,6 +121,10 @@ public class CardAuthorizationService {
         final CardStore.Account account = this.store.account(request.savingsId())
                 .orElseThrow(() -> new CreditArrangementNotFoundException("savingsaccount", request.savingsId()));
         String decline = eligibility(account, request.currencyCode());
+        if (decline == null) {
+            // a card the register knows declines while it is not active, expired, or on another account (row 87)
+            decline = this.cardRegister.declineFor(account.id(), request.cardRef());
+        }
         SavingsAccount savings = null;
         if (decline == null) {
             savings = this.accounts.assembleFrom(account.id(), false);

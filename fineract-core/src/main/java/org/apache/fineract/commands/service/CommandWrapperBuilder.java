@@ -5506,6 +5506,13 @@ public class CommandWrapperBuilder {
         return fiscal(action, "LOANCONSOLIDATION", id, null, "/loanconsolidations/" + id + "?command=" + action.toLowerCase(Locale.ROOT));
     }
 
+    // ---- InnBucks: card register (row 87) and card loan repayments (row 224)
+
+    /** A command on {@code entity} CARD or CARDLOANREPAYMENT. */
+    public CommandWrapperBuilder cardCommand(final String entity, final String action, final Long id, final String href) {
+        return fiscal(action, entity, id, null, href);
+    }
+
     private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
             final String href) {
         this.actionName = action;

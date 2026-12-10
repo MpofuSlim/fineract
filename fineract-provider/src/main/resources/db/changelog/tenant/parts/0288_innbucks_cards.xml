@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- The card register (BR comparison row 87): which card is on which
+         savings account and whether it may be used. A card is the card
+         processor's token for it; the full card number is never stored, only
+         the masked form. A replacement card is a new row linked to the one it
+         replaces. -->
+    <changeSet author="innbucks" id="innbucks-card-register-tables">
+        <createTable tableName="m_card">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="savings_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_card_savings" references="m_savings_account(id)"/>
+            </column>
+            <column name="card_ref" type="VARCHAR(64)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_card_ref"/>
+            </column>
+            <column name="masked_pan" type="VARCHAR(19)"/>
+            <column name="card_type" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="holder_name" type="VARCHAR(100)"/>
+            <column name="expiry_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status_reason" type="VARCHAR(500)"/>
+            <column name="replaces_card_id" type="BIGINT">
+                <constraints foreignKeyName="fk_card_replaces" references="m_card(id)"/>
+            </column>
+            <column name="replaced_by_card_id" type="BIGINT">
+                <constraints foreignKeyName="fk_card_replaced_by" references="m_card(id)"/>
+            </column>
+            <column name="issued_by" type="BIGINT">
+                <constraints foreignKeyName="fk_card_issued_by" references="m_appuser(id)"/>
+            </column>
+            <column name="issued_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status_changed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_card_status_changed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="status_changed_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="m_card" indexName="idx_card_savings">
+            <column name="savings_id"/>
+        </createIndex>
+        <createTable tableName="m_card_event">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="card_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_card_event_card" references="m_card(id)"/>
+            </column>
+            <column name="event_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="from_status" type="VARCHAR(10)"/>
+            <column name="to_status" type="VARCHAR(10)"/>
+            <column name="reason" type="VARCHAR(500)"/>
+            <column name="other_card_id" type="BIGINT"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_card_event_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_card_event" indexName="idx_card_event_card">
+            <column name="card_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- Card payments posted as loan repayments (BR comparison row 224), once
+         per card processor reference. -->
+    <changeSet author="innbucks" id="innbucks-card-loan-repayment-table">
+        <createTable tableName="m_card_loan_repayment">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="processor_reference" type="VARCHAR(50)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_card_loan_repayment_reference"/>
+            </column>
+            <column name="loan_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_card_loan_repayment_loan" references="m_loan(id)"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="transaction_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="card_ref" type="VARCHAR(64)"/>
+            <column name="payment_type_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_card_loan_repayment_payment_type" references="m_payment_type(id)"/>
+            </column>
+            <column name="loan_transaction_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_card_loan_repayment_transaction" references="m_loan_transaction(id)"/>
+            </column>
+            <column name="status" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_card_loan_repayment_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reversed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_card_loan_repayment_reversed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="reversed_at" type="TIMESTAMP"/>
+            <column name="reverse_reason" type="VARCHAR(500)"/>
+        </createTable>
+        <createIndex tableName="m_card_loan_repayment" indexName="idx_card_loan_repayment_loan">
+            <column name="loan_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-card-register-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_CARD"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CARD"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CARD_CHECKER"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="BLOCK_CARD"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="BLOCK"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="BLOCK_CARD_CHECKER"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="BLOCK_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UNBLOCK_CARD"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="UNBLOCK"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UNBLOCK_CARD_CHECKER"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="UNBLOCK_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REPORTLOST_CARD"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="REPORTLOST"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REPORTLOST_CARD_CHECKER"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="REPORTLOST_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REPLACE_CARD"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="REPLACE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REPLACE_CARD_CHECKER"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="REPLACE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CLOSE_CARD"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="CLOSE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CLOSE_CARD_CHECKER"/>
+            <column name="entity_name" value="CARD"/>
+            <column name="action_name" value="CLOSE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="READ_CARDLOANREPAYMENT"/>
+            <column name="entity_name" value="CARDLOANREPAYMENT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CARDLOANREPAYMENT"/>
+            <column name="entity_name" value="CARDLOANREPAYMENT"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="CREATE_CARDLOANREPAYMENT_CHECKER"/>
+            <column name="entity_name" value="CARDLOANREPAYMENT"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REVERSE_CARDLOANREPAYMENT"/>
+            <column name="entity_name" value="CARDLOANREPAYMENT"/>
+            <column name="action_name" value="REVERSE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="REVERSE_CARDLOANREPAYMENT_CHECKER"/>
+            <column name="entity_name" value="CARDLOANREPAYMENT"/>
+            <column name="action_name" value="REVERSE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
