@@ -1,0 +1,362 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Money market deals (BR comparison row 166). A counterparty is a bank
+         or institution the treasury deals with, with an optional limit on
+         what may be placed with it. A book is where a currency's deals are
+         accounted: the office that posts them and the ledger accounts for
+         placements, borrowings, interest and accrued interest. A deal is a
+         placement (we lend) or a borrowing (we take) at a fixed rate between a
+         value date and a maturity date. A dealer captures it, someone else
+         verifies it, and it is settled on the value date, accrued, and
+         matured, each step posted to the ledger and kept in its postings. -->
+    <changeSet author="innbucks" id="innbucks-money-market-tables">
+        <createTable tableName="m_mm_counterparty">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_mm_counterparty_name"/>
+            </column>
+            <column name="short_name" type="VARCHAR(20)"/>
+            <column name="counterparty_type" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="limit_currency" type="VARCHAR(3)"/>
+            <column name="limit_amount" type="DECIMAL(19,6)"/>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_mm_counterparty_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createTable tableName="m_mm_book">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_mm_book_name"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_book_office" references="m_office(id)"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="placement_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_book_placement" references="acc_gl_account(id)"/>
+            </column>
+            <column name="borrowing_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_book_borrowing" references="acc_gl_account(id)"/>
+            </column>
+            <column name="interest_income_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_book_income" references="acc_gl_account(id)"/>
+            </column>
+            <column name="interest_expense_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_book_expense" references="acc_gl_account(id)"/>
+            </column>
+            <column name="interest_receivable_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_book_receivable" references="acc_gl_account(id)"/>
+            </column>
+            <column name="interest_payable_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_book_payable" references="acc_gl_account(id)"/>
+            </column>
+            <column name="settlement_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_book_settlement" references="acc_gl_account(id)"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_mm_book_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createTable tableName="m_mm_deal">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="reference" type="VARCHAR(30)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_mm_deal_reference"/>
+            </column>
+            <column name="book_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_deal_book" references="m_mm_book(id)"/>
+            </column>
+            <column name="counterparty_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_deal_counterparty" references="m_mm_counterparty(id)"/>
+            </column>
+            <column name="deal_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="principal" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rate" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="day_count" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="trade_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="maturity_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="interest_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="settlement_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_deal_settlement" references="acc_gl_account(id)"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="accrued_amount" type="DECIMAL(19,6)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="accrued_to_date" type="DATE"/>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="captured_by" type="BIGINT">
+                <constraints foreignKeyName="fk_mm_deal_captured_by" references="m_appuser(id)"/>
+            </column>
+            <column name="captured_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="verified_by" type="BIGINT">
+                <constraints foreignKeyName="fk_mm_deal_verified_by" references="m_appuser(id)"/>
+            </column>
+            <column name="verified_at" type="TIMESTAMP"/>
+            <column name="cancel_reason" type="VARCHAR(500)"/>
+            <column name="closed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_mm_deal_closed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="closed_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="m_mm_deal" indexName="idx_mm_deal_status">
+            <column name="status"/>
+            <column name="maturity_date"/>
+        </createIndex>
+        <createIndex tableName="m_mm_deal" indexName="idx_mm_deal_counterparty">
+            <column name="counterparty_id"/>
+        </createIndex>
+
+        <createTable tableName="m_mm_deal_posting">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="deal_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_mm_posting_deal" references="m_mm_deal(id)"/>
+            </column>
+            <column name="kind" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="transaction_id" type="VARCHAR(50)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_mm_posting_transaction"/>
+            </column>
+            <column name="posting_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_mm_posting_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_mm_deal_posting" indexName="idx_mm_posting_deal">
+            <column name="deal_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-money-market-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE entity_name IN ('MMDEAL', 'MMCOUNTERPARTY', 'MMBOOK', 'MMACCRUAL')
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="READ_MMDEAL"/>
+            <column name="entity_name" value="MMDEAL"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="CREATE_MMCOUNTERPARTY"/>
+            <column name="entity_name" value="MMCOUNTERPARTY"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="CREATE_MMCOUNTERPARTY_CHECKER"/>
+            <column name="entity_name" value="MMCOUNTERPARTY"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="UPDATE_MMCOUNTERPARTY"/>
+            <column name="entity_name" value="MMCOUNTERPARTY"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="UPDATE_MMCOUNTERPARTY_CHECKER"/>
+            <column name="entity_name" value="MMCOUNTERPARTY"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="CREATE_MMBOOK"/>
+            <column name="entity_name" value="MMBOOK"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="CREATE_MMBOOK_CHECKER"/>
+            <column name="entity_name" value="MMBOOK"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="UPDATE_MMBOOK"/>
+            <column name="entity_name" value="MMBOOK"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="UPDATE_MMBOOK_CHECKER"/>
+            <column name="entity_name" value="MMBOOK"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="CREATE_MMDEAL"/>
+            <column name="entity_name" value="MMDEAL"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="CREATE_MMDEAL_CHECKER"/>
+            <column name="entity_name" value="MMDEAL"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="VERIFY_MMDEAL"/>
+            <column name="entity_name" value="MMDEAL"/>
+            <column name="action_name" value="VERIFY"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="VERIFY_MMDEAL_CHECKER"/>
+            <column name="entity_name" value="MMDEAL"/>
+            <column name="action_name" value="VERIFY_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="SETTLE_MMDEAL"/>
+            <column name="entity_name" value="MMDEAL"/>
+            <column name="action_name" value="SETTLE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="SETTLE_MMDEAL_CHECKER"/>
+            <column name="entity_name" value="MMDEAL"/>
+            <column name="action_name" value="SETTLE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="MATURE_MMDEAL"/>
+            <column name="entity_name" value="MMDEAL"/>
+            <column name="action_name" value="MATURE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="MATURE_MMDEAL_CHECKER"/>
+            <column name="entity_name" value="MMDEAL"/>
+            <column name="action_name" value="MATURE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="CANCEL_MMDEAL"/>
+            <column name="entity_name" value="MMDEAL"/>
+            <column name="action_name" value="CANCEL"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="CANCEL_MMDEAL_CHECKER"/>
+            <column name="entity_name" value="MMDEAL"/>
+            <column name="action_name" value="CANCEL_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="CREATE_MMACCRUAL"/>
+            <column name="entity_name" value="MMACCRUAL"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="treasury"/>
+            <column name="code" value="CREATE_MMACCRUAL_CHECKER"/>
+            <column name="entity_name" value="MMACCRUAL"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+
+    </changeSet>
+</databaseChangeLog>
