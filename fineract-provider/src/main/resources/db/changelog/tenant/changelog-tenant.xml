@@ -298,4 +298,5 @@
     <include file="parts/0277_innbucks_regulatory_returns.xml" relativeToChangelogFile="true" />
     <include file="parts/0278_innbucks_crm.xml" relativeToChangelogFile="true" />
     <include file="parts/0279_innbucks_money_market.xml" relativeToChangelogFile="true" />
+    <include file="parts/0280_innbucks_fiscal_periods.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>

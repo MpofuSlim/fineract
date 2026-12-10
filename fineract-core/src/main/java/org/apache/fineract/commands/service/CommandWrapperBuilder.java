@@ -5338,4 +5338,37 @@ public class CommandWrapperBuilder {
         this.href = href;
         return this;
     }
+
+    // ---- fiscal years and periods (row 30)
+
+    public CommandWrapperBuilder createFiscalYear() {
+        return fiscal("CREATE", "FISCALYEAR", null, null, "/fiscalyears");
+    }
+
+    public CommandWrapperBuilder updateFiscalYear(final Long yearId) {
+        return fiscal("UPDATE", "FISCALYEAR", yearId, null, "/fiscalyears/" + yearId);
+    }
+
+    public CommandWrapperBuilder deleteFiscalYear(final Long yearId) {
+        return fiscal("DELETE", "FISCALYEAR", yearId, null, "/fiscalyears/" + yearId);
+    }
+
+    public CommandWrapperBuilder closeFiscalYear(final Long yearId) {
+        return fiscal("CLOSE", "FISCALYEAR", yearId, null, "/fiscalyears/" + yearId + "?command=close");
+    }
+
+    public CommandWrapperBuilder fiscalPeriodCommand(final Long yearId, final Long periodNumber, final String action) {
+        return fiscal(action, "FISCALPERIOD", yearId, periodNumber,
+                "/fiscalyears/" + yearId + "/periods/" + periodNumber + "?command=" + action.toLowerCase(Locale.ROOT));
+    }
+
+    private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
+            final String href) {
+        this.actionName = action;
+        this.entityName = entity;
+        this.entityId = entityId;
+        this.subentityId = subentityId;
+        this.href = href;
+        return this;
+    }
 }

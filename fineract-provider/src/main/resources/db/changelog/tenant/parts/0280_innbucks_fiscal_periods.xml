@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Fiscal years and periods (BR comparison row 30). A fiscal year is
+         split into contiguous periods (months, quarters, or the bank's own).
+         Closing a period closes the books of every office up to its last day
+         with an interim GL closure; closing the year posts the year's income
+         and expenses to retained earnings, per office and currency, and closes
+         every office at the year end with a preliminary or final GL closure.
+         m_fiscal_closure keeps which GL closures a period or year made, so a
+         period can be reopened and the closures cannot be removed on their
+         own. m_fiscal_year_entry keeps each closing entry posted. -->
+    <changeSet author="innbucks" id="innbucks-fiscal-period-tables">
+        <createTable tableName="m_fiscal_year">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(50)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_fiscal_year_name"/>
+            </column>
+            <column name="start_date" type="DATE">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_fiscal_year_start"/>
+            </column>
+            <column name="end_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="period_scheme" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints foreignKeyName="fk_fiscal_year_created_by" references="m_appuser(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+            <column name="closed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_fiscal_year_closed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="closed_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createTable tableName="m_fiscal_period">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="fiscal_year_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_fiscal_period_year" references="m_fiscal_year(id)" deleteCascade="true"/>
+            </column>
+            <column name="period_number" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="end_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="closed_by" type="BIGINT">
+                <constraints foreignKeyName="fk_fiscal_period_closed_by" references="m_appuser(id)"/>
+            </column>
+            <column name="closed_at" type="TIMESTAMP"/>
+        </createTable>
+        <addUniqueConstraint tableName="m_fiscal_period" columnNames="fiscal_year_id, period_number" constraintName="uq_fiscal_period_number"/>
+
+        <createTable tableName="m_fiscal_closure">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="fiscal_year_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_fiscal_closure_year" references="m_fiscal_year(id)"/>
+            </column>
+            <column name="fiscal_period_id" type="BIGINT">
+                <constraints foreignKeyName="fk_fiscal_closure_period" references="m_fiscal_period(id)"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_fiscal_closure_office" references="m_office(id)"/>
+            </column>
+            <column name="gl_closure_id" type="BIGINT">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_fiscal_closure_gl_closure"
+                             foreignKeyName="fk_fiscal_closure_gl_closure" references="acc_gl_closure(id)"/>
+            </column>
+        </createTable>
+
+        <createTable tableName="m_fiscal_year_entry">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="fiscal_year_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_fiscal_year_entry_year" references="m_fiscal_year(id)"/>
+            </column>
+            <column name="office_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_fiscal_year_entry_office" references="m_office(id)"/>
+            </column>
+            <column name="currency_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="stage" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="transaction_id" type="VARCHAR(50)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_fiscal_year_entry_transaction"/>
+            </column>
+            <column name="retained_earnings_account_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_fiscal_year_entry_account" references="acc_gl_account(id)"/>
+            </column>
+            <column name="income" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expenses" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="net_profit" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="posted_by" type="BIGINT">
+                <constraints foreignKeyName="fk_fiscal_year_entry_posted_by" references="m_appuser(id)"/>
+            </column>
+            <column name="posted_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="m_fiscal_closure" indexName="idx_fiscal_closure_period">
+            <column name="fiscal_period_id"/>
+        </createIndex>
+        <createIndex tableName="m_fiscal_year_entry" indexName="idx_fiscal_year_entry_year">
+            <column name="fiscal_year_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-fiscal-period-checks" dbms="postgresql,mysql,mariadb">
+        <sql>ALTER TABLE m_fiscal_year ADD CONSTRAINT chk_fiscal_year_dates CHECK (end_date &gt;= start_date)</sql>
+        <sql>ALTER TABLE m_fiscal_period ADD CONSTRAINT chk_fiscal_period_dates CHECK (end_date &gt;= start_date)</sql>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-fiscal-period-permissions">
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="READ_FISCALYEAR"/>
+            <column name="entity_name" value="FISCALYEAR"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_FISCALYEAR"/>
+            <column name="entity_name" value="FISCALYEAR"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CREATE_FISCALYEAR_CHECKER"/>
+            <column name="entity_name" value="FISCALYEAR"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_FISCALYEAR"/>
+            <column name="entity_name" value="FISCALYEAR"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="UPDATE_FISCALYEAR_CHECKER"/>
+            <column name="entity_name" value="FISCALYEAR"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_FISCALYEAR"/>
+            <column name="entity_name" value="FISCALYEAR"/>
+            <column name="action_name" value="DELETE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="DELETE_FISCALYEAR_CHECKER"/>
+            <column name="entity_name" value="FISCALYEAR"/>
+            <column name="action_name" value="DELETE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CLOSE_FISCALYEAR"/>
+            <column name="entity_name" value="FISCALYEAR"/>
+            <column name="action_name" value="CLOSE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CLOSE_FISCALYEAR_CHECKER"/>
+            <column name="entity_name" value="FISCALYEAR"/>
+            <column name="action_name" value="CLOSE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CLOSE_FISCALPERIOD"/>
+            <column name="entity_name" value="FISCALPERIOD"/>
+            <column name="action_name" value="CLOSE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="CLOSE_FISCALPERIOD_CHECKER"/>
+            <column name="entity_name" value="FISCALPERIOD"/>
+            <column name="action_name" value="CLOSE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="REOPEN_FISCALPERIOD"/>
+            <column name="entity_name" value="FISCALPERIOD"/>
+            <column name="action_name" value="REOPEN"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="accounting"/>
+            <column name="code" value="REOPEN_FISCALPERIOD_CHECKER"/>
+            <column name="entity_name" value="FISCALPERIOD"/>
+            <column name="action_name" value="REOPEN_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

@@ -40,6 +40,13 @@ public final class GLClosureTypeException extends AbstractPlatformDomainRuleExce
                 closureId, from, to);
     }
 
+    /** A closure a fiscal period or year made changes only through the fiscal year (row 30). */
+    public static GLClosureTypeException fiscalOwned(final Long closureId, final LocalDate closingDate) {
+        return new GLClosureTypeException("error.msg.glclosure.fiscal.owned", "Closure " + closureId + " up to " + closingDate
+                + " was made by closing a fiscal period or year: reopen the period, or finish the year, through the fiscal year instead",
+                closureId, closingDate);
+    }
+
     public static GLClosureTypeException finalCannotBeDeleted(final Long closureId, final LocalDate closingDate) {
         return new GLClosureTypeException("error.msg.glclosure.final.cannot.be.deleted",
                 "Closure " + closureId + " is final: the period up to " + closingDate + " stays closed", closureId, closingDate);
