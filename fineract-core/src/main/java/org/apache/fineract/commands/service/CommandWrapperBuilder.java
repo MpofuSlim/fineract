@@ -5444,6 +5444,27 @@ public class CommandWrapperBuilder {
         return fiscal("POST", "RECONLINE", accountId, lineId, "/reconaccounts/" + accountId + "/lines/" + lineId + "?command=post");
     }
 
+    // ---- cash denominations (rows 122, 133)
+
+    public CommandWrapperBuilder createDenomination() {
+        return fiscal("CREATE", "DENOMINATION", null, null, "/denominations");
+    }
+
+    public CommandWrapperBuilder updateDenomination(final Long id) {
+        return fiscal("UPDATE", "DENOMINATION", id, null, "/denominations/" + id);
+    }
+
+    public CommandWrapperBuilder deleteDenomination(final Long id) {
+        return fiscal("DELETE", "DENOMINATION", id, null, "/denominations/" + id);
+    }
+
+    /**
+     * A count, exchange or movement of a till's (TILLDENOMINATION) or a vault's (VAULTDENOMINATION) notes and coins.
+     */
+    public CommandWrapperBuilder cashDenominationCommand(final String entity, final Long holderId, final String action, final String href) {
+        return fiscal(action, entity, holderId, null, href);
+    }
+
     private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
             final String href) {
         this.actionName = action;
