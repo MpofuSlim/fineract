@@ -293,11 +293,13 @@ public class LoanWritePlatformServiceJpaRepositoryImpl implements LoanWritePlatf
     private final LoanBalanceService loanBalanceService;
     private final LoanTransactionService loanTransactionService;
 
-    // InnBucks: merging loans into this one at its disbursement (row 218). A lookup, not a constructor argument: the
-    // bean is
-    // built by hand in LoanAccountConfiguration, and the merge service depends on services that depend on this one.
+    // InnBucks: merging loans into this one at its disbursement (row 218), and undoing a loan paid off from another one
+    // (a top-up or a merge). Lookups, not constructor arguments: the bean is built by hand in LoanAccountConfiguration,
+    // and these services depend on services that depend on this one.
     @Autowired
     private ObjectProvider<LoanConsolidationService> loanConsolidations;
+    @Autowired
+    private ObjectProvider<LoanPayoffReversal> payoffReversal;
 
     @Transactional
     @Override
@@ -912,11 +914,26 @@ public class LoanWritePlatformServiceJpaRepositoryImpl implements LoanWritePlatf
         loanDownPaymentTransactionValidator.validateAccountStatus(loan, LoanEvent.LOAN_DISBURSAL_UNDO);
         loanTransactionValidator.validateActivityNotBeforeClientOrGroupTransferDate(loan, LoanEvent.LOAN_DISBURSAL_UNDO,
                 loan.getDisbursementDate());
+        // InnBucks: read before undoDisbursal, which forgets the top-up's payoff transfer
+        final Long topupPayoffTransferId = loan.isTopup() && loan.getClientId() != null && loan.getTopupLoanDetails() != null
+                ? loan.getTopupLoanDetails().getAccountTransferDetailsId()
+                : null;
         final Map<String, Object> changes = undoDisbursal(loan, scheduleGeneratorDTO);
 
         loanAccrualsProcessingService.reprocessExistingAccruals(loan, true);
 
         if (!changes.isEmpty()) {
+            if (topupPayoffTransferId != null) {
+                // InnBucks: reopen the loan the top-up paid off, as it was, before Fineract's own transfer reversal
+                // runs
+                final int undone = this.payoffReversal.getObject().undo(topupPayoffTransferId,
+                        "Top-up loan " + loan.getAccountNumber() + " disbursement undone");
+                if (undone == 0) {
+                    throw new GeneralPlatformDomainRuleException("error.msg.loan.undo.disbursal.topup.payoff.not.found",
+                            "The payoff of the loan this top-up closed could not be found to undo, so the disbursement is not undone.",
+                            loanId);
+                }
+            }
             if (loan.isTopup() && loan.getClientId() != null) {
                 final Long loanIdToClose = loan.getTopupLoanDetails().getLoanIdToClose();
                 final LocalDate expectedDisbursementDate = command

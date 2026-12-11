@@ -28,7 +28,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -50,20 +49,16 @@ import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.portfolio.account.PortfolioAccountType;
 import org.apache.fineract.portfolio.account.data.AccountTransferDTO;
-import org.apache.fineract.portfolio.account.domain.AccountTransferDetailRepository;
 import org.apache.fineract.portfolio.account.domain.AccountTransferDetails;
-import org.apache.fineract.portfolio.account.domain.AccountTransferTransaction;
 import org.apache.fineract.portfolio.account.service.AccountTransfersWritePlatformService;
 import org.apache.fineract.portfolio.loanaccount.consolidation.LoanConsolidationStore.ConsolidationData;
 import org.apache.fineract.portfolio.loanaccount.consolidation.LoanConsolidationStore.ItemData;
 import org.apache.fineract.portfolio.loanaccount.consolidation.LoanConsolidationStore.LoanFacts;
 import org.apache.fineract.portfolio.loanaccount.domain.Loan;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanRepositoryWrapper;
-import org.apache.fineract.portfolio.loanaccount.domain.LoanTransaction;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanTransactionType;
+import org.apache.fineract.portfolio.loanaccount.service.LoanPayoffReversal;
 import org.apache.fineract.portfolio.loanaccount.service.LoanReadPlatformService;
-import org.apache.fineract.portfolio.loanaccount.service.adjustment.LoanAdjustmentParameter;
-import org.apache.fineract.portfolio.loanaccount.service.adjustment.LoanAdjustmentService;
 import org.apache.fineract.useradministration.domain.AppUser;
 import org.springframework.stereotype.Service;
 
@@ -95,8 +90,7 @@ public class LoanConsolidationService {
     private final LoanReadPlatformService loanReadPlatformService;
     private final LoanRepositoryWrapper loanRepositoryWrapper;
     private final AccountTransfersWritePlatformService accountTransfersWritePlatformService;
-    private final AccountTransferDetailRepository transferDetails;
-    private final LoanAdjustmentService loanAdjustmentService;
+    private final LoanPayoffReversal payoffs;
     private final ExternalIdFactory externalIdFactory;
     private final OfficeScope officeScope;
     private final PlatformSecurityContext context;
@@ -307,28 +301,7 @@ public class LoanConsolidationService {
             return;
         }
         for (final ItemData item : c.items()) {
-            if (item.accountTransferId() == null) {
-                continue;
-            }
-            final AccountTransferDetails details = this.transferDetails.findById(item.accountTransferId()).orElse(null);
-            if (details == null) {
-                continue;
-            }
-            for (final AccountTransferTransaction transfer : details.getAccountTransferTransactions()) {
-                if (transfer.isReversed()) {
-                    continue;
-                }
-                final LoanTransaction repayment = transfer.getToLoanTransaction();
-                if (repayment != null && !repayment.isReversed()) {
-                    final LoanAdjustmentParameter parameter = LoanAdjustmentParameter.builder().transactionAmount(BigDecimal.ZERO)
-                            .paymentDetail(null).transactionDate(repayment.getTransactionDate()).txnExternalId(repayment.getExternalId())
-                            .reversalTxnExternalId(this.externalIdFactory.create()).noteText("Loan consolidation " + c.id() + " undone")
-                            .build();
-                    this.loanAdjustmentService.adjustLoanTransaction(repayment.getLoan(), repayment, parameter, null, new HashMap<>());
-                }
-                transfer.reverse();
-            }
-            this.transferDetails.saveAndFlush(details);
+            this.payoffs.undo(item.accountTransferId(), "Loan consolidation " + c.id() + " undone");
         }
         this.store.undone(c.id());
     }

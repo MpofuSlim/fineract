@@ -115,8 +115,14 @@ public final class LoanDownPaymentTransactionValidator {
                             defaultUserMessage);
                     dataValidationErrors.add(error);
                 }
-                if (loan.isOpen() && loan.isTopup()) {
-                    final String defaultUserMessage = "Loan Undo disbursal is not allowed on Topup Loans";
+                // InnBucks: a top-up's disbursement can be undone like any other, because undoing it also undoes its
+                // payoff
+                // of the loan it closed (LoanPayoffReversal), reopening that loan as it was. It is refused only when
+                // that
+                // payoff is not recorded, so it could not be undone.
+                if (loan.isOpen() && loan.isTopup()
+                        && (loan.getTopupLoanDetails() == null || loan.getTopupLoanDetails().getAccountTransferDetailsId() == null)) {
+                    final String defaultUserMessage = "Loan Undo disbursal is not allowed on this Topup Loan: the payoff of the loan it closed is not recorded";
                     final ApiParameterError error = ApiParameterError
                             .generalError("error.msg.loan.undo.disbursal.not.allowed.on.topup.loan", defaultUserMessage);
                     dataValidationErrors.add(error);
