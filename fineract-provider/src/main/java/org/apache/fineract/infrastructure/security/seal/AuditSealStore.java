@@ -103,6 +103,13 @@ public class AuditSealStore {
                 source.finalCutoff(now)));
     }
 
+    /** The lowest record at or above the watermark made in the last two minutes, if any. */
+    public Optional<Long> lowestRecent(final AuditSource source, final long from, final LocalDateTime now) {
+        return Optional.ofNullable(this.jdbcTemplate.queryForObject(
+                "select min(t.id) from " + source.table() + " t where t.id >= ? and " + source.madeAtSql() + " >= ?", Long.class, from,
+                source.recentCutoff(now)));
+    }
+
     /** Final records below the watermark with no seal: something sealing should have covered. */
     public long unsealedBelowWatermark(final AuditSource source, final LocalDateTime now) {
         final Long n = this.jdbcTemplate.queryForObject(

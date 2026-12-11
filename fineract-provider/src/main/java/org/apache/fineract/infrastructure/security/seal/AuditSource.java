@@ -79,6 +79,15 @@ public record AuditSource(String name, String table, List<Col> columns, String m
         return ALL.stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow(() -> new IllegalArgumentException(name));
     }
 
+    /**
+     * The point before which a record's id order can be trusted: a row made in the last two minutes may sit above one
+     * whose transaction has not committed yet, so no watermark moves past it.
+     */
+    public Object recentCutoff(final LocalDateTime now) {
+        final LocalDateTime cutoff = now.minusMinutes(2);
+        return this.madeAtWithZone ? cutoff.atOffset(ZoneOffset.UTC) : cutoff;
+    }
+
     /** The point a record must be older than to be final: ACCESS two minutes, the others (ERROR commands) a day. */
     public Object finalCutoff(final LocalDateTime now) {
         return AuditSealRules.ACCESS.equals(this.name) ? now.minusMinutes(2) : now.minusDays(1).atOffset(ZoneOffset.UTC);

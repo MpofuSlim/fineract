@@ -222,6 +222,21 @@ class AuditSealServiceTest {
     }
 
     @Test
+    void theWatermarkNeverPassesARecordMadeInTheLastTwoMinutes() {
+        when(this.store.lockHead()).thenReturn(new Head(0, "", 0, null));
+        when(this.store.watermark(AuditSource.COMMAND)).thenReturn(5L);
+        when(this.store.unsealedFinal(eq(AuditSource.COMMAND), eq(5L), any(), anyInt()))
+                .thenReturn(List.of(new Record(9, List.of("9"), NOW), new Record(20, List.of("20"), NOW)));
+        when(this.store.insertSeal(any(), anyLong(), any(), any(), any(), any(), any())).thenReturn(1L, 2L);
+        when(this.store.lowestPending(AuditSource.COMMAND, 5L, NOW)).thenReturn(Optional.empty());
+        when(this.store.lowestRecent(AuditSource.COMMAND, 5L, NOW)).thenReturn(Optional.of(12L));
+
+        this.service.sealBatch(AuditSource.COMMAND, NOW);
+
+        verify(this.store).setWatermark(AuditSource.COMMAND, 12L);
+    }
+
+    @Test
     void nothingToSealMovesNothing() {
         when(this.store.lockHead()).thenReturn(new Head(4, "abc", 4, null));
         when(this.store.watermark(AuditSource.ACCESS)).thenReturn(30L);

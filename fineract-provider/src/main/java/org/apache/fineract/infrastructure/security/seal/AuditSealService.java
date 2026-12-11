@@ -102,12 +102,17 @@ public class AuditSealService {
         if (!records.isEmpty()) {
             this.store.updateHead(lastSealId, chain, head.sealedCount() + records.size(), now);
         }
-        // the watermark moves past what was sealed, never past a record that is not final yet, and never to the table's
-        // newest id: a command that became final between the two reads would be skipped for good
+        // the watermark moves past what was sealed, never past a record that is not final yet, never past one made in
+        // the
+        // last two minutes (a lower id may still be committing), and never to the table's newest id: a command that
+        // became
+        // final between the two reads would be skipped for good. Records above it are read again; sealed ones are
+        // skipped.
         long next = records.isEmpty() ? from : records.get(records.size() - 1).id() + 1;
-        final Optional<Long> pending = this.store.lowestPending(source, from, now);
-        if (pending.isPresent() && pending.get() < next) {
-            next = pending.get();
+        for (final Optional<Long> cap : List.of(this.store.lowestPending(source, from, now), this.store.lowestRecent(source, from, now))) {
+            if (cap.isPresent() && cap.get() < next) {
+                next = cap.get();
+            }
         }
         if (next != from) {
             this.store.setWatermark(source, next);
