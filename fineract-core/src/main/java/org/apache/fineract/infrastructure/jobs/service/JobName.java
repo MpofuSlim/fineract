@@ -82,6 +82,7 @@ public enum JobName {
     EXPIRE_OVERDRAFT_FACILITIES("Expire Overdraft Facilities"), //
     EXPIRE_CARD_AUTHORIZATIONS("Expire Card Authorizations"), //
     RETRY_HOOK_DELIVERIES("Retry Hook Deliveries"), //
+    SWITCH_OFF_DORMANT_USERS("Switch Off Dormant Staff Accounts"), //
     ; //
 
     private final String name;

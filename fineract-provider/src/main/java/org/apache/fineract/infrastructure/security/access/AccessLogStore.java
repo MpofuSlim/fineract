@@ -46,8 +46,10 @@ public class AccessLogStore {
     public static final String LIST_VIEWED = "LIST_VIEWED";
     public static final String REPORT_RUN = "REPORT_RUN";
     public static final String SEARCH = "SEARCH";
+    public static final String USER_DORMANT = "USER_DORMANT";
+    public static final String USER_REACTIVATED = "USER_REACTIVATED";
     public static final List<String> EVENT_TYPES = List.of(LOGIN_SUCCESS, LOGIN_FAILURE, IP_REFUSED, IP_BLOCKED, APIKEY_REJECTED,
-            RECORD_VIEWED, LIST_VIEWED, REPORT_RUN, SEARCH);
+            RECORD_VIEWED, LIST_VIEWED, REPORT_RUN, SEARCH, USER_DORMANT, USER_REACTIVATED);
 
     private final JdbcTemplate jdbcTemplate;
 
