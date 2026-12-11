@@ -731,6 +731,9 @@ configure(project.fineractJavaProjects) {
 
     test {
         useJUnitPlatform()
+        // Gradle's default test heap is 512 MB. fineract-provider's Spring test contexts outgrew it: the unit-test
+        // gate failed with OutOfMemoryError loading a context on one run and passed on the next, same commit.
+        maxHeapSize = '1536m'
 
         if (project.hasProperty('excludeTests')) {
             filter {
