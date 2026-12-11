@@ -53,7 +53,7 @@ public class AuditSealApiResource {
     @Path("verify")
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "Check the seals now", operationId = "verifyAuditSeals", description = "Recomputes every seal and the chain, records "
-            + "the result and returns it with up to 50 problems (kind CHANGED, DELETED, CHAIN_BROKEN, HEAD_MISMATCH or UNSEALED). The daily "
+            + "the result and returns it with up to 50 problems (kind CHANGED, DELETED, CHAIN_BROKEN, HEAD_MISMATCH, UNSEALED or UNKNOWN_KEY). The daily "
             + "job Verify Audit Seals does the same. Needs READ_AUDITSEAL.")
     public String verify() {
         return this.toApiJsonSerializer.serialize(this.service.verifyNow());
