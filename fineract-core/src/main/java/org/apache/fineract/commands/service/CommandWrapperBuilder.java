@@ -5513,6 +5513,10 @@ public class CommandWrapperBuilder {
         return fiscal(action, entity, id, null, href);
     }
 
+    public CommandWrapperBuilder userDormancyCommand(final String entity, final String action, final Long id, final String href) {
+        return fiscal(action, entity, id, null, href);
+    }
+
     private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
             final String href) {
         this.actionName = action;

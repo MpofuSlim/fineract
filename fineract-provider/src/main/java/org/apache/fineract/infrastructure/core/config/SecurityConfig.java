@@ -60,6 +60,8 @@ import org.apache.fineract.infrastructure.security.service.TemporaryPasswordAwar
 import org.apache.fineract.infrastructure.security.service.TenantAwareJpaPlatformUserDetailsService;
 import org.apache.fineract.infrastructure.security.service.TwoFactorService;
 import org.apache.fineract.notification.service.UserNotificationService;
+import org.apache.fineract.useradministration.dormancy.DormantUsers;
+import org.apache.fineract.useradministration.dormancy.UserActivityTracker;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.web.ServerProperties;
@@ -151,6 +153,10 @@ public class SecurityConfig {
     private AccessEventListener accessEventListener;
     @Autowired(required = false)
     private ApiKeyStore apiKeyStore;
+    @Autowired(required = false)
+    private DormantUsers dormantUsers;
+    @Autowired(required = false)
+    private UserActivityTracker userActivityTracker;
 
     private static PathPatternParser caseInsensitivePathPatternParser() {
         PathPatternParser parser = new PathPatternParser();
@@ -522,9 +528,36 @@ public class SecurityConfig {
         TemporaryPasswordAwareAuthenticationProvider authProvider = new TemporaryPasswordAwareAuthenticationProvider();
         authProvider.setUserDetailsService(userDetailsService);
         authProvider.setPasswordEncoder(passwordEncoder());
-        authProvider.setPostAuthenticationChecks(platformUserDetailsChecker);
+        authProvider.setPostAuthenticationChecks(postAuthenticationChecks());
         authProvider.setPreAuthenticationChecks(preAuthenticationChecks(authProvider.preAuthenticationChecks()));
         return authProvider;
+    }
+
+    /**
+     * Fineract's own checks after the password, then dormancy: a dormant account is refused only once its password is
+     * proven, so a wrong guess never learns that it exists.
+     */
+    private UserDetailsChecker postAuthenticationChecks() {
+        if (dormantUsers == null) {
+            return platformUserDetailsChecker;
+        }
+        return user -> {
+            platformUserDetailsChecker.check(user);
+            dormantUsers.check(user);
+        };
+    }
+
+    /**
+     * An API key's checks: the same as a password's before the credential, then dormancy (the key is proven by then).
+     */
+    private UserDetailsChecker apiKeyChecks(final UserDetailsChecker preAuthenticationChecks) {
+        if (dormantUsers == null) {
+            return preAuthenticationChecks;
+        }
+        return user -> {
+            preAuthenticationChecks.check(user);
+            dormantUsers.check(user);
+        };
     }
 
     /** Spring's account status checks, then the address ranges the user is held to, if any. */
@@ -545,8 +578,8 @@ public class SecurityConfig {
         final TemporaryPasswordAwareAuthenticationProvider passwords = authProvider();
         // an API key is held to the same checks before the credential as a password: account status, address ranges
         ProviderManager providerManager = apiKeyStore == null ? new ProviderManager(passwords)
-                : new ProviderManager(passwords,
-                        new ApiKeyAuthenticationProvider(apiKeyStore, userDetailsService, passwords.preAuthenticationChecks()));
+                : new ProviderManager(passwords, new ApiKeyAuthenticationProvider(apiKeyStore, userDetailsService,
+                        apiKeyChecks(passwords.preAuthenticationChecks())));
         providerManager.setEraseCredentialsAfterAuthentication(false);
         // Without a publisher ProviderManager uses a no-op one, so no AuthenticationSuccess/Failure event ever reached
         // LoginAttemptEventListener and the login-retry lockout could never fire. Spring Security's exception-to-event
@@ -557,6 +590,9 @@ public class SecurityConfig {
             loginAttemptEventListener.onAuthenticationEvent(event);
             if (accessEventListener != null) {
                 accessEventListener.onAuthenticationEvent(event);
+            }
+            if (userActivityTracker != null) {
+                userActivityTracker.onAuthenticationEvent(event);
             }
         }));
         return providerManager;

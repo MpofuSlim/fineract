@@ -22,6 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.apache.fineract.infrastructure.core.data.ApiGlobalErrorResponse;
+import org.apache.fineract.useradministration.dormancy.UserDormantException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.authentication.www.BasicAuthenticationEntryPoint;
 
@@ -36,6 +37,10 @@ public class FineractBasicAuthenticationEntryPoint extends BasicAuthenticationEn
             throws IOException {
         if (authException instanceof IpNotAllowedException) {
             write(response, 403, IpAccessGuard.NOT_ALLOWED, authException.getMessage());
+            return;
+        }
+        if (authException instanceof UserDormantException) {
+            write(response, 403, UserDormantException.CODE, authException.getMessage());
             return;
         }
         if (authException instanceof ApiKeyRejectedException) {

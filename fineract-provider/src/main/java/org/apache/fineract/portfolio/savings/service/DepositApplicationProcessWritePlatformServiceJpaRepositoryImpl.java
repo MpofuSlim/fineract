@@ -320,8 +320,10 @@ public class DepositApplicationProcessWritePlatformServiceJpaRepositoryImpl impl
                             "error.msg.meeting.frequency.not.attached.to.group.to.which.client.belongs.to", defaultUserMessage,
                             account.clientId());
                 }
-                // The lookup above can be answered from the cache, with a calendar read by an earlier request that JPA does not
-                // manage in this transaction. A new instance pointing at it would write that calendar again as a new row (the
+                // The lookup above can be answered from the cache, with a calendar read by an earlier request that JPA
+                // does not
+                // manage in this transaction. A new instance pointing at it would write that calendar again as a new
+                // row (the
                 // relation cascades PERSIST), so it points at the calendar as this transaction loads it.
                 final Long groupCalendarId = parentCalendarInstance.getCalendar().getId();
                 final Calendar groupCalendar = this.calendarRepository.findById(groupCalendarId)

@@ -408,14 +408,15 @@ public class DepositAccountDomainServiceJpa implements DepositAccountDomainServi
         CalendarInstance parentCalendarInstance = this.calendarInstanceRepository.findByEntityIdAndEntityTypeIdAndCalendarTypeId(
                 account.getId(), CalendarEntityType.SAVINGS.getValue(), CalendarType.COLLECTION.getValue());
         if (account.isCalendarInherited()) {
-            // The lookup above can be answered from the cache, with a calendar read by an earlier request that JPA does not
-            // manage in this transaction. A new instance pointing at it would write that calendar again as a new row (the
+            // The lookup above can be answered from the cache, with a calendar read by an earlier request that JPA does
+            // not
+            // manage in this transaction. A new instance pointing at it would write that calendar again as a new row
+            // (the
             // relation cascades PERSIST), so it points at the calendar as this transaction loads it.
             final Long inheritedCalendarId = parentCalendarInstance.getCalendar().getId();
             final Calendar inheritedCalendar = this.calendarRepository.findById(inheritedCalendarId)
                     .orElseThrow(() -> new CalendarNotFoundException(inheritedCalendarId));
-            calendarInstance = CalendarInstance.from(inheritedCalendar, reinvestedDeposit.getId(),
-                    CalendarEntityType.SAVINGS.getValue());
+            calendarInstance = CalendarInstance.from(inheritedCalendar, reinvestedDeposit.getId(), CalendarEntityType.SAVINGS.getValue());
         } else {
             LocalDate calendarStartDate = reinvestedDeposit.depositStartDate();
             Calendar parentCalendar = parentCalendarInstance.getCalendar();

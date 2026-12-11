@@ -59,8 +59,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * Closing a matured recurring deposit with the deposit reinvested links a calendar to the new deposit. The calendar
- * instance it saves has to belong to the new deposit, whether the closed account inherited its group's meeting
- * calendar or had its own.
+ * instance it saves has to belong to the new deposit, whether the closed account inherited its group's meeting calendar
+ * or had its own.
  *
  * Everything that later reads the new deposit's calendar looks it up by the new deposit's id: reading the account, and
  * closing it in turn with the deposit reinvested.
@@ -171,8 +171,7 @@ class DepositAccountDomainServiceJpaReinvestedCalendarInstanceTest {
 
     /** A weekly calendar on Mondays, a row of m_calendar. */
     private static Calendar calendar(final String title) {
-        final Calendar calendar = Calendar.createRepeatingCalendar(title, MEETINGS_START, CalendarType.COLLECTION.getValue(),
-                EVERY_MONDAY);
+        final Calendar calendar = Calendar.createRepeatingCalendar(title, MEETINGS_START, CalendarType.COLLECTION.getValue(), EVERY_MONDAY);
         ReflectionTestUtils.setField(calendar, "id", CALENDAR_ID);
         return calendar;
     }

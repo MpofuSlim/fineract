@@ -61,6 +61,7 @@ import org.apache.fineract.infrastructure.security.service.PlatformSecurityConte
 import org.apache.fineract.organisation.office.data.OfficeData;
 import org.apache.fineract.organisation.office.service.OfficeReadPlatformService;
 import org.apache.fineract.useradministration.data.AppUserData;
+import org.apache.fineract.useradministration.dormancy.DormancyService;
 import org.apache.fineract.useradministration.service.AppUserReadPlatformService;
 import org.glassfish.jersey.media.multipart.FormDataContentDisposition;
 import org.glassfish.jersey.media.multipart.FormDataParam;
@@ -89,6 +90,8 @@ public class UsersApiResource {
     private final PortfolioCommandSourceWritePlatformService commandsSourceWritePlatformService;
     private final BulkImportWorkbookPopulatorService bulkImportWorkbookPopulatorService;
     private final BulkImportWorkbookService bulkImportWorkbookService;
+    private final DormancyService dormancyService;
+    private final DefaultToApiJsonSerializer<Object> activitySerializer;
 
     @GET
     @Operation(summary = "Retrieve list of users", operationId = "retrieveAllUsers", tags = { "Users" }, description = "Example Requests:\n"
@@ -229,6 +232,61 @@ public class UsersApiResource {
         final CommandProcessingResult result = this.commandsSourceWritePlatformService.logCommandSource(commandRequest);
 
         return this.toApiJsonSerializer.serialize(result);
+    }
+
+    @GET
+    @Path("{userId}/activity")
+    @Produces({ MediaType.APPLICATION_JSON })
+    @Operation(summary = "When a user was last used, and their dormancy", operationId = "retrieveUserActivity", tags = {
+            "Users" }, description = "Last use (any successful sign-in or API call, recorded at most every ten minutes), last console sign-in, "
+                    + "when dormancy counting started, whether the account is dormant or exempt, and when it would be switched off if "
+                    + "nothing changes (switchesOffAfter, null when dormancy is off, the account is exempt or already dormant). Needs READ_USER.")
+    public String activity(@PathParam("userId") @Parameter(description = "userId") final Long userId) {
+        return this.activitySerializer.serialize(this.dormancyService.activity(userId));
+    }
+
+    @POST
+    @Path("{userId}/reactivate")
+    @Consumes({ MediaType.APPLICATION_JSON })
+    @Produces({ MediaType.APPLICATION_JSON })
+    @Operation(summary = "Reactivate a dormant user", operationId = "reactivateUser", tags = {
+            "Users" }, description = "Switches back on an account dormancy switched off; its count starts again now. Body optional: {note} "
+                    + "(at most 500 characters). Reactivating an account that is not dormant changes nothing. Needs REACTIVATE_USER.")
+    public String reactivate(@PathParam("userId") @Parameter(description = "userId") final Long userId,
+            @Parameter(hidden = true) final String apiRequestBodyAsJson) {
+        return this.activitySerializer.serialize(this.commandsSourceWritePlatformService.logCommandSource(
+                new CommandWrapperBuilder().userDormancyCommand("USER", "REACTIVATE", userId, "/users/" + userId + "/reactivate")
+                        .withJson(body(apiRequestBodyAsJson)).build()));
+    }
+
+    @POST
+    @Path("{userId}/dormancyexemption")
+    @Consumes({ MediaType.APPLICATION_JSON })
+    @Produces({ MediaType.APPLICATION_JSON })
+    @Operation(summary = "Exempt a user from dormancy", operationId = "exemptUserFromDormancy", tags = {
+            "Users" }, description = "{reason} (required, at most 500 characters): a break-glass administrator, say. Never your own "
+                    + "account. Exempting does not reactivate a dormant account. Needs EXEMPTDORMANCY_USER.")
+    public String exemptFromDormancy(@PathParam("userId") @Parameter(description = "userId") final Long userId,
+            @Parameter(hidden = true) final String apiRequestBodyAsJson) {
+        return this.activitySerializer.serialize(this.commandsSourceWritePlatformService.logCommandSource(
+                new CommandWrapperBuilder().userDormancyCommand("USER", "EXEMPTDORMANCY", userId, "/users/" + userId + "/dormancyexemption")
+                        .withJson(body(apiRequestBodyAsJson)).build()));
+    }
+
+    @DELETE
+    @Path("{userId}/dormancyexemption")
+    @Produces({ MediaType.APPLICATION_JSON })
+    @Operation(summary = "End a user's dormancy exemption", operationId = "endUserDormancyExemption", tags = {
+            "Users" }, description = "The count starts again now, so the account is not switched off for the time it was exempt. Ending "
+                    + "an exemption that is not there changes nothing. Needs UNEXEMPTDORMANCY_USER.")
+    public String endDormancyExemption(@PathParam("userId") @Parameter(description = "userId") final Long userId) {
+        return this.activitySerializer.serialize(this.commandsSourceWritePlatformService.logCommandSource(new CommandWrapperBuilder()
+                .userDormancyCommand("USER", "UNEXEMPTDORMANCY", userId, "/users/" + userId + "/dormancyexemption").withJson("{}")
+                .build()));
+    }
+
+    private static String body(final String json) {
+        return json == null || json.isBlank() ? "{}" : json;
     }
 
     @DELETE

@@ -151,7 +151,8 @@ class CacheConfigTest {
     void ehcacheHasTheCachesDeclaredInTheOtherModules() {
         JCacheCacheManager ehcache = context.getBean("ehCacheManager", JCacheCacheManager.class);
 
-        // Declared in fineract-security (the first two), fineract-core (the next four), fineract-investor, and this module
+        // Declared in fineract-security (the first two), fineract-core (the next four), fineract-investor, and this
+        // module
         assertThat(ehcache.getCacheNames()).contains("tenantsById", "usersByUsername", "configByName", "currencies", "payment_types",
                 "paymentTypesWithCode", "externalAssetOwnerLoanProductAttributes", "users", "offices", "calendarInstances");
     }

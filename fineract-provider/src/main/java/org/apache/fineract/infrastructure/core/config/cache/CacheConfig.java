@@ -79,7 +79,8 @@ public class CacheConfig {
         Integer defaultMaxEntries = fineractProperties.getCache().getDefaultTemplate().getMaximumEntries();
         javax.cache.configuration.Configuration<Object, Object> defaultTemplate = generateCacheConfiguration(defaultMaxEntries,
                 defaultTimeToLive);
-        // Scan all packages (entire classpath). Under java -jar, java.class.path names only the boot jar: the jars nested
+        // Scan all packages (entire classpath). Under java -jar, java.class.path names only the boot jar: the jars
+        // nested
         // in it are reachable only through the class loader of Spring Boot's launcher, so its URLs are scanned too.
         Reflections reflections = new Reflections(new ConfigurationBuilder().setUrls(ClasspathHelper.forJavaClassPath())
                 .addUrls(ClasspathHelper.forClassLoader()).addScanners(Scanners.MethodsAnnotated, Scanners.TypesAnnotated));
