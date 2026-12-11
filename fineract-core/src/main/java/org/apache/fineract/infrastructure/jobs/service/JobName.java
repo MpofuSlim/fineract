@@ -85,6 +85,7 @@ public enum JobName {
     SWITCH_OFF_DORMANT_USERS("Switch Off Dormant Staff Accounts"), //
     SEAL_AUDIT_RECORDS("Seal Audit Records"), //
     VERIFY_AUDIT_SEALS("Verify Audit Seals"), //
+    RAISE_SECURITY_ALERTS("Raise Security Alerts"), //
     ; //
 
     private final String name;

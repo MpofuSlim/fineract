@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- Security alerts raised from the command audit, the access log and the
+         audit-seal checks. One alert per (source, source_id, kind), so a second
+         scanner can never raise the same one twice. occurred_at is the event's
+         own time in UTC; raised_at when the scanner saw it. -->
+    <changeSet author="innbucks" id="innbucks-security-alert">
+        <createTable tableName="m_security_alert">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="kind" type="VARCHAR(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="severity" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="occurred_at" type="TIMESTAMP"/>
+            <column name="raised_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <!-- no foreign keys: alerts outlive the users and offices they name -->
+            <column name="actor_id" type="BIGINT"/>
+            <column name="actor" type="VARCHAR(100)"/>
+            <column name="office_id" type="BIGINT"/>
+            <column name="subject" type="VARCHAR(200)"/>
+            <column name="detail" type="VARCHAR(1000)"/>
+            <column name="acknowledged_at" type="TIMESTAMP"/>
+            <column name="acknowledged_by_id" type="BIGINT"/>
+            <column name="acknowledged_by" type="VARCHAR(100)"/>
+            <column name="ack_note" type="VARCHAR(500)"/>
+            <column name="notified_at" type="TIMESTAMP"/>
+            <column name="notify_attempts" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_security_alert" columnNames="source, source_id, kind"
+                             constraintName="uq_security_alert_source"/>
+        <createIndex tableName="m_security_alert" indexName="idx_security_alert_open">
+            <column name="acknowledged_at"/>
+            <column name="severity"/>
+        </createIndex>
+        <createIndex tableName="m_security_alert" indexName="idx_security_alert_raised">
+            <column name="raised_at"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- How far each source has been read. Starts after what exists today, so
+         the first run raises nothing about history. -->
+    <changeSet author="innbucks" id="innbucks-security-alert-watermark">
+        <createTable tableName="m_security_alert_watermark">
+            <column name="source" type="VARCHAR(20)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="next_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_run_at" type="TIMESTAMP"/>
+        </createTable>
+        <insert tableName="m_security_alert_watermark">
+            <column name="source" value="COMMAND"/>
+            <column name="next_id" valueComputed="(select coalesce(max(id), 0) + 1 from m_portfolio_command_source)"/>
+        </insert>
+        <insert tableName="m_security_alert_watermark">
+            <column name="source" value="ACCESS"/>
+            <column name="next_id" valueComputed="(select coalesce(max(id), 0) + 1 from m_access_log)"/>
+        </insert>
+        <insert tableName="m_security_alert_watermark">
+            <column name="source" value="SEALCHECK"/>
+            <column name="next_id" valueComputed="(select coalesce(max(id), 0) + 1 from m_audit_seal_check)"/>
+        </insert>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-security-alert-working-hours-config">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM c_configuration WHERE name = 'security-alert-working-hours'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="c_configuration">
+            <column name="name" value="security-alert-working-hours"/>
+            <column name="value"/>
+            <column name="date_value"/>
+            <column name="string_value" value="MON-FRI 07:00-18:00"/>
+            <column name="enabled" valueBoolean="false"/>
+            <column name="is_trap_door" valueBoolean="false"/>
+            <column name="description" value="When enabled, a security change made outside these hours (tenant time zone, e.g. MON-FRI 07:00-18:00) is raised as HIGH, and an administrator signing in outside them raises an alert."/>
+        </insert>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-raise-security-alerts-job">
+        <insert tableName="job">
+            <column name="name" value="Raise Security Alerts"/>
+            <column name="display_name" value="Raise Security Alerts"/>
+            <column name="cron_expression" value="0 0/2 * * * ?"/>
+            <column name="create_time" valueDate="${current_datetime}"/>
+            <column name="task_priority" valueNumeric="5"/>
+            <column name="group_name"/>
+            <column name="previous_run_start_time"/>
+            <column name="job_key" value="Raise Security Alerts _ DEFAULT"/>
+            <column name="initializing_errorlog"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="currently_running" valueBoolean="false"/>
+            <column name="updates_allowed" valueBoolean="true"/>
+            <column name="scheduler_group" valueNumeric="0"/>
+            <column name="is_misfired" valueBoolean="false"/>
+            <column name="node_id" valueNumeric="1"/>
+            <column name="is_mismatched_job" valueBoolean="true"/>
+            <column name="short_name" value="SEC_ALRT"/>
+        </insert>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-security-alert-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'READ_SECURITYALERT'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="READ_SECURITYALERT"/>
+            <column name="entity_name" value="SECURITYALERT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="ACKNOWLEDGE_SECURITYALERT"/>
+            <column name="entity_name" value="SECURITYALERT"/>
+            <column name="action_name" value="ACKNOWLEDGE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="ACKNOWLEDGE_SECURITYALERT_CHECKER"/>
+            <column name="entity_name" value="SECURITYALERT"/>
+            <column name="action_name" value="ACKNOWLEDGE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <!-- grants nothing but the alert emails; ALL_FUNCTIONS does not count -->
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="RECEIVE_SECURITYALERT"/>
+            <column name="entity_name" value="SECURITYALERT"/>
+            <column name="action_name" value="RECEIVE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
