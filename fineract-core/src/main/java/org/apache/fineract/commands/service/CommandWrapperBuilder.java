@@ -5517,6 +5517,11 @@ public class CommandWrapperBuilder {
         return fiscal(action, entity, id, null, href);
     }
 
+    /** Permission ACKNOWLEDGE_SECURITYALERT. */
+    public CommandWrapperBuilder acknowledgeSecurityAlert(final Long alertId) {
+        return fiscal("ACKNOWLEDGE", "SECURITYALERT", alertId, null, "/securityalerts/" + alertId + "/acknowledge");
+    }
+
     private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
             final String href) {
         this.actionName = action;
