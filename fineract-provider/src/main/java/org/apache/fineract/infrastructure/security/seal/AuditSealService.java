@@ -121,7 +121,8 @@ public class AuditSealService {
     }
 
     public record Verification(LocalDateTime checkedAt, boolean configured, long sealsChecked, long chainBreaks, long tampered,
-            long deleted, long purged, long otherKey, long unsealed, boolean headOk, boolean ok, List<Problem> problems) {
+            long deleted, long purged, long previousKey, long unknownKey, long unsealed, boolean headOk, boolean ok,
+            List<Problem> problems) {
     }
 
     /**
@@ -132,7 +133,7 @@ public class AuditSealService {
     public Verification verify() {
         final LocalDateTime now = now();
         if (!this.key.configured()) {
-            return new Verification(now, false, 0, 0, 0, 0, 0, 0, 0, true, false, List.of());
+            return new Verification(now, false, 0, 0, 0, 0, 0, 0, 0, 0, true, false, List.of());
         }
         final Optional<Integer> purgeDays = this.store.purgeDays();
         final List<Problem> problems = new ArrayList<>();
@@ -141,7 +142,8 @@ public class AuditSealService {
         long tampered = 0;
         long deleted = 0;
         long purged = 0;
-        long otherKey = 0;
+        long previousKey = 0;
+        long unknownKey = 0;
         String previous = "";
         long afterId = 0;
         Seal last = null;
@@ -161,12 +163,18 @@ public class AuditSealService {
             for (final Seal s : page) {
                 checked++;
                 last = s;
-                if (!this.key.keyId().equals(s.keyId())) {
-                    otherKey++;
+                if (!this.key.knows(s.keyId())) {
+                    // never skipped: the key id is a column like any other, so an unknown one is either a missing
+                    // FINERACT_AUDIT_SEAL_PREVIOUS_SECRETS entry or a relabelled seal hiding a change
+                    unknownKey++;
+                    add(problems, new Problem("UNKNOWN_KEY", s.source(), s.sourceId(), s.id()));
                     previous = s.chain();
                     continue;
                 }
-                if (!this.key.hmac(AuditSealRules.chainInput(previous, s.rowHmac())).equals(s.chain())) {
+                if (!this.key.keyId().equals(s.keyId())) {
+                    previousKey++;
+                }
+                if (!this.key.hmac(s.keyId(), AuditSealRules.chainInput(previous, s.rowHmac())).equals(s.chain())) {
                     chainBreaks++;
                     add(problems, new Problem("CHAIN_BROKEN", s.source(), s.sourceId(), s.id()));
                 }
@@ -181,7 +189,7 @@ public class AuditSealService {
                         deleted++;
                         add(problems, new Problem("DELETED", s.source(), s.sourceId(), s.id()));
                     }
-                } else if (!this.key.hmac(AuditSealRules.canonical(s.source(), values)).equals(s.rowHmac())) {
+                } else if (!this.key.hmac(s.keyId(), AuditSealRules.canonical(s.source(), values)).equals(s.rowHmac())) {
                     tampered++;
                     add(problems, new Problem("CHANGED", s.source(), s.sourceId(), s.id()));
                 }
@@ -201,16 +209,20 @@ public class AuditSealService {
                 add(problems, new Problem("UNSEALED", source.name(), n, null));
             }
         }
-        final boolean ok = chainBreaks == 0 && tampered == 0 && deleted == 0 && headOk && unsealed == 0;
-        final Verification result = new Verification(now, true, checked, chainBreaks, tampered, deleted, purged, otherKey, unsealed, headOk,
-                ok, problems);
-        this.store.insertCheck(
-                new Check(null, now, checked, chainBreaks, tampered, deleted, purged, otherKey, unsealed, headOk, ok, describe(problems)));
+        final boolean ok = chainBreaks == 0 && tampered == 0 && deleted == 0 && unknownKey == 0 && headOk && unsealed == 0;
+        final Verification result = new Verification(now, true, checked, chainBreaks, tampered, deleted, purged, previousKey, unknownKey,
+                unsealed, headOk, ok, problems);
+        this.store.insertCheck(new Check(null, now, checked, chainBreaks, tampered, deleted, purged, unknownKey, unsealed, headOk, ok,
+                describe(problems)));
         if (ok) {
-            log.info("Audit seals verified: {} seal(s), {} purged, {} under another key", checked, purged, otherKey);
+            // the head is logged so a log kept off this box can show the tail was cut later
+            log.info("Audit seals verified: {} seal(s), {} purged, {} under a previous key; head seal {} chain {}", checked, purged,
+                    previousKey, head.lastSealId(),
+                    head.chain() == null || head.chain().length() < 16 ? head.chain() : head.chain().substring(0, 16));
         } else {
-            log.error("Audit seals FAILED verification: {} chain break(s), {} changed, {} deleted, {} unsealed, head {}; first: {}",
-                    chainBreaks, tampered, deleted, unsealed, headOk ? "ok" : "MISMATCH", describe(problems));
+            log.error(
+                    "Audit seals FAILED verification: {} chain break(s), {} changed, {} deleted, {} under an unknown key, {} unsealed, head {}; first: {}",
+                    chainBreaks, tampered, deleted, unknownKey, unsealed, headOk ? "ok" : "MISMATCH", describe(problems));
         }
         return result;
     }

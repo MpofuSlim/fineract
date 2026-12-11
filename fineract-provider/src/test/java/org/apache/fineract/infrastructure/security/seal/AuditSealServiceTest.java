@@ -155,6 +155,40 @@ class AuditSealServiceTest {
     }
 
     @Test
+    void aSealRelabelledToAnUnknownKeyIsReportedNeverSkipped() {
+        sealThree();
+        final Seal s = this.seals.get(1);
+        this.commands.put(11L, List.of("11", "WITHDRAW", "SAVINGSACCOUNT"));
+        this.seals.set(1, new Seal(s.id(), s.source(), s.sourceId(), s.madeAt(), "deadbeef", s.rowHmac(), s.chain()));
+        final AuditSealService.Verification v = this.service.verify();
+        assertThat(v.ok()).isFalse();
+        assertThat(v.unknownKey()).isEqualTo(1);
+        assertThat(v.problems()).containsExactly(new AuditSealService.Problem("UNKNOWN_KEY", "COMMAND", 11L, 101L));
+    }
+
+    @Test
+    void sealsUnderAPreviousKeyAreCheckedInFullOnceThatKeyIsListed() {
+        sealThree();
+        final AuditSealKey rotated = new AuditSealKey("t".repeat(48), "s".repeat(48));
+        final AuditSealService after = new AuditSealService(this.store, rotated, mock(PlatformTransactionManager.class),
+                mock(PlatformSecurityContext.class));
+        final AuditSealService.Verification clean = after.verify();
+        assertThat(clean.ok()).isTrue();
+        assertThat(clean.previousKey()).isEqualTo(3);
+
+        this.commands.put(12L, List.of("12", "DISBURSE", "SAVINGSACCOUNT"));
+        final AuditSealService.Verification changed = after.verify();
+        assertThat(changed.tampered()).isEqualTo(1);
+        assertThat(changed.ok()).isFalse();
+
+        final AuditSealService forgotten = new AuditSealService(this.store, new AuditSealKey("t".repeat(48)),
+                mock(PlatformTransactionManager.class), mock(PlatformSecurityContext.class));
+        final AuditSealService.Verification unlisted = forgotten.verify();
+        assertThat(unlisted.unknownKey()).isEqualTo(3);
+        assertThat(unlisted.ok()).isFalse();
+    }
+
+    @Test
     void cuttingTheLastSealOffShowsAtTheHead() {
         sealThree();
         this.seals.remove(2);

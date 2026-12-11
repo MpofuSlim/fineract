@@ -64,4 +64,18 @@ class AuditSealRulesTest {
                 .isNotEqualTo(new AuditSealKey("j".repeat(40)).hmac("a"));
         assertThatThrownBy(() -> new AuditSealKey("").hmac("a")).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void previousKeysAreKnownForCheckingButNeverSealWith() {
+        final AuditSealKey old = new AuditSealKey("k".repeat(40));
+        final AuditSealKey rotated = new AuditSealKey("j".repeat(40), " " + "k".repeat(40) + " ,, " + "short");
+        assertThat(rotated.keyId()).isNotEqualTo(old.keyId());
+        assertThat(rotated.knows(old.keyId())).isTrue();
+        assertThat(rotated.knows(rotated.keyId())).isTrue();
+        assertThat(rotated.knows("deadbeef")).isFalse();
+        assertThat(rotated.knows(null)).isFalse();
+        assertThat(rotated.hmac(old.keyId(), "a")).isEqualTo(old.hmac("a"));
+        assertThat(rotated.hmac("a")).isNotEqualTo(old.hmac("a"));
+        assertThatThrownBy(() -> rotated.hmac("deadbeef", "a")).isInstanceOf(IllegalStateException.class);
+    }
 }

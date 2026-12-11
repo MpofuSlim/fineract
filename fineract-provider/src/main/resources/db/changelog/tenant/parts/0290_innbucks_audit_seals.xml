@@ -122,7 +122,7 @@
             <column name="purged" type="BIGINT">
                 <constraints nullable="false"/>
             </column>
-            <column name="other_key" type="BIGINT">
+            <column name="unknown_key" type="BIGINT">
                 <constraints nullable="false"/>
             </column>
             <column name="unsealed" type="BIGINT">
