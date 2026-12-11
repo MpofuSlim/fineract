@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- The audit trail sealed against tampering. Each final record of the
+         command audit, the access log and the field changes gets one seal: an
+         HMAC over its values (row_hmac), chained to the seal before it
+         (chain_hmac). The key is the cell's FINERACT_AUDIT_SEAL_SECRET, never
+         stored here. key_id names the key without revealing it. made_at is the
+         record's own time, kept so a check can tell Fineract's purge of old
+         processed commands from a deletion. -->
+    <changeSet author="innbucks" id="innbucks-audit-seal">
+        <createTable tableName="m_audit_seal">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="source" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- no foreign key: the seal outlives the record, which is the point -->
+            <column name="source_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="made_at" type="TIMESTAMP"/>
+            <column name="key_id" type="VARCHAR(8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="row_hmac" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="chain_hmac" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sealed_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="m_audit_seal" columnNames="source, source_id" constraintName="uq_audit_seal_source"/>
+        <!-- one row: the chain's last link, locked by the sealer so seals are written one at a time -->
+        <createTable tableName="m_audit_seal_head">
+            <column name="id" type="INT">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="last_seal_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="chain_hmac" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sealed_count" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+        <insert tableName="m_audit_seal_head">
+            <column name="id" valueNumeric="1"/>
+            <column name="last_seal_id" valueNumeric="0"/>
+            <column name="chain_hmac" value=""/>
+            <column name="sealed_count" valueNumeric="0"/>
+        </insert>
+        <!-- per source, the lowest id that may still need a seal -->
+        <createTable tableName="m_audit_seal_watermark">
+            <column name="source" type="VARCHAR(20)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="next_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <insert tableName="m_audit_seal_watermark">
+            <column name="source" value="COMMAND"/>
+            <column name="next_id" valueNumeric="0"/>
+        </insert>
+        <insert tableName="m_audit_seal_watermark">
+            <column name="source" value="ACCESS"/>
+            <column name="next_id" valueNumeric="0"/>
+        </insert>
+        <insert tableName="m_audit_seal_watermark">
+            <column name="source" value="FIELDCHANGE"/>
+            <column name="next_id" valueNumeric="0"/>
+        </insert>
+        <createTable tableName="m_audit_seal_check">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="checked_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="seals_checked" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="chain_breaks" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="tampered" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="purged" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unknown_key" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unsealed" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="head_ok" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ok" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="first_problem" type="VARCHAR(500)"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-audit-seal-jobs">
+        <insert tableName="job">
+            <column name="name" value="Seal Audit Records"/>
+            <column name="display_name" value="Seal Audit Records"/>
+            <column name="cron_expression" value="0 0/1 * * * ?"/>
+            <column name="create_time" valueDate="${current_datetime}"/>
+            <column name="task_priority" valueNumeric="5"/>
+            <column name="group_name"/>
+            <column name="previous_run_start_time"/>
+            <column name="job_key" value="Seal Audit Records _ DEFAULT"/>
+            <column name="initializing_errorlog"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="currently_running" valueBoolean="false"/>
+            <column name="updates_allowed" valueBoolean="true"/>
+            <column name="scheduler_group" valueNumeric="0"/>
+            <column name="is_misfired" valueBoolean="false"/>
+            <column name="node_id" valueNumeric="1"/>
+            <column name="is_mismatched_job" valueBoolean="true"/>
+            <column name="short_name" value="AUD_SEAL"/>
+        </insert>
+        <insert tableName="job">
+            <column name="name" value="Verify Audit Seals"/>
+            <column name="display_name" value="Verify Audit Seals"/>
+            <column name="cron_expression" value="0 15 2 * * ?"/>
+            <column name="create_time" valueDate="${current_datetime}"/>
+            <column name="task_priority" valueNumeric="5"/>
+            <column name="group_name"/>
+            <column name="previous_run_start_time"/>
+            <column name="job_key" value="Verify Audit Seals _ DEFAULT"/>
+            <column name="initializing_errorlog"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="currently_running" valueBoolean="false"/>
+            <column name="updates_allowed" valueBoolean="true"/>
+            <column name="scheduler_group" valueNumeric="0"/>
+            <column name="is_misfired" valueBoolean="false"/>
+            <column name="node_id" valueNumeric="1"/>
+            <column name="is_mismatched_job" valueBoolean="true"/>
+            <column name="short_name" value="AUD_VRFY"/>
+        </insert>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-audit-seal-permission">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'READ_AUDITSEAL'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="authorisation"/>
+            <column name="code" value="READ_AUDITSEAL"/>
+            <column name="entity_name" value="AUDITSEAL"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
