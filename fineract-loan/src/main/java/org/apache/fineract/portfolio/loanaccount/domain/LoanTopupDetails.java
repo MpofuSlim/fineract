@@ -62,6 +62,11 @@ public class LoanTopupDetails extends AbstractPersistableCustom<Long> {
         this.topupAmount = topupAmount;
     }
 
+    /** The loan-to-loan transfer that paid off the loan this top-up closed; null until it is disbursed. */
+    public Long getAccountTransferDetailsId() {
+        return this.accountTransferDetailsId;
+    }
+
     public void setAccountTransferDetails(Long accountTransferDetailsId) {
         this.accountTransferDetailsId = accountTransferDetailsId;
     }

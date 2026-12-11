@@ -49,9 +49,7 @@ import org.apache.fineract.infrastructure.core.service.ExternalIdFactory;
 import org.apache.fineract.infrastructure.security.service.OfficeScope;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.portfolio.account.data.AccountTransferDTO;
-import org.apache.fineract.portfolio.account.domain.AccountTransferDetailRepository;
 import org.apache.fineract.portfolio.account.domain.AccountTransferDetails;
-import org.apache.fineract.portfolio.account.domain.AccountTransferTransaction;
 import org.apache.fineract.portfolio.account.service.AccountTransfersWritePlatformService;
 import org.apache.fineract.portfolio.loanaccount.consolidation.LoanConsolidationStore.ConsolidationData;
 import org.apache.fineract.portfolio.loanaccount.consolidation.LoanConsolidationStore.ItemData;
@@ -59,11 +57,9 @@ import org.apache.fineract.portfolio.loanaccount.consolidation.LoanConsolidation
 import org.apache.fineract.portfolio.loanaccount.data.LoanTransactionData;
 import org.apache.fineract.portfolio.loanaccount.domain.Loan;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanRepositoryWrapper;
-import org.apache.fineract.portfolio.loanaccount.domain.LoanTransaction;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanTransactionType;
+import org.apache.fineract.portfolio.loanaccount.service.LoanPayoffReversal;
 import org.apache.fineract.portfolio.loanaccount.service.LoanReadPlatformService;
-import org.apache.fineract.portfolio.loanaccount.service.adjustment.LoanAdjustmentParameter;
-import org.apache.fineract.portfolio.loanaccount.service.adjustment.LoanAdjustmentService;
 import org.apache.fineract.useradministration.domain.AppUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -84,10 +80,9 @@ class LoanConsolidationServiceTest {
     private final OfficeScope officeScope = mock(OfficeScope.class);
     private final PlatformSecurityContext context = mock(PlatformSecurityContext.class);
     private final FromJsonHelper json = new FromJsonHelper();
-    private final AccountTransferDetailRepository transferDetails = mock(AccountTransferDetailRepository.class);
-    private final LoanAdjustmentService adjustments = mock(LoanAdjustmentService.class);
-    private final LoanConsolidationService service = new LoanConsolidationService(store, loanReads, loans, transfers, transferDetails,
-            adjustments, externalIds, officeScope, context, json);
+    private final LoanPayoffReversal payoffs = mock(LoanPayoffReversal.class);
+    private final LoanConsolidationService service = new LoanConsolidationService(store, loanReads, loans, transfers, payoffs, externalIds,
+            officeScope, context, json);
 
     private MockedStatic<DateUtils> dateUtils;
     private final AppUser user = mock(AppUser.class);
@@ -287,28 +282,15 @@ class LoanConsolidationServiceTest {
     }
 
     @Test
-    void undoingTheDisbursementUndoesEachPayoffAsARepaymentAndMarksTheTransferReversed() {
-        final List<ItemData> items = List.of(new ItemData(11L, "000011", new BigDecimal("1800.50"), new BigDecimal("1800.50"), 400L));
+    void undoingTheDisbursementUndoesEachPayoff() {
+        final List<ItemData> items = List.of(new ItemData(11L, "000011", new BigDecimal("1800.50"), new BigDecimal("1800.50"), 400L),
+                new ItemData(12L, "000012", new BigDecimal("1200"), new BigDecimal("1200"), 401L));
         when(store.lockForNewLoan(50L, "EXECUTED")).thenReturn(Optional.of(merge("EXECUTED", 8L, items)));
-        final Loan old = mock(Loan.class);
-        final LoanTransaction repayment = mock(LoanTransaction.class);
-        when(repayment.getLoan()).thenReturn(old);
-        when(repayment.getTransactionDate()).thenReturn(TODAY);
-        when(repayment.isReversed()).thenReturn(false);
-        final AccountTransferTransaction transfer = mock(AccountTransferTransaction.class);
-        when(transfer.isReversed()).thenReturn(false);
-        when(transfer.getToLoanTransaction()).thenReturn(repayment);
-        final AccountTransferDetails details = mock(AccountTransferDetails.class);
-        when(details.getAccountTransferTransactions()).thenReturn(List.of(transfer));
-        when(transferDetails.findById(400L)).thenReturn(Optional.of(details));
 
         service.undoDisbursal(50L);
 
-        final ArgumentCaptor<LoanAdjustmentParameter> undone = ArgumentCaptor.forClass(LoanAdjustmentParameter.class);
-        verify(adjustments).adjustLoanTransaction(eq(old), eq(repayment), undone.capture(), any(), any());
-        assertThat(undone.getValue().getTransactionAmount()).isEqualByComparingTo("0");
-        verify(transfer).reverse();
-        verify(transferDetails).saveAndFlush(details);
+        verify(payoffs).undo(400L, "Loan consolidation 90 undone");
+        verify(payoffs).undo(401L, "Loan consolidation 90 undone");
         verify(store).undone(90L);
     }
 
