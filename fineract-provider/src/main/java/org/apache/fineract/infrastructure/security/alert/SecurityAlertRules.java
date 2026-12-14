@@ -43,10 +43,10 @@ import org.apache.fineract.useradministration.dormancy.DormancyRules;
  *
  * <p>
  * Severities: HIGH (a change that widens access or weakens a control: role permissions, user roles, dual control
- * switched off, security settings, IP rules, report SQL, our own security jobs changed, a failed seal check), MEDIUM
- * (worth a look the same day: a user created, unlocked or reactivated, an API key issued, an address blocked, an
- * administrator signing in from a new address) and LOW (listed, never emailed). A MEDIUM change made outside working
- * hours becomes HIGH.
+ * switched off, security settings, IP rules, report SQL, our own security jobs changed, an AML rule changed, a failed
+ * seal check), MEDIUM (worth a look the same day: a user created, unlocked or reactivated, an API key issued, an
+ * address blocked, an administrator signing in from a new address) and LOW (listed, never emailed). A MEDIUM change
+ * made outside working hours becomes HIGH.
  */
 public final class SecurityAlertRules {
 
@@ -213,6 +213,8 @@ public final class SecurityAlertRules {
                 alert("WEBHOOK_CHANGED", MEDIUM, "webhook" + id, action.toLowerCase(Locale.ROOT) + " by " + by + " (where data is sent)");
             // running a job by hand (EXECUTEJOB) changes nothing about it
             case "SCHEDULER" -> "UPDATE".equals(action) ? Optional.of(job(c, by)) : Optional.empty();
+            // a monitoring rule switched off or its threshold raised lets laundering through unseen
+            case "AMLRULE" -> alert("AML_RULE_CHANGED", HIGH, "AML rule" + id, action.toLowerCase(Locale.ROOT) + "d by " + by);
             default -> Optional.empty();
         };
     }

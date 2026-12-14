@@ -5522,6 +5522,11 @@ public class CommandWrapperBuilder {
         return fiscal("ACKNOWLEDGE", "SECURITYALERT", alertId, null, "/securityalerts/" + alertId + "/acknowledge");
     }
 
+    /** An AML command: entity AMLRULE, AMLCASE, AMLREPORT or CLIENTDECLAREDINCOME. */
+    public CommandWrapperBuilder aml(final String action, final String entity, final Long entityId, final String href) {
+        return fiscal(action, entity, entityId, null, href);
+    }
+
     private CommandWrapperBuilder fiscal(final String action, final String entity, final Long entityId, final Long subentityId,
             final String href) {
         this.actionName = action;
