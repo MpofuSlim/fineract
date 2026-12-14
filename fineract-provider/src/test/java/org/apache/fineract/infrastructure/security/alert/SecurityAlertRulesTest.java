@@ -94,6 +94,13 @@ class SecurityAlertRulesTest {
     }
 
     @Test
+    void anAmlRuleChangedIsHigh() {
+        final Alert a = only(SecurityAlertRules.forCommand(command("AMLRULE", "UPDATE", "{\"enabled\":false}"), null, HARARE));
+        assertThat(a).extracting(Alert::kind, Alert::severity).containsExactly("AML_RULE_CHANGED", "HIGH");
+        assertThat(a.detail()).contains("updated by alice");
+    }
+
+    @Test
     void aPasswordSetByAnotherPersonIsAlertedOneOwnIsNot() {
         assertThat(SecurityAlertRules.forCommand(command("USER", "CHANGEPWD", "{}", 3L, WORKDAY), null, HARARE)).isEmpty();
         assertThat(only(SecurityAlertRules.forCommand(command("USER", "CHANGEPWD", "{}", 9L, WORKDAY), null, HARARE)).kind())

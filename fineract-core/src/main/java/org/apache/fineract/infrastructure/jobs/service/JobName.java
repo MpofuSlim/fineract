@@ -86,6 +86,8 @@ public enum JobName {
     SEAL_AUDIT_RECORDS("Seal Audit Records"), //
     VERIFY_AUDIT_SEALS("Verify Audit Seals"), //
     RAISE_SECURITY_ALERTS("Raise Security Alerts"), //
+    RUN_AML_MONITORING("Run AML Monitoring"), //
+    CHECK_SHARED_CLIENT_IDENTITIES("Check Shared Client Identities"), //
     ; //
 
     private final String name;

@@ -1,0 +1,462 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements. See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership. The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied. See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <!-- The monitoring rules. One row per rule and currency (SHARED_IDENTITY has
+         no currency). settings is JSON, checked by AmlRules on every change.
+         Seeded off with no currency: compliance sets the thresholds, then
+         switches each rule on. -->
+    <changeSet author="innbucks" id="innbucks-aml-rule">
+        <createTable tableName="m_aml_rule">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="code" type="VARCHAR(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="VARCHAR(3)"/>
+            <column name="enabled" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="settings" type="TEXT"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+            <column name="updated_by" type="VARCHAR(100)"/>
+        </createTable>
+        <addUniqueConstraint tableName="m_aml_rule" columnNames="code, currency" constraintName="uq_aml_rule_code_currency"/>
+        <insert tableName="m_aml_rule">
+            <column name="code" value="STRUCTURING"/>
+            <column name="enabled" valueBoolean="false"/>
+            <column name="settings" value="{}"/>
+        </insert>
+        <insert tableName="m_aml_rule">
+            <column name="code" value="RAPID_MOVEMENT"/>
+            <column name="enabled" valueBoolean="false"/>
+            <column name="settings" value="{}"/>
+        </insert>
+        <insert tableName="m_aml_rule">
+            <column name="code" value="DORMANT_REACTIVATION"/>
+            <column name="enabled" valueBoolean="false"/>
+            <column name="settings" value="{}"/>
+        </insert>
+        <insert tableName="m_aml_rule">
+            <column name="code" value="INCOME_MISMATCH"/>
+            <column name="enabled" valueBoolean="false"/>
+            <column name="settings" value="{}"/>
+        </insert>
+        <insert tableName="m_aml_rule">
+            <column name="code" value="SHARED_IDENTITY"/>
+            <column name="enabled" valueBoolean="false"/>
+            <column name="settings" value="{}"/>
+        </insert>
+    </changeSet>
+
+    <!-- How far savings transactions have been read: TXN for the rules that judge
+         a transaction when it happens, RAPID for rapid movement (judged once its
+         window has passed). Both start after what exists today, so switching a
+         rule on never judges history. IDENTITY records only the last daily run. -->
+    <changeSet author="innbucks" id="innbucks-aml-watermark">
+        <createTable tableName="m_aml_watermark">
+            <column name="source" type="VARCHAR(20)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="next_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_run_at" type="TIMESTAMP"/>
+        </createTable>
+        <insert tableName="m_aml_watermark">
+            <column name="source" value="TXN"/>
+            <column name="next_id" valueComputed="(select coalesce(max(id), 0) + 1 from m_savings_account_transaction)"/>
+        </insert>
+        <insert tableName="m_aml_watermark">
+            <column name="source" value="RAPID"/>
+            <column name="next_id" valueComputed="(select coalesce(max(id), 0) + 1 from m_savings_account_transaction)"/>
+        </insert>
+        <insert tableName="m_aml_watermark">
+            <column name="source" value="IDENTITY"/>
+            <column name="next_id" valueNumeric="0"/>
+        </insert>
+    </changeSet>
+
+    <!-- A case: what one rule found about one subject (a client, or a shared mobile
+         or ID number: subject_key), with every hit that joined it, and the
+         decision. No foreign keys to clients or users: a case outlives both. -->
+    <changeSet author="innbucks" id="innbucks-aml-case">
+        <createTable tableName="m_aml_case">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="rule_code" type="VARCHAR(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="VARCHAR(3)"/>
+            <column name="client_id" type="BIGINT"/>
+            <column name="subject_key" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subject" type="VARCHAR(200)"/>
+            <column name="summary" type="VARCHAR(1000)"/>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="opened_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_hit_at" type="TIMESTAMP"/>
+            <column name="hit_count" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_amount" type="DECIMAL(19,6)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="watch_until" type="DATE"/>
+            <column name="escalation_requested_by_id" type="BIGINT"/>
+            <column name="escalation_requested_by" type="VARCHAR(100)"/>
+            <column name="escalation_requested_at" type="TIMESTAMP"/>
+            <column name="decision" type="VARCHAR(30)"/>
+            <column name="decided_at" type="TIMESTAMP"/>
+            <column name="decided_by_id" type="BIGINT"/>
+            <column name="decided_by" type="VARCHAR(100)"/>
+            <column name="decision_note" type="VARCHAR(1000)"/>
+            <column name="report_id" type="BIGINT"/>
+        </createTable>
+        <createIndex tableName="m_aml_case" indexName="idx_aml_case_subject">
+            <column name="rule_code"/>
+            <column name="subject_key"/>
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="m_aml_case" indexName="idx_aml_case_status">
+            <column name="status"/>
+            <column name="last_hit_at"/>
+        </createIndex>
+        <createIndex tableName="m_aml_case" indexName="idx_aml_case_client">
+            <column name="client_id"/>
+        </createIndex>
+
+        <createTable tableName="m_aml_case_hit">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="case_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_aml_case_hit_case" references="m_aml_case(id)"/>
+            </column>
+            <column name="rule_code" type="VARCHAR(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="hit_key" type="VARCHAR(120)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="client_id" type="BIGINT"/>
+            <column name="savings_account_id" type="BIGINT"/>
+            <column name="transaction_id" type="BIGINT"/>
+            <column name="amount" type="DECIMAL(19,6)"/>
+            <column name="occurred_at" type="TIMESTAMP"/>
+            <column name="detail" type="VARCHAR(500)"/>
+        </createTable>
+        <addUniqueConstraint tableName="m_aml_case_hit" columnNames="rule_code, hit_key" constraintName="uq_aml_case_hit_key"/>
+        <createIndex tableName="m_aml_case_hit" indexName="idx_aml_case_hit_case">
+            <column name="case_id"/>
+        </createIndex>
+
+        <createTable tableName="m_aml_case_note">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="case_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_aml_case_note_case" references="m_aml_case(id)"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by_id" type="BIGINT"/>
+            <column name="created_by" type="VARCHAR(100)"/>
+            <column name="action" type="VARCHAR(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(1000)"/>
+        </createTable>
+        <createIndex tableName="m_aml_case_note" indexName="idx_aml_case_note_case">
+            <column name="case_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- STR drafts, made when an escalation is approved; FILED once sent to the FIU. -->
+    <changeSet author="innbucks" id="innbucks-aml-report">
+        <createTable tableName="m_aml_report">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="report_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="case_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_aml_report_case" references="m_aml_case(id)"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content" type="TEXT"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(100)"/>
+            <column name="filed_at" type="TIMESTAMP"/>
+            <column name="filed_by" type="VARCHAR(100)"/>
+            <column name="fiu_reference" type="VARCHAR(100)"/>
+            <column name="filed_on" type="DATE"/>
+        </createTable>
+        <createIndex tableName="m_aml_report" indexName="idx_aml_report_status">
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- What the client says they earn a month: INCOME_MISMATCH compares deposits with it. -->
+    <changeSet author="innbucks" id="innbucks-client-declared-income">
+        <createTable tableName="m_client_declared_income">
+            <column name="client_id" type="BIGINT">
+                <constraints primaryKey="true" nullable="false" foreignKeyName="fk_declared_income_client" references="m_client(id)"/>
+            </column>
+            <column name="monthly_amount" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source" type="VARCHAR(100)"/>
+            <column name="declared_on" type="DATE"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+            <column name="updated_by" type="VARCHAR(100)"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-aml-jobs">
+        <insert tableName="job">
+            <column name="name" value="Run AML Monitoring"/>
+            <column name="display_name" value="Run AML Monitoring"/>
+            <column name="cron_expression" value="0 0/5 * * * ?"/>
+            <column name="create_time" valueDate="${current_datetime}"/>
+            <column name="task_priority" valueNumeric="5"/>
+            <column name="group_name"/>
+            <column name="previous_run_start_time"/>
+            <column name="job_key" value="Run AML Monitoring _ DEFAULT"/>
+            <column name="initializing_errorlog"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="currently_running" valueBoolean="false"/>
+            <column name="updates_allowed" valueBoolean="true"/>
+            <column name="scheduler_group" valueNumeric="0"/>
+            <column name="is_misfired" valueBoolean="false"/>
+            <column name="node_id" valueNumeric="1"/>
+            <column name="is_mismatched_job" valueBoolean="true"/>
+            <column name="short_name" value="AML_MON"/>
+        </insert>
+        <insert tableName="job">
+            <column name="name" value="Check Shared Client Identities"/>
+            <column name="display_name" value="Check Shared Client Identities"/>
+            <column name="cron_expression" value="0 10 3 * * ?"/>
+            <column name="create_time" valueDate="${current_datetime}"/>
+            <column name="task_priority" valueNumeric="5"/>
+            <column name="group_name"/>
+            <column name="previous_run_start_time"/>
+            <column name="job_key" value="Check Shared Client Identities _ DEFAULT"/>
+            <column name="initializing_errorlog"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="currently_running" valueBoolean="false"/>
+            <column name="updates_allowed" valueBoolean="true"/>
+            <column name="scheduler_group" valueNumeric="0"/>
+            <column name="is_misfired" valueBoolean="false"/>
+            <column name="node_id" valueNumeric="1"/>
+            <column name="is_mismatched_job" valueBoolean="true"/>
+            <column name="short_name" value="AML_IDNT"/>
+        </insert>
+    </changeSet>
+
+    <changeSet author="innbucks" id="innbucks-aml-permissions">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(1) FROM m_permission WHERE code = 'READ_AMLCASE'
+            </sqlCheck>
+        </preConditions>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="READ_AMLCASE"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="READ_AMLRULE"/>
+            <column name="entity_name" value="AMLRULE"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="READ_AMLREPORT"/>
+            <column name="entity_name" value="AMLREPORT"/>
+            <column name="action_name" value="READ"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="CLOSE_AMLCASE"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="CLOSE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="CLOSE_AMLCASE_CHECKER"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="CLOSE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="WATCH_AMLCASE"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="WATCH"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="WATCH_AMLCASE_CHECKER"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="WATCH_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="ESCALATE_AMLCASE"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="ESCALATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="ESCALATE_AMLCASE_CHECKER"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="ESCALATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="APPROVEESCALATION_AMLCASE"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="APPROVEESCALATION"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="APPROVEESCALATION_AMLCASE_CHECKER"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="APPROVEESCALATION_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="REJECTESCALATION_AMLCASE"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="REJECTESCALATION"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="REJECTESCALATION_AMLCASE_CHECKER"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="REJECTESCALATION_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="NOTE_AMLCASE"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="NOTE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="NOTE_AMLCASE_CHECKER"/>
+            <column name="entity_name" value="AMLCASE"/>
+            <column name="action_name" value="NOTE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="CREATE_AMLRULE"/>
+            <column name="entity_name" value="AMLRULE"/>
+            <column name="action_name" value="CREATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="CREATE_AMLRULE_CHECKER"/>
+            <column name="entity_name" value="AMLRULE"/>
+            <column name="action_name" value="CREATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="UPDATE_AMLRULE"/>
+            <column name="entity_name" value="AMLRULE"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="UPDATE_AMLRULE_CHECKER"/>
+            <column name="entity_name" value="AMLRULE"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="MARKFILED_AMLREPORT"/>
+            <column name="entity_name" value="AMLREPORT"/>
+            <column name="action_name" value="MARKFILED"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="compliance"/>
+            <column name="code" value="MARKFILED_AMLREPORT_CHECKER"/>
+            <column name="entity_name" value="AMLREPORT"/>
+            <column name="action_name" value="MARKFILED_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CLIENTDECLAREDINCOME"/>
+            <column name="entity_name" value="CLIENTDECLAREDINCOME"/>
+            <column name="action_name" value="UPDATE"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+        <insert tableName="m_permission">
+            <column name="grouping" value="portfolio"/>
+            <column name="code" value="UPDATE_CLIENTDECLAREDINCOME_CHECKER"/>
+            <column name="entity_name" value="CLIENTDECLAREDINCOME"/>
+            <column name="action_name" value="UPDATE_CHECKER"/>
+            <column name="can_maker_checker" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
