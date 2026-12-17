@@ -230,9 +230,11 @@ public class ConfigurationExportService {
     }
 
     private boolean tableExists(final String table) {
-        final Integer n = this.jdbcTemplate.queryForObject(
-                "select count(*) from information_schema.tables where table_name = ? and " + "table_schema = " + schema(), Integer.class,
-                table);
+        // pg_catalog rather than information_schema: the views cost tens of milliseconds a call on PostgreSQL.
+        final String sql = this.databaseTypeResolver.isMySQL()
+                ? "select count(*) from information_schema.tables where table_name = ? and table_schema = database()"
+                : "select count(*) from pg_catalog.pg_tables where tablename = ? and schemaname = current_schema()";
+        final Integer n = this.jdbcTemplate.queryForObject(sql, Integer.class, table);
         return n != null && n > 0;
     }
 
@@ -242,19 +244,16 @@ public class ConfigurationExportService {
         final String sql = this.databaseTypeResolver.isMySQL()
                 ? "select column_name, referenced_table_name as ref from information_schema.key_column_usage where table_schema = "
                         + "database() and table_name = ? and referenced_table_name is not null and referenced_column_name = 'id'"
-                : "select kcu.column_name, ccu.table_name as ref from information_schema.table_constraints tc join "
-                        + "information_schema.key_column_usage kcu on kcu.constraint_name = tc.constraint_name and kcu.table_schema = "
-                        + "tc.table_schema join information_schema.constraint_column_usage ccu on ccu.constraint_name = "
-                        + "tc.constraint_name and ccu.table_schema = tc.table_schema where tc.constraint_type = 'FOREIGN KEY' and "
-                        + "tc.table_name = ? and tc.table_schema = current_schema() and ccu.column_name = 'id'";
+                : "select a.attname, rc.relname from pg_catalog.pg_constraint c join pg_catalog.pg_class tc on tc.oid = c.conrelid "
+                        + "join pg_catalog.pg_namespace n on n.oid = tc.relnamespace join pg_catalog.pg_class rc on rc.oid = c.confrelid "
+                        + "join pg_catalog.pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1] "
+                        + "join pg_catalog.pg_attribute ra on ra.attrelid = c.confrelid and ra.attnum = c.confkey[1] "
+                        + "where c.contype = 'f' and cardinality(c.conkey) = 1 and tc.relname = ? and n.nspname = current_schema() "
+                        + "and ra.attname = 'id'";
         this.jdbcTemplate.query(sql, rs -> {
             references.put(rs.getString(1).toLowerCase(Locale.ROOT), rs.getString(2).toLowerCase(Locale.ROOT));
         }, table);
         return references;
-    }
-
-    private String schema() {
-        return this.databaseTypeResolver.isMySQL() ? "database()" : "current_schema()";
     }
 
     static String sha256(final String text) {

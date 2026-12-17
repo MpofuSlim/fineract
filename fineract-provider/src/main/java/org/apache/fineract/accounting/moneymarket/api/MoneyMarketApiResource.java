@@ -263,9 +263,8 @@ public class MoneyMarketApiResource {
         try {
             return LocalDate.parse(value.trim());
         } catch (final DateTimeParseException e) {
-            throw new PlatformApiDataValidationException(
-                    List.of(ApiParameterError.parameterError("validation.msg." + name + ".invalid", name + ": yyyy-MM-dd", name, value)),
-                    e);
+            throw new PlatformApiDataValidationException(List.of(ApiParameterError.parameterError("validation.msg." + name + ".invalid",
+                    name + " must be a date like 2026-12-31.", name + " must be a date like 2026-12-31.", name, value)), e);
         }
     }
 }

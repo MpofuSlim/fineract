@@ -205,6 +205,25 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
         return extraCriteria;
     }
 
+    private static final String NON_PERSON_SQL = "select cv.id as constitutionId, cv.code_value as constitutionValue,"
+            + " cnp.incorp_no as incorpNo, cnp.incorp_validity_till as incorpValidityTill, cvmb.id as mainBusinessLineId,"
+            + " cvmb.code_value as mainBusinessLineValue, cnp.remarks as remarks from m_client_non_person cnp"
+            + " left join m_code_value cv on cv.id = cnp.constitution_cv_id"
+            + " left join m_code_value cvmb on cvmb.id = cnp.main_business_line_cv_id where cnp.client_id = ?";
+
+    private ClientNonPersonData retrieveNonPersonDetails(final Long clientId) {
+        final List<ClientNonPersonData> rows = this.jdbcTemplate.query(NON_PERSON_SQL, (rs, rowNum) -> {
+            final Long constitutionId = JdbcSupport.getLong(rs, "constitutionId");
+            final Long mainBusinessLineId = JdbcSupport.getLong(rs, "mainBusinessLineId");
+            return new ClientNonPersonData(
+                    constitutionId == null ? null : CodeValueData.instance(constitutionId, rs.getString("constitutionValue")),
+                    rs.getString("incorpNo"), JdbcSupport.getLocalDate(rs, "incorpValidityTill"),
+                    mainBusinessLineId == null ? null : CodeValueData.instance(mainBusinessLineId, rs.getString("mainBusinessLineValue")),
+                    rs.getString("remarks"));
+        }, clientId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
     @Override
     public ClientData retrieveOne(final Long clientId) {
         try {
@@ -213,6 +232,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
 
             final Client client = clientRepositoryWrapper.getClientByClientIdAndHierarchy(clientId, hierarchySearchString);
             final ClientData clientData = clientMapper.map(client);
+            // The entity mapper cannot see m_client_non_person, so a company's details were saved but never shown.
+            clientData.setClientNonPersonDetails(retrieveNonPersonDetails(clientId));
 
             // Get client collaterals
             final Collection<ClientCollateralManagement> clientCollateralManagements = this.clientCollateralManagementRepositoryWrapper

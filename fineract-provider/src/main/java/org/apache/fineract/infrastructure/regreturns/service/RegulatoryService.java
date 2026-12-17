@@ -573,7 +573,10 @@ public class RegulatoryService {
     private static PlatformApiDataValidationException invalid(final String parameter, final List<String> problems, final Throwable cause) {
         final List<ApiParameterError> errors = new ArrayList<>();
         for (final String problem : problems) {
-            errors.add(ApiParameterError.parameterError("validation.msg." + parameter + ".invalid", problem, parameter, problem));
+            // A problem reads "lines[0].glCodes: what is wrong"; the part before ": " is the field it belongs to.
+            final int colon = problem.indexOf(": ");
+            final String field = colon > 0 ? problem.substring(0, colon) : parameter;
+            errors.add(ApiParameterError.parameterError("validation.msg." + parameter + ".invalid", problem, problem, field));
         }
         return cause == null ? new PlatformApiDataValidationException(errors) : new PlatformApiDataValidationException(errors, cause);
     }
