@@ -26,12 +26,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import org.apache.fineract.infrastructure.codes.data.CodeValueData;
 import org.apache.fineract.infrastructure.codes.service.CodeValueReadPlatformService;
 import org.apache.fineract.infrastructure.core.service.Page;
 import org.apache.fineract.infrastructure.core.service.PaginationHelper;
@@ -40,6 +43,7 @@ import org.apache.fineract.infrastructure.core.service.database.DatabaseSpecific
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.infrastructure.security.utils.ColumnValidator;
 import org.apache.fineract.portfolio.client.data.ClientData;
+import org.apache.fineract.portfolio.client.data.ClientNonPersonData;
 import org.apache.fineract.portfolio.client.domain.Client;
 import org.apache.fineract.portfolio.client.domain.ClientRepositoryWrapper;
 import org.apache.fineract.portfolio.client.exception.ClientNotFoundException;
@@ -105,6 +109,26 @@ class ClientReadPlatformServiceImplTest {
         // Assert
         assertNotNull(result);
         assertEquals(clientId, result.getId());
+    }
+
+    @Test
+    void retrieveOne_showsACompanysDetails() {
+        Long clientId = 7L;
+        Client entity = mock(Client.class);
+        when(context.officeHierarchy()).thenReturn("Root/");
+        when(clientRepositoryWrapper.getClientByClientIdAndHierarchy(clientId, "Root/%")).thenReturn(entity);
+        when(clientMapper.map(entity)).thenReturn(ClientData.lookup(clientId, "Acme (Pvt) Ltd", 1L, "Head Office"));
+        when(collateralRepoWrapper.getCollateralsPerClient(clientId)).thenReturn(Collections.emptyList());
+        ClientNonPersonData details = new ClientNonPersonData(CodeValueData.instance(28L, "Private Limited Company"), "1234/2026", null,
+                CodeValueData.instance(41L, "Financial Services"), "note");
+        when(jdbcTemplate.query(argThat((String sql) -> sql != null && sql.contains("m_client_non_person")), any(RowMapper.class),
+                anyLong())).thenReturn(List.of(details));
+        when(jdbcTemplate.query(argThat((String sql) -> sql != null && !sql.contains("m_client_non_person")), any(RowMapper.class),
+                anyLong())).thenReturn(Collections.emptyList());
+
+        ClientData result = clientReadPlatformService.retrieveOne(clientId);
+
+        assertEquals(details, result.getClientNonPersonDetails());
     }
 
     @Test
