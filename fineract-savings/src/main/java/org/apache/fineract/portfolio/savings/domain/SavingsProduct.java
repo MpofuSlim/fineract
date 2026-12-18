@@ -421,13 +421,18 @@ public class SavingsProduct extends AbstractPersistableCustom<Long> {
             this.description = newValue;
         }
 
+        // The currency is an embedded value: work out all three parts first, then replace it ONCE. Replacing it once
+        // per
+        // changed part lost all but the last change when two parts changed together (a code and its multiple, say):
+        // the answer named both changes, the database kept only the last.
         Integer digitsAfterDecimal = this.currency.getDigitsAfterDecimal();
+        boolean currencyChanged = false;
         if (command.isChangeInIntegerParameterNamed(digitsAfterDecimalParamName, digitsAfterDecimal)) {
             final Integer newValue = command.integerValueOfParameterNamed(digitsAfterDecimalParamName);
             actualChanges.put(digitsAfterDecimalParamName, newValue);
             actualChanges.put(localeParamName, localeAsInput);
             digitsAfterDecimal = newValue;
-            this.currency = new MonetaryCurrency(this.currency.getCode(), digitsAfterDecimal, this.currency.getInMultiplesOf());
+            currencyChanged = true;
         }
 
         String currencyCode = this.currency.getCode();
@@ -435,7 +440,7 @@ public class SavingsProduct extends AbstractPersistableCustom<Long> {
             final String newValue = command.stringValueOfParameterNamed(currencyCodeParamName);
             actualChanges.put(currencyCodeParamName, newValue);
             currencyCode = newValue;
-            this.currency = new MonetaryCurrency(currencyCode, this.currency.getDigitsAfterDecimal(), this.currency.getInMultiplesOf());
+            currencyChanged = true;
         }
 
         Integer inMultiplesOf = this.currency.getInMultiplesOf();
@@ -444,7 +449,11 @@ public class SavingsProduct extends AbstractPersistableCustom<Long> {
             actualChanges.put(inMultiplesOfParamName, newValue);
             actualChanges.put(localeParamName, localeAsInput);
             inMultiplesOf = newValue;
-            this.currency = new MonetaryCurrency(this.currency.getCode(), this.currency.getDigitsAfterDecimal(), inMultiplesOf);
+            currencyChanged = true;
+        }
+
+        if (currencyChanged) {
+            this.currency = new MonetaryCurrency(currencyCode, digitsAfterDecimal, inMultiplesOf);
         }
 
         if (command.isChangeInBigDecimalParameterNamed(nominalAnnualInterestRateParamName, this.nominalAnnualInterestRate)) {

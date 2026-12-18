@@ -63,6 +63,7 @@ public class FixedDepositProductWritePlatformServiceJpaRepositoryImpl implements
     private final DepositProductAssembler depositProductAssembler;
     private final ProductToGLAccountMappingWritePlatformService accountMappingWritePlatformService;
     private final InterestRateChartAssembler chartAssembler;
+    private final DepositProductCurrencyGuard currencyGuard;
 
     @Transactional
     @Override
@@ -101,6 +102,7 @@ public class FixedDepositProductWritePlatformServiceJpaRepositoryImpl implements
 
             final FixedDepositProduct product = this.fixedDepositProductRepository.findById(productId)
                     .orElseThrow(() -> new FixedDepositProductNotFoundException(productId));
+            this.currencyGuard.requireNoOpenAccounts(FIXED_DEPOSIT_PRODUCT_RESOURCE_NAME, productId, product.currency().getCode(), command);
             final Map<String, Object> changes = product.update(command);
 
             if (changes.containsKey(chargesParamName)) {

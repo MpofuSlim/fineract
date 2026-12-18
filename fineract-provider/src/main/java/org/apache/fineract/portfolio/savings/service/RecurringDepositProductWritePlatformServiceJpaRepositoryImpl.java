@@ -63,6 +63,7 @@ public class RecurringDepositProductWritePlatformServiceJpaRepositoryImpl implem
     private final DepositProductAssembler depositProductAssembler;
     private final ProductToGLAccountMappingWritePlatformService accountMappingWritePlatformService;
     private final InterestRateChartAssembler chartAssembler;
+    private final DepositProductCurrencyGuard currencyGuard;
 
     @Transactional
     @Override
@@ -101,6 +102,8 @@ public class RecurringDepositProductWritePlatformServiceJpaRepositoryImpl implem
 
             final RecurringDepositProduct product = this.recurringDepositProductRepository.findById(productId)
                     .orElseThrow(() -> new RecurringDepositProductNotFoundException(productId));
+            this.currencyGuard.requireNoOpenAccounts(RECURRING_DEPOSIT_PRODUCT_RESOURCE_NAME, productId, product.currency().getCode(),
+                    command);
             final Map<String, Object> changes = product.update(command);
 
             if (changes.containsKey(chargesParamName)) {
