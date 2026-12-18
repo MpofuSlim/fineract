@@ -64,6 +64,7 @@ public class SavingsProductWritePlatformServiceJpaRepositoryImpl implements Savi
     private final SavingsProductAssembler savingsProductAssembler;
     private final ProductToGLAccountMappingWritePlatformService accountMappingWritePlatformService;
     private final FineractEntityAccessUtil fineractEntityAccessUtil;
+    private final DepositProductCurrencyGuard currencyGuard;
 
     /*
      * Guaranteed to throw an exception no matter what the data integrity issue is.
@@ -137,6 +138,7 @@ public class SavingsProductWritePlatformServiceJpaRepositoryImpl implements Savi
                     .orElseThrow(() -> new SavingsProductNotFoundException(productId));
 
             this.fromApiJsonDataValidator.validateForUpdate(command.json(), product);
+            this.currencyGuard.requireNoOpenAccounts(SAVINGS_PRODUCT_RESOURCE_NAME, productId, product.currency().getCode(), command);
 
             final Map<String, Object> changes = product.update(command);
 

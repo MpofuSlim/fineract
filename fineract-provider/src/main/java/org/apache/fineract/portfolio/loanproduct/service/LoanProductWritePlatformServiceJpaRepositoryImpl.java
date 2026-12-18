@@ -30,9 +30,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.fineract.accounting.producttoaccountmapping.service.ProductToGLAccountMappingWritePlatformService;
 import org.apache.fineract.infrastructure.core.api.JsonCommand;
+import org.apache.fineract.infrastructure.core.data.ApiParameterError;
 import org.apache.fineract.infrastructure.core.data.CommandProcessingResult;
 import org.apache.fineract.infrastructure.core.data.CommandProcessingResultBuilder;
 import org.apache.fineract.infrastructure.core.exception.ErrorHandler;
+import org.apache.fineract.infrastructure.core.exception.PlatformApiDataValidationException;
 import org.apache.fineract.infrastructure.core.exception.PlatformDataIntegrityException;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
 import org.apache.fineract.infrastructure.entityaccess.domain.FineractEntityAccessType;
@@ -202,6 +204,17 @@ public class LoanProductWritePlatformServiceJpaRepositoryImpl implements LoanPro
             if (anyChangeInCriticalFloatingRateLinkedParams(command, product)
                     && this.loanRepositoryWrapper.doNonClosedLoanAccountsExistForProduct(product.getId())) {
                 throw new LoanProductCannotBeModifiedDueToNonClosedLoansException(product.getId());
+            }
+            // A loan keeps the currency it was opened in: changing its product's while any loan is open would leave
+            // those
+            // loans, and their charges and repayments, in another currency than their product.
+            if (command.isChangeInStringParameterNamed("currencyCode", product.getCurrency().getCode())
+                    && this.loanRepositoryWrapper.doNonClosedLoanAccountsExistForProduct(product.getId())) {
+                throw new PlatformApiDataValidationException(List.of(ApiParameterError.parameterError(
+                        "validation.msg.loanproduct.currencyCode.cannot.change.with.loans",
+                        "This product has open loans in " + product.getCurrency().getCode()
+                                + ". Its currency cannot change while any are open: create a new product in the new currency instead.",
+                        "currencyCode", product.getId())));
             }
 
             FloatingRate floatingRate = null;
