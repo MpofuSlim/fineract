@@ -288,7 +288,10 @@ public class LoanBalanceService {
                 interest = interest.plus(installment.getInterestOutstanding(currency));
                 penalty = penalty.plus(installment.getPenaltyChargesOutstanding(currency));
                 fee = fee.plus(installment.getFeeChargesOutstanding(currency));
-            } else if (DateUtils.isAfter(paymentDate, installment.getFromDate())) {
+            } else if (DateUtils.isAfter(paymentDate, installment.getFromDate())
+                    // A payoff on the disbursement day is inside the first installment too: without this, a fee or
+                    // penalty due that day (the prepayment penalty among them) was left out of the payoff amount.
+                    || (isFirstNormalInstallment && DateUtils.isEqual(paymentDate, installment.getFromDate()))) {
                 Money[] balancesForCurrentPeriod = fetchInterestFeeAndPenaltyTillDate(loan, paymentDate, currency, installment,
                         isFirstNormalInstallment);
                 if (balancesForCurrentPeriod[0].isGreaterThan(balancesForCurrentPeriod[5])) {
