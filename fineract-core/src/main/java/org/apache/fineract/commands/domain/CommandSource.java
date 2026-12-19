@@ -144,8 +144,17 @@ public class CommandSource extends AbstractPersistableCustom<Long> {
     @Column(name = "is_sanitized", nullable = false)
     private boolean sanitized;
 
+    /**
+     * When the row was last written. A command's row is written again after it is processed: the idempotency filter
+     * stores the response actually sent, which can differ from the result saved during processing. The audit seal waits
+     * until a row has not been written for a while before sealing it.
+     */
+    @Column(name = "last_written_on_utc")
+    private OffsetDateTime lastWrittenOn;
+
     public static CommandSource fullEntryFrom(final CommandWrapper wrapper, final JsonCommand command, final AppUser maker,
             String idempotencyKey, Integer status, boolean sanitized) {
+        final OffsetDateTime now = DateUtils.getAuditOffsetDateTime();
         return CommandSource.builder() //
                 .actionName(wrapper.actionName()) //
                 .entityName(wrapper.entityName()) //
@@ -154,7 +163,8 @@ public class CommandSource extends AbstractPersistableCustom<Long> {
                 .subResourceId(command.subentityId()) //
                 .commandAsJson(command.json()) //
                 .maker(maker) //
-                .madeOnDate(DateUtils.getAuditOffsetDateTime()) //
+                .madeOnDate(now) //
+                .lastWrittenOn(now) //
                 .status(status) //
                 .idempotencyKey(idempotencyKey) //
                 .officeId(wrapper.getOfficeId()) //
@@ -208,7 +218,13 @@ public class CommandSource extends AbstractPersistableCustom<Long> {
     public void markAsRejected(final AppUser checker) {
         this.checker = checker;
         this.checkedOnDate = DateUtils.getAuditOffsetDateTime();
+        this.lastWrittenOn = this.checkedOnDate;
         setStatus(CommandProcessingResultType.REJECTED);
+    }
+
+    /** Stamps the row as written now; every save of a command's result goes through it. */
+    public void markWritten() {
+        this.lastWrittenOn = DateUtils.getAuditOffsetDateTime();
     }
 
     public boolean isRejected() {

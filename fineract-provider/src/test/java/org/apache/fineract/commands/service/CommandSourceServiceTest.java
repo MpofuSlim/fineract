@@ -42,7 +42,9 @@ import static org.apache.fineract.commands.domain.CommandProcessingResultType.UN
 import static org.mockito.ArgumentMatchers.any;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.apache.fineract.batch.exception.ErrorInfo;
 import org.apache.fineract.commands.domain.CommandSource;
@@ -308,5 +310,44 @@ public class CommandSourceServiceTest {
         Assertions.assertEquals(404, result.getStatusCode());
         Assertions.assertEquals(1001, result.getErrorCode());
         Assertions.assertTrue(result.getMessage().contains("Code with name `foo` does not exist"));
+    }
+
+    @Test
+    public void aNewCommandIsWrittenWhenItIsMade() {
+        ThreadLocalContextUtil.setTenant(new FineractPlatformTenant(1L, "t1", "n1", ZoneId.systemDefault().toString(), null));
+        underTest.saveInitialNewTransaction(CommandWrapper.wrap("act", "ent", 1L, 1L), JsonCommand.from("{}"), Mockito.mock(AppUser.class),
+                "idk");
+
+        ArgumentCaptor<CommandSource> captor = ArgumentCaptor.forClass(CommandSource.class);
+        Mockito.verify(commandSourceRepository).saveAndFlush(captor.capture());
+        Assertions.assertNotNull(captor.getValue().getLastWrittenOn());
+        Assertions.assertEquals(captor.getValue().getMadeOnDate(), captor.getValue().getLastWrittenOn());
+    }
+
+    @Test
+    public void everySaveOfAResultStampsTheRowAsWrittenNow() {
+        // the processing save and the idempotency filter's later save of the response both go through here, and the
+        // audit seal waits for the last of them
+        ThreadLocalContextUtil.setTenant(new FineractPlatformTenant(1L, "t1", "n1", ZoneId.systemDefault().toString(), null));
+        final OffsetDateTime longAgo = OffsetDateTime.now(ZoneOffset.UTC).minusHours(1);
+        final CommandSource same = new CommandSource();
+        same.setLastWrittenOn(longAgo);
+        final CommandSource fresh = new CommandSource();
+        fresh.setLastWrittenOn(longAgo);
+
+        underTest.saveResultSameTransaction(same);
+        underTest.saveResultNewTransaction(fresh);
+
+        Assertions.assertTrue(same.getLastWrittenOn().isAfter(longAgo));
+        Assertions.assertTrue(fresh.getLastWrittenOn().isAfter(longAgo));
+    }
+
+    @Test
+    public void aRejectionStampsTheRowAsWritten() {
+        final CommandSource rejected = new CommandSource();
+        rejected.markAsRejected(Mockito.mock(AppUser.class));
+
+        Assertions.assertNotNull(rejected.getLastWrittenOn());
+        Assertions.assertEquals(rejected.getCheckedOnDate(), rejected.getLastWrittenOn());
     }
 }

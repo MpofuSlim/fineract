@@ -126,6 +126,7 @@ public class CommandSourceService {
 
     @NonNull
     private CommandSource saveResult(@NonNull CommandSource commandSource) {
+        commandSource.markWritten();
         return commandSourceRepository.saveAndFlush(commandSource);
     }
 
