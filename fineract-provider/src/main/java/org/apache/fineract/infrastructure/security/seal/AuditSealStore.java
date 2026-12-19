@@ -86,21 +86,21 @@ public class AuditSealStore {
         this.jdbcTemplate.update("update m_audit_seal_watermark set next_id = ? where source = ?", nextId, source.name());
     }
 
-    /** Final records at or above the watermark that have no seal yet, oldest first. */
+    /** Final, settled records at or above the watermark that have no seal yet, oldest first. */
     public List<Record> unsealedFinal(final AuditSource source, final long from, final LocalDateTime now, final int limit) {
         return this.jdbcTemplate.query(
-                "select " + source.selectList() + " from " + source.table() + " t where t.id >= ? and " + source.finalSql()
+                "select " + source.selectList() + " from " + source.table() + " t where t.id >= ? and " + source.sealableSql()
                         + " and not exists (select 1 from m_audit_seal s where s.source = ? and s.source_id = t.id) "
                         + "order by t.id limit " + limit,
-                (rs, i) -> new Record(rs.getLong("id"), source.values(rs), source.madeAt(rs)), from, source.finalCutoff(now),
-                source.name());
+                (rs, i) -> new Record(rs.getLong("id"), source.values(rs), source.madeAt(rs)),
+                args(from, source.sealableParams(now), source.name()));
     }
 
-    /** The lowest record at or above the watermark that is not final yet, if any. */
+    /** The lowest record at or above the watermark that cannot be sealed yet but will be, if any. */
     public Optional<Long> lowestPending(final AuditSource source, final long from, final LocalDateTime now) {
         return Optional.ofNullable(this.jdbcTemplate.queryForObject(
-                "select min(t.id) from " + source.table() + " t where t.id >= ? and " + source.pendingSql(), Long.class, from,
-                source.finalCutoff(now)));
+                "select min(t.id) from " + source.table() + " t where t.id >= ? and " + source.waitingSql(), Long.class,
+                args(from, source.sealableParams(now))));
     }
 
     /** The lowest record at or above the watermark made in the last two minutes, if any. */
@@ -110,14 +110,23 @@ public class AuditSealStore {
                 source.recentCutoff(now)));
     }
 
-    /** Final records below the watermark with no seal: something sealing should have covered. */
+    /** Final, settled records below the watermark with no seal: something sealing should have covered. */
     public long unsealedBelowWatermark(final AuditSource source, final LocalDateTime now) {
         final Long n = this.jdbcTemplate.queryForObject(
                 "select count(*) from " + source.table() + " t where t.id < "
-                        + "(select next_id from m_audit_seal_watermark where source = ?) and " + source.finalSql()
+                        + "(select next_id from m_audit_seal_watermark where source = ?) and " + source.sealableSql()
                         + " and not exists (select 1 from m_audit_seal s where s.source = ? and s.source_id = t.id)",
-                Long.class, source.name(), source.finalCutoff(now), source.name());
+                Long.class, args(source.name(), source.sealableParams(now), source.name()));
         return n == null ? 0 : n;
+    }
+
+    /** A query's arguments: the leading value, then a source's cutoffs, then any trailing values. */
+    static Object[] args(final Object first, final Object[] middle, final Object... last) {
+        final Object[] out = new Object[1 + middle.length + last.length];
+        out[0] = first;
+        System.arraycopy(middle, 0, out, 1, middle.length);
+        System.arraycopy(last, 0, out, 1 + middle.length, last.length);
+        return out;
     }
 
     public long insertSeal(final String source, final long sourceId, final LocalDateTime madeAt, final String keyId, final String rowHmac,

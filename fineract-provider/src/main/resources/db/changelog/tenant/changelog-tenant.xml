@@ -312,4 +312,5 @@
     <include file="parts/0291_innbucks_security_alerts.xml" relativeToChangelogFile="true" />
     <include file="parts/0292_innbucks_aml_monitoring.xml" relativeToChangelogFile="true" />
     <include file="parts/0293_innbucks_staging_test_fixes.xml" relativeToChangelogFile="true" />
+    <include file="parts/0294_innbucks_command_last_written.xml" relativeToChangelogFile="true" />
 </databaseChangeLog>
