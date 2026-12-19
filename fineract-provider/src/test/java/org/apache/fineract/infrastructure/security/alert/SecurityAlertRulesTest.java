@@ -101,6 +101,14 @@ class SecurityAlertRulesTest {
     }
 
     @Test
+    void anAcknowledgedSealFindingIsHigh() {
+        // an acknowledged finding stops failing the seal check, so every one reaches the security team
+        final Alert a = only(SecurityAlertRules.forCommand(command("AUDITSEAL", "ACKNOWLEDGE", "{}"), null, HARARE));
+        assertThat(a).extracting(Alert::kind, Alert::severity).containsExactly("AUDIT_FINDING_ACKNOWLEDGED", "HIGH");
+        assertThat(a.detail()).contains("acknowledged by alice");
+    }
+
+    @Test
     void aPasswordSetByAnotherPersonIsAlertedOneOwnIsNot() {
         assertThat(SecurityAlertRules.forCommand(command("USER", "CHANGEPWD", "{}", 3L, WORKDAY), null, HARARE)).isEmpty();
         assertThat(only(SecurityAlertRules.forCommand(command("USER", "CHANGEPWD", "{}", 9L, WORKDAY), null, HARARE)).kind())
