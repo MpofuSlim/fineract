@@ -29,3 +29,15 @@
 # review by: 2027-01-31
 CVE-2026-47884 exp:2027-01-31
 CVE-2026-47890 exp:2027-01-31
+
+# busybox wget heap overflow when resuming an FTP download (CVE-2026-124747), in the
+# busybox, busybox-binsh and ssl_client packages of the azul/zulu-openjdk-alpine:21 base
+# image (1.38.0-r10). Alpine fixed it in 1.38.0-r12, but Azul's image (last published
+# 2026-12-17) still ships r10, so no base image carries the fix yet (19 Dec 2026).
+# Unreachable here: the flaw needs `wget -c` against an FTP server. Fineract runs java
+# directly, no main source uses ProcessBuilder or Runtime.exec, and the cell's
+# healthcheck uses `nc -z`, not wget (grep, 18 Dec 2026).
+# Re-check at review, and drop this as soon as the base image ships r12 or later.
+# owner: mpofuslim
+# review by: 2027-01-15
+CVE-2026-124747 exp:2027-01-15
