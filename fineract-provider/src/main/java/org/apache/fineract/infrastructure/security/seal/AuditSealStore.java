@@ -52,7 +52,12 @@ public class AuditSealStore {
     }
 
     public record Check(Long id, LocalDateTime checkedAt, long sealsChecked, long chainBreaks, long tampered, long deleted, long purged,
-            long unknownKey, long unsealed, boolean headOk, boolean ok, String firstProblem) {
+            long unknownKey, long unsealed, boolean headOk, boolean ok, String firstProblem, long acknowledged) {
+    }
+
+    /** A finding a person investigated and explained: one seal, one kind, one state of the record (its fingerprint). */
+    public record Acknowledgement(Long id, long sealId, String kind, String source, long sourceId, String fingerprint, String reason,
+            long byId, String by, LocalDateTime at, String keyId, String ackHmac) {
     }
 
     /** The chain's head, locked for this transaction: one sealer at a time. */
@@ -145,6 +150,43 @@ public class AuditSealStore {
         return keys.getKey().longValue();
     }
 
+    public Optional<Seal> seal(final long id) {
+        return this.jdbcTemplate.query("select id, source, source_id, made_at, key_id, row_hmac, chain_hmac from m_audit_seal where id = ?",
+                (rs, i) -> new Seal(rs.getLong("id"), rs.getString("source"), rs.getLong("source_id"),
+                        rs.getObject("made_at", LocalDateTime.class), rs.getString("key_id"), rs.getString("row_hmac"),
+                        rs.getString("chain_hmac")),
+                id).stream().findFirst();
+    }
+
+    /** Every acknowledgement, oldest first. */
+    public List<Acknowledgement> acknowledgements() {
+        return this.jdbcTemplate.query(
+                "select id, seal_id, kind, source, source_id, fingerprint, reason, acknowledged_by_id, acknowledged_by, "
+                        + "acknowledged_at, key_id, ack_hmac from m_audit_seal_ack order by id",
+                (rs, i) -> new Acknowledgement(rs.getLong("id"), rs.getLong("seal_id"), rs.getString("kind"), rs.getString("source"),
+                        rs.getLong("source_id"), rs.getString("fingerprint"), rs.getString("reason"), rs.getLong("acknowledged_by_id"),
+                        rs.getString("acknowledged_by"), rs.getObject("acknowledged_at", LocalDateTime.class), rs.getString("key_id"),
+                        rs.getString("ack_hmac")));
+    }
+
+    public long insertAcknowledgement(final Acknowledgement a) {
+        final KeyHolder keys = new GeneratedKeyHolder();
+        final Object[] args = { a.sealId(), a.kind(), a.source(), a.sourceId(), a.fingerprint(), a.reason(), a.byId(), a.by(), a.at(),
+                a.keyId(), a.ackHmac() };
+        this.jdbcTemplate.update(connection -> {
+            final PreparedStatement statement = connection
+                    .prepareStatement("insert into m_audit_seal_ack (seal_id, kind, source, source_id, "
+                            + "fingerprint, reason, acknowledged_by_id, acknowledged_by, acknowledged_at, key_id, ack_hmac) values (?, ?, ?, ?, ?, ?, ?, "
+                            + "?, ?, ?, ?)", new String[] { "id" });
+            for (int i = 0; i < args.length; i++) {
+                StatementCreatorUtils.setParameterValue(statement, i + 1,
+                        StatementCreatorUtils.javaTypeToSqlParameterType(args[i] == null ? Object.class : args[i].getClass()), args[i]);
+            }
+            return statement;
+        }, keys);
+        return keys.getKey().longValue();
+    }
+
     public List<Seal> seals(final long afterId, final int limit) {
         return this.jdbcTemplate.query(
                 "select id, source, source_id, made_at, key_id, row_hmac, chain_hmac from m_audit_seal where id > ? " + "order by id limit "
@@ -184,11 +226,11 @@ public class AuditSealStore {
     public long insertCheck(final Check c) {
         final KeyHolder keys = new GeneratedKeyHolder();
         final Object[] args = { c.checkedAt(), c.sealsChecked(), c.chainBreaks(), c.tampered(), c.deleted(), c.purged(), c.unknownKey(),
-                c.unsealed(), c.headOk(), c.ok(), c.firstProblem() };
+                c.unsealed(), c.headOk(), c.ok(), c.firstProblem(), c.acknowledged() };
         this.jdbcTemplate.update(connection -> {
             final PreparedStatement statement = connection.prepareStatement("insert into m_audit_seal_check (checked_at, seals_checked, "
-                    + "chain_breaks, tampered, deleted, purged, unknown_key, unsealed, head_ok, ok, first_problem) values (?, ?, ?, ?, ?, ?, ?, ?, "
-                    + "?, ?, ?)", new String[] { "id" });
+                    + "chain_breaks, tampered, deleted, purged, unknown_key, unsealed, head_ok, ok, first_problem, acknowledged) values (?, ?, ?, "
+                    + "?, ?, ?, ?, ?, ?, ?, ?, ?)", new String[] { "id" });
             for (int i = 0; i < args.length; i++) {
                 StatementCreatorUtils.setParameterValue(statement, i + 1,
                         StatementCreatorUtils.javaTypeToSqlParameterType(args[i] == null ? Object.class : args[i].getClass()), args[i]);
@@ -201,11 +243,11 @@ public class AuditSealStore {
     public Optional<Check> lastCheck() {
         return this.jdbcTemplate.query(
                 "select id, checked_at, seals_checked, chain_breaks, tampered, deleted, purged, unknown_key, unsealed, "
-                        + "head_ok, ok, first_problem from m_audit_seal_check order by id desc limit 1",
+                        + "head_ok, ok, first_problem, acknowledged from m_audit_seal_check order by id desc limit 1",
                 (rs, i) -> new Check(rs.getLong("id"), rs.getObject("checked_at", LocalDateTime.class), rs.getLong("seals_checked"),
                         rs.getLong("chain_breaks"), rs.getLong("tampered"), rs.getLong("deleted"), rs.getLong("purged"),
                         rs.getLong("unknown_key"), rs.getLong("unsealed"), rs.getBoolean("head_ok"), rs.getBoolean("ok"),
-                        rs.getString("first_problem")))
+                        rs.getString("first_problem"), rs.getLong("acknowledged")))
                 .stream().findFirst();
     }
 

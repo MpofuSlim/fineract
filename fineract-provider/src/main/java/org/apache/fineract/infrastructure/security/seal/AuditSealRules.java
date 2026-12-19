@@ -19,7 +19,10 @@
 package org.apache.fineract.infrastructure.security.seal;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /** How a record is turned into the text that is sealed, and how seals chain. No database, no key handling. */
 public final class AuditSealRules {
@@ -28,6 +31,14 @@ public final class AuditSealRules {
     public static final String ACCESS = "ACCESS";
     public static final String FIELDCHANGE = "FIELDCHANGE";
     public static final List<String> SOURCES = List.of(COMMAND, ACCESS, FIELDCHANGE);
+
+    /**
+     * The findings a person may acknowledge. Never a broken chain or head: those mean the seals themselves were
+     * touched.
+     */
+    public static final Set<String> ACKNOWLEDGEABLE = Set.of("CHANGED", "DELETED");
+    /** The fingerprint of a record that is gone. */
+    public static final String DELETED_FINGERPRINT = "DELETED";
 
     private AuditSealRules() {}
 
@@ -46,6 +57,16 @@ public final class AuditSealRules {
             out.append('|');
         }
         return out.toString();
+    }
+
+    /**
+     * What an acknowledgement's own seal covers: every field of it, so none can be changed and it cannot be moved to
+     * another finding or another state of the record.
+     */
+    public static String acknowledgementInput(final long sealId, final String kind, final String source, final long sourceId,
+            final String fingerprint, final String reason, final long byId, final String by, final LocalDateTime at, final String keyId) {
+        return canonical("ACK", Arrays.asList(Long.toString(sealId), kind, source, Long.toString(sourceId), fingerprint, reason,
+                Long.toString(byId), by, at == null ? null : at.toString(), keyId));
     }
 
     /** What the chain is fed for one seal: the previous chain value, then this record's seal. */

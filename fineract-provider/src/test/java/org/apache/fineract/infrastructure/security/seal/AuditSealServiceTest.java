@@ -257,4 +257,97 @@ class AuditSealServiceTest {
         assertThat(off.verify().configured()).isFalse();
         verify(this.store, never()).lockHead();
     }
+
+    // ----- acknowledged findings
+
+    /**
+     * An acknowledgement of a seal's finding in the record's state now, sealed the way the acknowledging service does.
+     */
+    private AuditSealStore.Acknowledgement acknowledge(final Seal seal, final String kind, final String fingerprint, final String reason) {
+        final LocalDateTime at = NOW.minusHours(1);
+        final String hmac = this.key.hmac(AuditSealRules.acknowledgementInput(seal.id(), kind, seal.source(), seal.sourceId(), fingerprint,
+                reason, 7L, "auditor", at, this.key.keyId()));
+        return new AuditSealStore.Acknowledgement(1L, seal.id(), kind, seal.source(), seal.sourceId(), fingerprint, reason, 7L, "auditor",
+                at, this.key.keyId(), hmac);
+    }
+
+    private String fingerprintNow(final long commandId) {
+        return this.key.hmac(this.key.keyId(), AuditSealRules.canonical("COMMAND", this.commands.get(commandId)));
+    }
+
+    @Test
+    void anAcknowledgedChangeIsListedButNoLongerFailsTheCheck() {
+        sealThree();
+        this.commands.put(11L, List.of("11", "DEPOSIT", "LOAN"));
+        when(this.store.acknowledgements())
+                .thenReturn(List.of(acknowledge(this.seals.get(1), "CHANGED", fingerprintNow(11L), "the response store, not a person")));
+        final AuditSealService.Verification v = this.service.verify();
+        assertThat(v.ok()).isTrue();
+        assertThat(v.tampered()).isZero();
+        assertThat(v.acknowledged()).isEqualTo(1);
+        assertThat(v.problems()).isEmpty();
+        assertThat(v.acknowledgedFindings()).hasSize(1);
+        assertThat(v.acknowledgedFindings().get(0))
+                .extracting(AuditSealService.Finding::kind, AuditSealService.Finding::sourceId, AuditSealService.Finding::sealId,
+                        AuditSealService.Finding::reason, AuditSealService.Finding::acknowledgedBy)
+                .containsExactly("CHANGED", 11L, 101L, "the response store, not a person", "auditor");
+    }
+
+    @Test
+    void aRecordChangedAgainAfterItsAcknowledgementIsAFindingAgain() {
+        sealThree();
+        this.commands.put(11L, List.of("11", "DEPOSIT", "LOAN"));
+        when(this.store.acknowledgements())
+                .thenReturn(List.of(acknowledge(this.seals.get(1), "CHANGED", fingerprintNow(11L), "the response store, not a person")));
+        this.commands.put(11L, List.of("11", "DEPOSIT", "SAVINGSACCOUNT-2"));
+        final AuditSealService.Verification v = this.service.verify();
+        assertThat(v.ok()).isFalse();
+        assertThat(v.tampered()).isEqualTo(1);
+        assertThat(v.acknowledged()).isZero();
+        assertThat(v.problems()).containsExactly(new AuditSealService.Problem("CHANGED", "COMMAND", 11L, 101L));
+    }
+
+    @Test
+    void anAcknowledgementForgedOrEditedWithoutTheKeyFailsTheCheckAndHidesNothing() {
+        sealThree();
+        this.commands.put(11L, List.of("11", "DEPOSIT", "LOAN"));
+        final AuditSealStore.Acknowledgement real = acknowledge(this.seals.get(1), "CHANGED", fingerprintNow(11L), "explained");
+        final AuditSealStore.Acknowledgement edited = new AuditSealStore.Acknowledgement(real.id(), real.sealId(), real.kind(),
+                real.source(), real.sourceId(), real.fingerprint(), "explained, honestly", real.byId(), real.by(), real.at(), real.keyId(),
+                real.ackHmac());
+        when(this.store.acknowledgements()).thenReturn(List.of(edited));
+        final AuditSealService.Verification v = this.service.verify();
+        assertThat(v.ok()).isFalse();
+        assertThat(v.invalidAcknowledgements()).isEqualTo(1);
+        assertThat(v.tampered()).isEqualTo(1);
+        assertThat(v.problems()).contains(new AuditSealService.Problem("ACK_INVALID", "ACK", 1L, 101L),
+                new AuditSealService.Problem("CHANGED", "COMMAND", 11L, 101L));
+    }
+
+    @Test
+    void anAcknowledgementCoversOnlyItsOwnSealAndKind() {
+        sealThree();
+        this.commands.put(11L, List.of("11", "DEPOSIT", "LOAN"));
+        this.commands.remove(12L);
+        // acknowledging seal 101's change says nothing about seal 102's deleted record
+        when(this.store.acknowledgements())
+                .thenReturn(List.of(acknowledge(this.seals.get(1), "CHANGED", fingerprintNow(11L), "the response store, not a person")));
+        final AuditSealService.Verification v = this.service.verify();
+        assertThat(v.ok()).isFalse();
+        assertThat(v.deleted()).isEqualTo(1);
+        assertThat(v.acknowledged()).isEqualTo(1);
+    }
+
+    @Test
+    void anAcknowledgedDeletionIsListedButNoLongerFailsTheCheck() {
+        sealThree();
+        this.commands.remove(10L);
+        when(this.store.acknowledgements()).thenReturn(List.of(
+                acknowledge(this.seals.get(0), "DELETED", AuditSealRules.DELETED_FINGERPRINT, "removed by the data-protection request")));
+        final AuditSealService.Verification v = this.service.verify();
+        assertThat(v.ok()).isTrue();
+        assertThat(v.deleted()).isZero();
+        assertThat(v.acknowledged()).isEqualTo(1);
+        verify(this.store).insertCheck(org.mockito.ArgumentMatchers.argThat(c -> c.ok() && c.acknowledged() == 1));
+    }
 }

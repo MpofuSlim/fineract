@@ -5522,6 +5522,10 @@ public class CommandWrapperBuilder {
         return fiscal("ACKNOWLEDGE", "SECURITYALERT", alertId, null, "/securityalerts/" + alertId + "/acknowledge");
     }
 
+    public CommandWrapperBuilder acknowledgeAuditSealFinding(final Long sealId) {
+        return fiscal("ACKNOWLEDGE", "AUDITSEAL", sealId, null, "/auditseals/" + sealId + "/acknowledge");
+    }
+
     /** An AML command: entity AMLRULE, AMLCASE, AMLREPORT or CLIENTDECLAREDINCOME. */
     public CommandWrapperBuilder aml(final String action, final String entity, final Long entityId, final String href) {
         return fiscal(action, entity, entityId, null, href);

@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.fineract.infrastructure.security.seal.AuditSealStore.Acknowledgement;
 import org.apache.fineract.infrastructure.security.seal.AuditSealStore.Check;
 import org.apache.fineract.infrastructure.security.seal.AuditSealStore.Head;
 import org.apache.fineract.infrastructure.security.seal.AuditSealStore.Record;
@@ -125,9 +126,19 @@ public class AuditSealService {
     public record Problem(String kind, String source, Long sourceId, Long sealId) {
     }
 
+    /** A finding a person investigated and explained, with who, when and why. */
+    public record Finding(String kind, String source, Long sourceId, Long sealId, Long acknowledgementId, String reason,
+            String acknowledgedBy, LocalDateTime acknowledgedAt) {
+    }
+
+    /**
+     * tampered and deleted count only the findings nobody has acknowledged; acknowledged counts the others, which are
+     * listed in acknowledgedFindings and do not fail the check. An acknowledgement whose own seal does not verify is an
+     * ACK_INVALID problem and fails it.
+     */
     public record Verification(LocalDateTime checkedAt, boolean configured, long sealsChecked, long chainBreaks, long tampered,
-            long deleted, long purged, long previousKey, long unknownKey, long unsealed, boolean headOk, boolean ok,
-            List<Problem> problems) {
+            long deleted, long purged, long previousKey, long unknownKey, long unsealed, boolean headOk, boolean ok, List<Problem> problems,
+            long acknowledged, long invalidAcknowledgements, List<Finding> acknowledgedFindings) {
     }
 
     /**
@@ -138,10 +149,23 @@ public class AuditSealService {
     public Verification verify() {
         final LocalDateTime now = now();
         if (!this.key.configured()) {
-            return new Verification(now, false, 0, 0, 0, 0, 0, 0, 0, 0, true, false, List.of());
+            return new Verification(now, false, 0, 0, 0, 0, 0, 0, 0, 0, true, false, List.of(), 0, 0, List.of());
         }
         final Optional<Integer> purgeDays = this.store.purgeDays();
         final List<Problem> problems = new ArrayList<>();
+        final List<Finding> findings = new ArrayList<>();
+        long invalidAcks = 0;
+        long acknowledged = 0;
+        // only acknowledgements whose own seal verifies count; a forged or edited one is itself a finding
+        final Map<Long, List<Acknowledgement>> acks = new HashMap<>();
+        for (final Acknowledgement a : this.store.acknowledgements()) {
+            if (AuditSealAcknowledgementService.verifies(this.key, a)) {
+                acks.computeIfAbsent(a.sealId(), k -> new ArrayList<>()).add(a);
+            } else {
+                invalidAcks++;
+                add(problems, new Problem("ACK_INVALID", "ACK", a.id(), a.sealId()));
+            }
+        }
         long checked = 0;
         long chainBreaks = 0;
         long tampered = 0;
@@ -191,12 +215,28 @@ public class AuditSealService {
                     if (purgeable) {
                         purged++;
                     } else {
-                        deleted++;
-                        add(problems, new Problem("DELETED", s.source(), s.sourceId(), s.id()));
+                        final Optional<Acknowledgement> ack = matching(acks, s, "DELETED", AuditSealRules.DELETED_FINGERPRINT);
+                        if (ack.isPresent()) {
+                            acknowledged++;
+                            addFinding(findings, "DELETED", s, ack.get());
+                        } else {
+                            deleted++;
+                            add(problems, new Problem("DELETED", s.source(), s.sourceId(), s.id()));
+                        }
                     }
-                } else if (!this.key.hmac(s.keyId(), AuditSealRules.canonical(s.source(), values)).equals(s.rowHmac())) {
-                    tampered++;
-                    add(problems, new Problem("CHANGED", s.source(), s.sourceId(), s.id()));
+                } else {
+                    final String current = this.key.hmac(s.keyId(), AuditSealRules.canonical(s.source(), values));
+                    if (!current.equals(s.rowHmac())) {
+                        // acknowledged only in the state that was acknowledged: any further change is a new finding
+                        final Optional<Acknowledgement> ack = matching(acks, s, "CHANGED", current);
+                        if (ack.isPresent()) {
+                            acknowledged++;
+                            addFinding(findings, "CHANGED", s, ack.get());
+                        } else {
+                            tampered++;
+                            add(problems, new Problem("CHANGED", s.source(), s.sourceId(), s.id()));
+                        }
+                    }
                 }
             }
             afterId = page.get(page.size() - 1).id();
@@ -214,20 +254,23 @@ public class AuditSealService {
                 add(problems, new Problem("UNSEALED", source.name(), n, null));
             }
         }
-        final boolean ok = chainBreaks == 0 && tampered == 0 && deleted == 0 && unknownKey == 0 && headOk && unsealed == 0;
+        final boolean ok = chainBreaks == 0 && tampered == 0 && deleted == 0 && unknownKey == 0 && headOk && unsealed == 0
+                && invalidAcks == 0;
         final Verification result = new Verification(now, true, checked, chainBreaks, tampered, deleted, purged, previousKey, unknownKey,
-                unsealed, headOk, ok, problems);
+                unsealed, headOk, ok, problems, acknowledged, invalidAcks, findings);
         this.store.insertCheck(new Check(null, now, checked, chainBreaks, tampered, deleted, purged, unknownKey, unsealed, headOk, ok,
-                describe(problems)));
+                describe(problems), acknowledged));
         if (ok) {
             // the head is logged so a log kept off this box can show the tail was cut later
-            log.info("Audit seals verified: {} seal(s), {} purged, {} under a previous key; head seal {} chain {}", checked, purged,
-                    previousKey, head.lastSealId(),
+            log.info(
+                    "Audit seals verified: {} seal(s), {} purged, {} under a previous key, {} acknowledged finding(s); head seal {} chain {}",
+                    checked, purged, previousKey, acknowledged, head.lastSealId(),
                     head.chain() == null || head.chain().length() < 16 ? head.chain() : head.chain().substring(0, 16));
         } else {
             log.error(
-                    "Audit seals FAILED verification: {} chain break(s), {} changed, {} deleted, {} under an unknown key, {} unsealed, head {}; first: {}",
-                    chainBreaks, tampered, deleted, unknownKey, unsealed, headOk ? "ok" : "MISMATCH", describe(problems));
+                    "Audit seals FAILED verification: {} chain break(s), {} changed, {} deleted, {} under an unknown key, {} unsealed, {} invalid "
+                            + "acknowledgement(s), head {}; first: {}",
+                    chainBreaks, tampered, deleted, unknownKey, unsealed, invalidAcks, headOk ? "ok" : "MISMATCH", describe(problems));
         }
         return result;
     }
@@ -254,6 +297,18 @@ public class AuditSealService {
         }
         return new Status(this.key.configured(), this.key.keyId(), head.sealedCount(), head.lastSealId(), head.updatedAt(), sources,
                 this.store.lastCheck().orElse(null));
+    }
+
+    private static Optional<Acknowledgement> matching(final Map<Long, List<Acknowledgement>> acks, final Seal s, final String kind,
+            final String fingerprint) {
+        return acks.getOrDefault(s.id(), List.of()).stream().filter(a -> kind.equals(a.kind()) && fingerprint.equals(a.fingerprint())
+                && s.source().equals(a.source()) && s.sourceId() == a.sourceId()).reduce((first, second) -> second);
+    }
+
+    private static void addFinding(final List<Finding> findings, final String kind, final Seal s, final Acknowledgement a) {
+        if (findings.size() < 50) {
+            findings.add(new Finding(kind, s.source(), s.sourceId(), s.id(), a.id(), a.reason(), a.by(), a.at()));
+        }
     }
 
     private static void add(final List<Problem> problems, final Problem problem) {
